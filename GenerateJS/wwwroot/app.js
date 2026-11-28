@@ -2138,51 +2138,206 @@ function applyLicenseLock() {
     lockMostrar(el, 'inicio');
 }
 
-// Contato do suporte (WhatsApp). O QR abre a conversa com uma mensagem pronta.
+// ---------------------------------------------------------------- gerador de QR code (modo byte, correção L)
+const QR = (() => {
+    const ECC_POR_BLOCO = [0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30];
+    const NUM_BLOCOS = [0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25];
+    const rawModulos = v => {
+        let r = (16 * v + 128) * v + 64;
+        if (v >= 2) {
+            const n = Math.floor(v / 7) + 2;
+            r -= (25 * n - 10) * n - 55;
+            if (v >= 7) r -= 36;
+        }
+        return r;
+    };
+    const dadosCw = v => Math.floor(rawModulos(v) / 8) - ECC_POR_BLOCO[v] * NUM_BLOCOS[v];
+
+    const gfMul = (x, y) => {
+        let z = 0;
+        for (let i = 7; i >= 0; i--) {
+            z = (z << 1) ^ ((z >>> 7) * 0x11D);
+            z ^= ((y >>> i) & 1) * x;
+        }
+        return z;
+    };
+    const rsDivisor = grau => {
+        const r = new Array(grau).fill(0);
+        r[grau - 1] = 1;
+        let raiz = 1;
+        for (let i = 0; i < grau; i++) {
+            for (let j = 0; j < r.length; j++) {
+                r[j] = gfMul(r[j], raiz);
+                if (j + 1 < r.length) r[j] ^= r[j + 1];
+            }
+            raiz = gfMul(raiz, 2);
+        }
+        return r;
+    };
+    const rsResto = (dados, div) => {
+        const r = div.map(() => 0);
+        for (const b of dados) {
+            const f = b ^ r.shift();
+            r.push(0);
+            div.forEach((c, i) => { r[i] ^= gfMul(c, f); });
+        }
+        return r;
+    };
+    const bit = (x, i) => ((x >>> i) & 1) !== 0;
+
+    function codificar(texto) {
+        const bytes = Array.from(new TextEncoder().encode(texto));
+        let ver = 1;
+        for (; ; ver++) {
+            if (ver > 40) throw new Error('Texto grande demais para o QR code.');
+            if (4 + (ver <= 9 ? 8 : 16) + bytes.length * 8 <= dadosCw(ver) * 8) break;
+        }
+        const bits = [];
+        const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+        put(4, 4);
+        put(bytes.length, ver <= 9 ? 8 : 16);
+        bytes.forEach(b => put(b, 8));
+        const cap = dadosCw(ver) * 8;
+        put(0, Math.min(4, cap - bits.length));
+        put(0, (8 - bits.length % 8) % 8);
+        for (let pad = 0xEC; bits.length < cap; pad ^= 0xEC ^ 0x11) put(pad, 8);
+        const dados = [];
+        for (let i = 0; i < bits.length; i += 8) {
+            let v = 0;
+            for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+            dados.push(v);
+        }
+
+        // blocos + correção de erros, intercalados
+        const nb = NUM_BLOCOS[ver], eccLen = ECC_POR_BLOCO[ver];
+        const raw = Math.floor(rawModulos(ver) / 8);
+        const curtos = nb - raw % nb, lenCurto = Math.floor(raw / nb);
+        const div = rsDivisor(eccLen);
+        const blocos = [];
+        for (let i = 0, k = 0; i < nb; i++) {
+            const d = dados.slice(k, k + lenCurto - eccLen + (i < curtos ? 0 : 1));
+            k += d.length;
+            const ecc = rsResto(d, div);
+            if (i < curtos) d.push(0);
+            blocos.push(d.concat(ecc));
+        }
+        const tudo = [];
+        for (let i = 0; i < blocos[0].length; i++)
+            blocos.forEach((b, j) => { if (i !== lenCurto - eccLen || j >= curtos) tudo.push(b[i]); });
+
+        // matriz
+        const n = ver * 4 + 17;
+        const mod = Array.from({ length: n }, () => new Array(n).fill(false));
+        const fun = Array.from({ length: n }, () => new Array(n).fill(false));
+        const setF = (x, y, v) => { mod[y][x] = v; fun[y][x] = true; };
+
+        for (let i = 0; i < n; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+        const finder = (cx, cy) => {
+            for (let dy = -4; dy <= 4; dy++)
+                for (let dx = -4; dx <= 4; dx++) {
+                    const d = Math.max(Math.abs(dx), Math.abs(dy)), x = cx + dx, y = cy + dy;
+                    if (x >= 0 && x < n && y >= 0 && y < n) setF(x, y, d !== 2 && d !== 4);
+                }
+        };
+        finder(3, 3); finder(n - 4, 3); finder(3, n - 4);
+        let pos = [];
+        if (ver > 1) {
+            const na = Math.floor(ver / 7) + 2;
+            const passo = ver === 32 ? 26 : Math.ceil((ver * 4 + 4) / (na * 2 - 2)) * 2;
+            pos = [6];
+            for (let p = n - 7; pos.length < na; p -= passo) pos.splice(1, 0, p);
+        }
+        pos.forEach((x, i) => pos.forEach((y, j) => {
+            if ((i === 0 && j === 0) || (i === 0 && j === pos.length - 1) || (i === pos.length - 1 && j === 0)) return;
+            for (let dy = -2; dy <= 2; dy++)
+                for (let dx = -2; dx <= 2; dx++) setF(x + dx, y + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+        }));
+
+        const formato = m => {
+            const d = (1 << 3) | m;               // nível L = 01
+            let r = d;
+            for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+            const b = ((d << 10) | r) ^ 0x5412;
+            for (let i = 0; i <= 5; i++) setF(8, i, bit(b, i));
+            setF(8, 7, bit(b, 6)); setF(8, 8, bit(b, 7)); setF(7, 8, bit(b, 8));
+            for (let i = 9; i < 15; i++) setF(14 - i, 8, bit(b, i));
+            for (let i = 0; i < 8; i++) setF(n - 1 - i, 8, bit(b, i));
+            for (let i = 8; i < 15; i++) setF(8, n - 15 + i, bit(b, i));
+            setF(8, n - 8, true);
+        };
+        formato(0);
+        if (ver >= 7) {
+            let r = ver;
+            for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25);
+            const b = (ver << 12) | r;
+            for (let i = 0; i < 18; i++) {
+                const a = n - 11 + i % 3, c = Math.floor(i / 3);
+                setF(a, c, bit(b, i)); setF(c, a, bit(b, i));
+            }
+        }
+
+        // dados em zigue-zague
+        let k = 0;
+        for (let dir = n - 1; dir >= 1; dir -= 2) {
+            if (dir === 6) dir = 5;
+            for (let v = 0; v < n; v++)
+                for (let j = 0; j < 2; j++) {
+                    const x = dir - j, y = ((dir + 1) & 2) === 0 ? n - 1 - v : v;
+                    if (!fun[y][x] && k < tudo.length * 8) { mod[y][x] = bit(tudo[k >>> 3], 7 - (k & 7)); k++; }
+                }
+        }
+
+        const mascara = m => {
+            for (let y = 0; y < n; y++)
+                for (let x = 0; x < n; x++) {
+                    let inv;
+                    switch (m) {
+                        case 0: inv = (x + y) % 2 === 0; break;
+                        case 1: inv = y % 2 === 0; break;
+                        case 2: inv = x % 3 === 0; break;
+                        case 3: inv = (x + y) % 3 === 0; break;
+                        case 4: inv = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; break;
+                        case 5: inv = x * y % 2 + x * y % 3 === 0; break;
+                        case 6: inv = (x * y % 2 + x * y % 3) % 2 === 0; break;
+                        default: inv = ((x + y) % 2 + x * y % 3) % 2 === 0;
+                    }
+                    if (!fun[y][x] && inv) mod[y][x] = !mod[y][x];
+                }
+        };
+        const penalidade = () => {
+            let p = 0;
+            const linhas = [], cols = [];
+            for (let i = 0; i < n; i++) {
+                linhas.push(mod[i].map(v => (v ? '1' : '0')).join(''));
+                cols.push(mod.map(l => (l[i] ? '1' : '0')).join(''));
+            }
+            for (const s of linhas.concat(cols)) {
+                const runs = s.match(/0+|1+/g);
+                runs.forEach(r => { if (r.length >= 5) p += 3 + r.length - 5; });
+                p += 40 * ((s.match(/(?=10111010000)/g) || []).length + (s.match(/(?=00001011101)/g) || []).length);
+            }
+            for (let y = 0; y < n - 1; y++)
+                for (let x = 0; x < n - 1; x++)
+                    if (mod[y][x] === mod[y][x + 1] && mod[y][x] === mod[y + 1][x] && mod[y][x] === mod[y + 1][x + 1]) p += 3;
+            const escuros = linhas.join('').split('1').length - 1;
+            p += Math.floor(Math.abs(escuros * 20 - n * n * 10) / (n * n)) * 10;
+            return p;
+        };
+        let melhor = 0, menor = Infinity;
+        for (let m = 0; m < 8; m++) {
+            mascara(m); formato(m);
+            const p = penalidade();
+            if (p < menor) { menor = p; melhor = m; }
+            mascara(m);
+        }
+        mascara(melhor); formato(melhor);
+        return mod.map(l => l.map(v => (v ? '1' : '0')).join(''));
+    }
+    return { codificar };
+})();
+
+// Contato do suporte (WhatsApp). O QR abre a conversa já com cartório, responsável e código escritos.
 const CONTATO = { exibicao: '(31) 99720-0734', numero: '31997200734' };
-const CONTATO_QR = [
-    '11111110000110001010110100100001101111111',
-    '10000010011110001010100000010100001000001',
-    '10111010101000001000111000100000001011101',
-    '10111010111100000010000001111100001011101',
-    '10111010110001000001100111100011001011101',
-    '10000010111111001010110001111100001000001',
-    '11111110101010101010101010101010101111111',
-    '00000000111100010010111000110000100000000',
-    '10111110001000110110100001010101101111100',
-    '10111000110001111001011110100011111110101',
-    '01001011110101011110000000011000101010010',
-    '01100001100010000000010010111001101111000',
-    '01010010110010011100000001010001010101100',
-    '00110001110010000010101000001010111111111',
-    '11100010111101111011001010010000010011110',
-    '10011001011010010001110110000000001001001',
-    '11000010000110001111000111111100110101101',
-    '01000001011111001101000100000011001111001',
-    '01110010011110000100101000111000000011010',
-    '11001000111000001111010110011001010010010',
-    '01110111000010110000010011110100010001100',
-    '11000100011000001011100110011011101110011',
-    '01010110011110011100010000111010100010100',
-    '11111000001111001001011110111001100110010',
-    '01111010111001100110100001010111010001100',
-    '10101001011110001101011110101011011111011',
-    '10110110100110001010010000111110100010010',
-    '01000100010001101001010110111001100011000',
-    '01010111000110001100101011001111110101110',
-    '11100000101111101000011001101101001111011',
-    '10101111111101001100111010111000011110000',
-    '10011000010101100000011110011001011111001',
-    '10000010000100001100111011110100111110110',
-    '00000000110001010011000101000111100010001',
-    '11111110001110001010101001111101101010110',
-    '10000010101110110001000010110010100010001',
-    '10111010110101101010111111110100111111110',
-    '10111010110011111001110000100111010100011',
-    '10111010101101010110001010111101011110000',
-    '10000010000000001100011110100010001011010',
-    '11111110110110011000100001010101000110100'
-];
 
 function qrSvg(rows, px) {
     const q = 4, n = rows.length, t = n + q * 2;
@@ -2216,9 +2371,30 @@ async function copiarTexto(texto) {
     }
 }
 
-function contatoBloco(comQr) {
-    return h('div', { class: 'lock-contato' },
-        comQr ? qrSvg(CONTATO_QR, 112) : null,
+/** Mensagem do WhatsApp: da mais completa para a mais curta, até caber no QR. */
+function qrWhats(codigo) {
+    const d = lockDados;
+    const dados = [];
+    if (d.nome) dados.push(`Cartório: ${d.nome}`);
+    if (d.responsavel) dados.push(`Responsável: ${d.responsavel}`);
+    if (d.email) dados.push(`Contato: ${d.email}`);
+    const tentativas = [
+        { texto: ['Olá, preciso de uma licença do GeneratorJS.', '', ...dados, '', 'Código de solicitação:', codigo].join('\n'), completo: true },
+        { texto: [...dados, 'Código:', codigo].join('\n'), completo: true },
+        { texto: ['Olá, preciso de uma licença do GeneratorJS.', '', ...dados].join('\n'), completo: false }
+    ];
+    const base = `https://wa.me/55${CONTATO.numero}?text=`;
+    for (const t of tentativas) {
+        try { return { rows: QR.codificar(base + encodeURIComponent(t.texto)), completo: t.completo }; } catch (e) { /* tenta a próxima */ }
+    }
+    return null;
+}
+
+/** Com `codigo`, mostra o QR com a mensagem pronta; sem ele, só o número. */
+function contatoBloco(codigo) {
+    const q = codigo ? qrWhats(codigo) : null;
+    return h('div', { class: 'lock-contato' + (q ? ' com-qr' : '') },
+        q ? qrSvg(q.rows, 240) : null,
         h('div', { class: 'lock-contato-txt' },
             h('b', { text: 'Suporte pelo WhatsApp' }),
             h('span', { class: 'mono', text: CONTATO.exibicao }),
@@ -2226,7 +2402,11 @@ function contatoBloco(comQr) {
                 class: 'btn sm',
                 onclick: async () => { await copiarTexto(CONTATO.numero); toast('Número copiado.', 'ok'); }
             }, 'Copiar número'),
-            comQr ? h('small', { text: 'Escaneie o QR code ou salve o número e envie o código acima.' }) : null));
+            q ? h('small', {
+                text: q.completo
+                    ? 'Escaneie com a câmera do celular: o WhatsApp abre com cartório, responsável e código já escritos.'
+                    : 'Escaneie para abrir o WhatsApp. O código é grande demais para o QR: use “Copiar código” e cole na conversa.'
+            }) : null));
 }
 
 const lockDados = { nome: '', cns: '', responsavel: '', email: '' };
@@ -2314,7 +2494,7 @@ function lockMostrar(el, tela, codigo) {
             h('div', { class: 'lock-actions' },
                 h('button', { class: 'btn sm', onclick: () => lockMostrar(el, 'solicitar') }, 'Editar dados'),
                 h('button', { class: 'btn sm', onclick: () => lockMostrar(el, 'inicio') }, 'Já tenho a licença')),
-            contatoBloco(true)));
+            contatoBloco(codigo)));
         saida.focus();
         saida.select();
         return;
@@ -2328,7 +2508,7 @@ function lockMostrar(el, tela, codigo) {
         h('div', { class: 'lock-actions' },
             h('button', { class: 'btn primary', onclick: importLicense }, icon('save', 'sm'), 'Importar licença'),
             h('button', { class: 'btn', onclick: () => lockMostrar(el, 'solicitar') }, icon('shield', 'sm'), 'Gerar código de solicitação')),
-        contatoBloco(false)));
+        contatoBloco()));
 }
 
 function licenseCard() {

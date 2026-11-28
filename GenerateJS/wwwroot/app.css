@@ -1989,3 +1989,30 @@ input[type="text"].invalid {
         height: 92px;
     }
 }
+
+/* QR com a mensagem pronta: grande, acima do texto */
+.lock-contato.com-qr {
+    flex-direction: column;
+    text-align: center;
+}
+
+    .lock-contato.com-qr .qr svg {
+        width: 240px;
+        height: 240px;
+        max-width: 100%;
+    }
+
+    .lock-contato.com-qr .lock-contato-txt {
+        justify-items: center;
+    }
+
+    .lock-contato.com-qr small {
+        max-width: 340px;
+    }
+
+@media (max-height: 760px), (max-width: 560px) {
+    .lock-contato.com-qr .qr svg {
+        width: 200px;
+        height: 200px;
+    }
+}
