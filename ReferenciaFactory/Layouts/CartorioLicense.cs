@@ -30,6 +30,9 @@ public sealed class CartorioLicense
     /// <summary>yyyy-MM-dd. Fim da vigência. Vazio = sem validade.</summary>
     public string Validade { get; set; } = "";
 
+    /// <summary>yyyy-MM. Competência informada na emissão (usada no nome do arquivo). Informativa: não entra na assinatura.</summary>
+    public string Competencia { get; set; } = "";
+
     /// <summary>Identificação da máquina (LicenseRequest.MachineId). Vazio = vale em qualquer máquina.</summary>
     public string Maquina { get; set; } = "";
 

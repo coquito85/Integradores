@@ -2490,7 +2490,17 @@ function lockMostrar(el, tela, codigo) {
                         try { await navigator.clipboard.writeText(saida.value); } catch (e) { document.execCommand('copy'); }
                         toast('Código copiado.', 'ok');
                     }
-                }, icon('save', 'sm'), 'Copiar código')),
+                }, icon('save', 'sm'), 'Copiar código'),
+                h('button', {
+                    class: 'btn',
+                    onclick: async () => {
+                        const nome = 'solicitacao-' + ((lockDados.nome || 'cartorio').replace(/[^\w\-]+/g, '_').slice(0, 40)) + '.req';
+                        try {
+                            const p = await call('license.saveRequest', { name: nome, content: codigo });
+                            if (p) toast('Solicitação salva. Envie o arquivo ao fornecedor.', 'ok');
+                        } catch (err) { toast(err.message, 'err'); }
+                    }
+                }, 'Salvar arquivo (.req)')),
             h('div', { class: 'lock-actions' },
                 h('button', { class: 'btn sm', onclick: () => lockMostrar(el, 'solicitar') }, 'Editar dados'),
                 h('button', { class: 'btn sm', onclick: () => lockMostrar(el, 'inicio') }, 'Já tenho a licença')),

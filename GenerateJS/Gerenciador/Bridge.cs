@@ -76,7 +76,7 @@ namespace GenerateJS.Gerenciador
         // ------------------------------------------------------------------ comandos
         /// <summary>Comandos liberados mesmo sem licença válida (para mostrar o bloqueio e permitir importar a licença).</summary>
         private static bool LivreSemLicenca(string cmd) =>
-            cmd is "app.info" or "providers.list" or "license.get" or "license.import" or "license.request";
+            cmd is "app.info" or "providers.list" or "license.get" or "license.import" or "license.request" or "license.saveRequest";
 
         private async Task<object?> DispatchAsync(string cmd, JObject a)
         {
@@ -222,6 +222,15 @@ namespace GenerateJS.Gerenciador
                         };
                         if (req.Nome.Length == 0) throw new GeneratorException("Informe o nome do cartorio.");
                         return new { code = req.Encode(), maquina = req.Maquina };
+                    }
+
+                // Salva o código de solicitação num arquivo .req para enviar ao fornecedor (funciona mesmo bloqueado).
+                case "license.saveRequest":
+                    {
+                        using var dlg = new SaveFileDialog { Title = "Salvar solicitacao de licenca", Filter = "Solicitacao de licenca (*.req)|*.req", FileName = Str(a, "name", "solicitacao-licenca.req") };
+                        if (dlg.ShowDialog(_ui) != DialogResult.OK) return null;
+                        await File.WriteAllTextAsync(dlg.FileName, Str(a, "content"), new System.Text.UTF8Encoding(false));
+                        return dlg.FileName;
                     }
 
                 case "license.import":
