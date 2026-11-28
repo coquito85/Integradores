@@ -59,7 +59,7 @@
             lblAte = new Label();
             dtpFim = new DateTimePicker();
             lblCompetencia = new Label();
-            dtpCompetencia = new DateTimePicker();
+            txtCompetencia = new TextBox();
             chkVincular = new CheckBox();
             lblModelos = new Label();
             clbModelos = new CheckedListBox();
@@ -590,11 +590,11 @@
             flpPeriodo.Controls.Add(lblAte);
             flpPeriodo.Controls.Add(dtpFim);
             flpPeriodo.Controls.Add(lblCompetencia);
-            flpPeriodo.Controls.Add(dtpCompetencia);
+            flpPeriodo.Controls.Add(txtCompetencia);
             flpPeriodo.Location = new Point(150, 0);
             flpPeriodo.Margin = new Padding(0);
             flpPeriodo.Name = "flpPeriodo";
-            flpPeriodo.Size = new Size(578, 37);
+            flpPeriodo.Size = new Size(573, 37);
             flpPeriodo.TabIndex = 0;
             // 
             // dtpInicio
@@ -606,6 +606,7 @@
             dtpInicio.ShowCheckBox = true;
             dtpInicio.Size = new Size(150, 25);
             dtpInicio.TabIndex = 0;
+            dtpInicio.ValueChanged += dtpPeriodo_ValueChanged;
             // 
             // lblAte
             // 
@@ -627,6 +628,7 @@
             dtpFim.ShowCheckBox = true;
             dtpFim.Size = new Size(150, 25);
             dtpFim.TabIndex = 2;
+            dtpFim.ValueChanged += dtpPeriodo_ValueChanged;
             // 
             // lblCompetencia
             // 
@@ -639,16 +641,16 @@
             lblCompetencia.TabIndex = 3;
             lblCompetencia.Text = "Competência";
             // 
-            // dtpCompetencia
+            // txtCompetencia
             // 
-            dtpCompetencia.CustomFormat = "MM/yyyy";
-            dtpCompetencia.Format = DateTimePickerFormat.Custom;
-            dtpCompetencia.Location = new Point(480, 6);
-            dtpCompetencia.Margin = new Padding(3, 6, 3, 6);
-            dtpCompetencia.Name = "dtpCompetencia";
-            dtpCompetencia.ShowUpDown = true;
-            dtpCompetencia.Size = new Size(95, 25);
-            dtpCompetencia.TabIndex = 3;
+            txtCompetencia.Location = new Point(480, 6);
+            txtCompetencia.Margin = new Padding(3, 6, 3, 6);
+            txtCompetencia.Name = "txtCompetencia";
+            txtCompetencia.ReadOnly = true;
+            txtCompetencia.Size = new Size(90, 25);
+            txtCompetencia.TabIndex = 3;
+            txtCompetencia.TabStop = false;
+            txtCompetencia.TextAlign = HorizontalAlignment.Center;
             // 
             // chkVincular
             // 
@@ -833,7 +835,7 @@
         private DateTimePicker dtpInicio;
         private System.Windows.Forms.Label lblAte;
         private System.Windows.Forms.Label lblCompetencia;
-        private DateTimePicker dtpCompetencia;
+        private TextBox txtCompetencia;
         private DateTimePicker dtpFim;
         private CheckBox chkVincular;
         private System.Windows.Forms.Label lblModelos;

@@ -2538,6 +2538,9 @@ function licenseCard() {
             : L.validoDe ? `Válida a partir de ${br(L.validoDe)}`
                 : L.nome ? 'Sem prazo de validade' : '';
     if (periodo) info.push(h('div', { class: 'sub', text: periodo }));
+    const datas = [L.solicitadoEm && `Solicitada em ${br(L.solicitadoEm)}`, L.emitidoEm && `Emitida em ${br(L.emitidoEm)}`,
+    L.competencia && `Competência ${L.competencia.split('-').reverse().join('/')}`].filter(Boolean).join(' · ');
+    if (datas) info.push(h('div', { class: 'sub', text: datas }));
     if (!ok || L.bypass) info.push(h('div', { class: 'sub', text: L.message }));
     return h('div', { class: 'card lic' },
         h('div', { class: 'pv sm' }, icon('shield')),

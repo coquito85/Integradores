@@ -372,6 +372,9 @@ namespace GenerateJS.Gerenciador
             codigoIbge = st.License?.CodigoIbge,
             responsavel = st.License is null ? null : new { nome = st.License.ResponsavelNome, cargo = st.License.ResponsavelCargo, email = st.License.ResponsavelEmail },
             emitidoEm = st.License?.EmitidoEm,
+            solicitadoEm = st.License?.SolicitadoEm,
+            competencia = st.License?.Competencia,
+            prestadora = st.License is null ? null : new { nome = st.License.PrestadoraNome, cnpj = st.License.PrestadoraCnpj, responsavel = st.License.PrestadoraResponsavel },
             validoDe = st.License?.ValidoDe,
             validade = st.License?.Validade,
             layouts = st.License?.Layouts ?? new List<string>()

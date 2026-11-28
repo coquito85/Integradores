@@ -27,11 +27,22 @@ public sealed partial class EmissorForm : Form
 
     private bool _ocupado;
 
+    /// <summary>Ligado enquanto o formulário é preenchido por código, para a competência não ser recalculada.</summary>
+    private bool _preenchendo;
+
     /// <summary>Id interno do cartório em edição (gerado do nome na primeira vez; não aparece na tela).</summary>
     private string? _idAtual;
 
     /// <summary>Identificação do computador vinda da solicitação (só preenchida ao ler um código).</summary>
     private string _maquina = "";
+
+    /// <summary>Data (yyyy-MM-dd) em que o cartório gerou o código de solicitação lido (só preenchida ao ler um código).</summary>
+    private string _solicitadoEm = "";
+
+    // Dados fixos da prestadora de serviço gravados em toda licença (não aparecem na tela).
+    private const string PrestadoraNome = "BETA ANALYTICS";
+    private const string PrestadoraCnpj = "61.646.453/0001-84";
+    private const string PrestadoraResponsavel = "Melqui Serrano Arimuya";
 
     public EmissorForm()
     {
@@ -124,8 +135,10 @@ public sealed partial class EmissorForm : Form
 
     private void Preencher(CartorioLicense c)
     {
+        _preenchendo = true;
         _idAtual = string.IsNullOrWhiteSpace(c.CartorioId) ? null : c.CartorioId;
         _maquina = c.Maquina ?? "";
+        _solicitadoEm = c.SolicitadoEm ?? "";
         AtualizarVinculo();
         txtNome.Text = c.Nome;
         txtCns.Text = c.Cns;
@@ -138,8 +151,8 @@ public sealed partial class EmissorForm : Form
         var novo = _idAtual is null;
         PreencherData(dtpInicio, c.ValidoDe, DateTime.Today, novo);
         PreencherData(dtpFim, c.Validade, DateTime.Today.AddYears(1), novo);
-        dtpCompetencia.Value = DateTime.TryParseExact(c.Competencia, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var comp)
-            ? comp : DateTime.Today;
+        DefinirCompetencia(c.ValidoDeData() ?? c.ValidadeData() ?? DateTime.Today);
+        _preenchendo = false;
 
         // ids da licença que não existem nesta máquina entram na lista para não se perderem
         foreach (var id in c.Layouts)
@@ -148,6 +161,26 @@ public sealed partial class EmissorForm : Form
         for (int i = 0; i < clbModelos.Items.Count; i++)
             clbModelos.SetItemChecked(i, c.TemLayout(((LayoutItem)clbModelos.Items[i]).Id));
     }
+
+    // ------------------------------------------------------------------ competência
+    private void dtpPeriodo_ValueChanged(object? sender, EventArgs e) => AtualizarCompetencia();
+
+    /// <summary>Competência calculada pelo período de validade: mês da data inicial (ou da final, se não houver inicial).</summary>
+    private void AtualizarCompetencia()
+    {
+        if (_preenchendo) return;
+        var texto = DataTexto(dtpInicio);
+        if (texto.Length == 0) texto = DataTexto(dtpFim);
+        DefinirCompetencia(DateTime.TryParseExact(texto, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? d : DateTime.Today);
+    }
+
+    private void DefinirCompetencia(DateTime d) => txtCompetencia.Text = d.ToString("MM/yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>Competência no formato gravado na licença (yyyy-MM).</summary>
+    private string CompetenciaTexto() =>
+        DateTime.TryParseExact(txtCompetencia.Text, "MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? d.ToString("yyyy-MM", CultureInfo.InvariantCulture) : "";
 
     private void AtualizarVinculo()
     {
@@ -196,7 +229,11 @@ public sealed partial class EmissorForm : Form
         ResponsavelCargo = txtRespCargo.Text.Trim(),
         ResponsavelEmail = txtRespEmail.Text.Trim(),
         Maquina = chkVincular.Checked ? _maquina : "",
-        Competencia = dtpCompetencia.Value.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+        Competencia = CompetenciaTexto(),
+        SolicitadoEm = _solicitadoEm,
+        PrestadoraNome = PrestadoraNome,
+        PrestadoraCnpj = PrestadoraCnpj,
+        PrestadoraResponsavel = PrestadoraResponsavel,
         ValidoDe = DataTexto(dtpInicio),
         Validade = DataTexto(dtpFim),
         Layouts = clbModelos.CheckedItems.Cast<LayoutItem>().Select(i => i.Id).ToList(),
@@ -459,6 +496,8 @@ public sealed partial class EmissorForm : Form
         txtRespNome.Text = r.Responsavel;
         txtRespEmail.Text = r.Email;
         _maquina = r.Maquina;
+        _solicitadoEm = DateTime.TryParseExact(r.GeradoEm, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var gerado)
+            ? gerado.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
         AtualizarVinculo();
         Status($"Solicitação de “{r.Nome}” lida. Confira os dados, marque os modelos e emita a licença.");
     }

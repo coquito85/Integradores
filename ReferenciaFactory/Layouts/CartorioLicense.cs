@@ -23,8 +23,10 @@ public sealed class CartorioLicense
     public string ResponsavelCargo { get; set; } = "";
     public string ResponsavelEmail { get; set; } = "";
 
-    /// <summary>yyyy-MM-dd</summary>
+    /// <summary>yyyy-MM-dd. Data de criação (emissão) da licença.</summary>
     public string EmitidoEm { get; set; } = "";
+    /// <summary>yyyy-MM-dd. Data em que o cartório gerou o código de solicitação (vem do próprio código).</summary>
+    public string SolicitadoEm { get; set; } = "";
     /// <summary>yyyy-MM-dd. Início da vigência. Vazio = vale desde a emissão.</summary>
     public string ValidoDe { get; set; } = "";
     /// <summary>yyyy-MM-dd. Fim da vigência. Vazio = sem validade.</summary>
@@ -32,6 +34,11 @@ public sealed class CartorioLicense
 
     /// <summary>yyyy-MM. Competência informada na emissão (usada no nome do arquivo). Informativa: não entra na assinatura.</summary>
     public string Competencia { get; set; } = "";
+
+    /// <summary>Prestadora de serviço que emitiu a licença (preenchida pelo Emissor; não aparece na tela).</summary>
+    public string PrestadoraNome { get; set; } = "";
+    public string PrestadoraCnpj { get; set; } = "";
+    public string PrestadoraResponsavel { get; set; } = "";
 
     /// <summary>Identificação da máquina (LicenseRequest.MachineId). Vazio = vale em qualquer máquina.</summary>
     public string Maquina { get; set; } = "";
@@ -65,6 +72,10 @@ public sealed class CartorioLicense
         // data inicial só entra no texto assinado quando existe: licenças antigas (sem ela) continuam válidas
         if (ValidoDe.Trim().Length > 0) texto += "\nDE:" + ValidoDe.Trim();
         if (Maquina.Trim().Length > 0) texto += "\nMAQ:" + Maquina.Trim().ToUpperInvariant();
+        // idem: só entram quando existem, então licenças antigas continuam conferindo
+        if (SolicitadoEm.Trim().Length > 0) texto += "\nSOL:" + SolicitadoEm.Trim();
+        if (PrestadoraNome.Trim().Length + PrestadoraCnpj.Trim().Length + PrestadoraResponsavel.Trim().Length > 0)
+            texto += "\nPREST:" + PrestadoraNome.Trim() + "|" + PrestadoraCnpj.Trim() + "|" + PrestadoraResponsavel.Trim();
         return texto;
     }
 
