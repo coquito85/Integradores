@@ -39,6 +39,9 @@ public sealed partial class EmissorForm : Form
     /// <summary>Data (yyyy-MM-dd) em que o cartório gerou o código de solicitação lido (só preenchida ao ler um código).</summary>
     private string _solicitadoEm = "";
 
+    /// <summary>ID do código de solicitação lido (liga a licença à solicitação que o cartório gerou).</summary>
+    private string _solicitacaoId = "";
+
     // Dados fixos da prestadora de serviço gravados em toda licença (não aparecem na tela).
     private const string PrestadoraNome = "BETA ANALYTICS";
     private const string PrestadoraCnpj = "61.646.453/0001-84";
@@ -139,6 +142,7 @@ public sealed partial class EmissorForm : Form
         _idAtual = string.IsNullOrWhiteSpace(c.CartorioId) ? null : c.CartorioId;
         _maquina = c.Maquina ?? "";
         _solicitadoEm = c.SolicitadoEm ?? "";
+        _solicitacaoId = c.SolicitacaoId ?? "";
         AtualizarVinculo();
         txtNome.Text = c.Nome;
         txtCns.Text = c.Cns;
@@ -231,6 +235,7 @@ public sealed partial class EmissorForm : Form
         Maquina = chkVincular.Checked ? _maquina : "",
         Competencia = CompetenciaTexto(),
         SolicitadoEm = _solicitadoEm,
+        SolicitacaoId = _solicitacaoId,
         PrestadoraNome = PrestadoraNome,
         PrestadoraCnpj = PrestadoraCnpj,
         PrestadoraResponsavel = PrestadoraResponsavel,
@@ -317,7 +322,15 @@ public sealed partial class EmissorForm : Form
         try
         {
             c.EmitidoEm = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            c.Sign(File.ReadAllText(txtChavePrivada.Text));
+            var chave = File.ReadAllText(txtChavePrivada.Text);
+            using (var rsa = RSA.Create())
+            {
+                rsa.FromXmlString(chave);
+                c.ChavePublica = rsa.ToXmlString(false);
+            }
+            c.ChaveId = CartorioLicense.KeyId(c.ChavePublica);
+            c.DiasContratados = c.CalcularDiasContratados();
+            c.Sign(chave);
             c.Write(dlg.FileName);
 
             var i = _cartorios.FindIndex(x => x.CartorioId.Equals(c.CartorioId, StringComparison.OrdinalIgnoreCase));
@@ -326,7 +339,7 @@ public sealed partial class EmissorForm : Form
 
             Status($"Licença emitida: {dlg.FileName}");
             MessageBox.Show(this,
-                $"Licença emitida para {c.Nome}.\n\nModelos: {string.Join(", ", c.Layouts)}\nValidade: {Periodo(c)}{(c.Maquina.Length > 0 ? "\nVinculada ao computador da solicitação." : "")}\n\nEnvie o arquivo ao cartório: no GeneratorJS, em Layouts > Importar licença.",
+                $"Licença emitida para {c.Nome}.\n\nModelos: {string.Join(", ", c.Layouts)}\nValidade: {Periodo(c)}{(c.DiasContratados > 0 ? $" ({c.DiasContratados} dias contratados)" : "")}{(c.Maquina.Length > 0 ? "\nVinculada ao computador da solicitação." : "")}\n\nEnvie o arquivo ao cartório: no GeneratorJS, em Layouts > Importar licença.",
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
@@ -482,7 +495,7 @@ public sealed partial class EmissorForm : Form
 
     private void AplicarSolicitacao(string texto)
     {
-        var r = TentarLerSolicitacao(texto);
+        var r = TentarLerSolicitacao(texto, out var codigo);
         if (r is null)
         {
             MessageBox.Show(this, "Código inválido ou incompleto. Cole o código inteiro enviado pelo cartório (começa com GJS1-) ou abra o arquivo .req.", Text,
@@ -496,6 +509,7 @@ public sealed partial class EmissorForm : Form
         txtRespNome.Text = r.Responsavel;
         txtRespEmail.Text = r.Email;
         _maquina = r.Maquina;
+        _solicitacaoId = RequestLog.IdOf(codigo);
         _solicitadoEm = DateTime.TryParseExact(r.GeradoEm, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var gerado)
             ? gerado.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
         AtualizarVinculo();
@@ -506,8 +520,9 @@ public sealed partial class EmissorForm : Form
     /// Aceita o código puro ou a mensagem inteira do WhatsApp: procura "GJS1-", ignora espaços e quebras de linha
     /// no meio do código e descarta texto que venha depois dele.
     /// </summary>
-    private static LicenseRequest? TentarLerSolicitacao(string texto)
+    private static LicenseRequest? TentarLerSolicitacao(string texto, out string codigo)
     {
+        codigo = "";
         if (string.IsNullOrWhiteSpace(texto)) return null;
         var i = texto.IndexOf("GJS1-", StringComparison.OrdinalIgnoreCase);
         if (i < 0) return null;
@@ -526,7 +541,7 @@ public sealed partial class EmissorForm : Form
         for (var n = partes.Count; n >= 1; n--)
         {
             var candidato = string.Concat(partes.Take(n));
-            if (LicenseRequest.TryDecode(candidato, out var r)) return r;
+            if (LicenseRequest.TryDecode(candidato, out var r)) { codigo = candidato; return r; }
         }
         return null;
     }

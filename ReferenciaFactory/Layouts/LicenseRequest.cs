@@ -74,3 +74,40 @@ public sealed class LicenseRequest
         return string.Join("-", Enumerable.Range(0, 5).Select(i => hash.Substring(i * 4, 4)));
     }
 }
+
+/// <summary>
+/// Registro local dos códigos de solicitação gerados neste computador. Na importação da licença, o aplicativo
+/// confere se o SolicitacaoId da licença é de um código que ele mesmo gerou.
+/// </summary>
+public static class RequestLog
+{
+    private static string FilePath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GeneratorJS", "solicitacoes.txt");
+
+    /// <summary>ID estável do código: ignora espaços, quebras de linha e a caixa do prefixo.</summary>
+    public static string IdOf(string? code)
+    {
+        var limpo = new string((code ?? "").Where(c => !char.IsWhiteSpace(c)).ToArray());
+        if (limpo.StartsWith(LicenseRequest.Prefix, StringComparison.OrdinalIgnoreCase))
+            limpo = LicenseRequest.Prefix + limpo[LicenseRequest.Prefix.Length..];
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(limpo)))[..20];
+    }
+
+    public static void Register(string code)
+    {
+        try
+        {
+            var id = IdOf(code);
+            if (Contains(id)) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.AppendAllText(FilePath, id + Environment.NewLine);
+        }
+        catch (Exception) { /* sem registro, a conferência na importação acusa */ }
+    }
+
+    public static bool Contains(string id)
+    {
+        try { return File.Exists(FilePath) && File.ReadLines(FilePath).Any(x => x.Trim().Equals(id, StringComparison.OrdinalIgnoreCase)); }
+        catch (Exception) { return false; }
+    }
+}

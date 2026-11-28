@@ -267,6 +267,7 @@ const VIEWS = {
     conexoes: ['Conexões', 'Fontes de dados cadastradas: bancos, CSV, TXT e Excel. As senhas ficam criptografadas neste computador.', 'plug'],
     layouts: ['Layouts', 'Mapeamentos XML que definem as colunas lidas e a estrutura do JSON.', 'layout'],
     historico: ['Histórico', 'Últimas execuções.', 'history'],
+    licenca: ['Licença', 'Licença do cartório: vigência, uso e modelos contratados.', 'shield'],
 };
 
 const PROV_ABBR = {
@@ -332,6 +333,10 @@ function go(view) {
         class: 'btn danger',
         onclick: clearHistory
     }, icon('trash'), 'Limpar'));
+    if (view === 'licenca') ta.append(h('button', {
+        class: 'btn primary',
+        onclick: importLicense
+    }, icon('save'), 'Importar licença'));
     if (view === 'historico') loadHistory();
 }
 
@@ -1920,10 +1925,9 @@ async function saveDraft() {
 // ============================================================ LAYOUTS
 async function renderLayouts() {
     const root = $('#view-layouts');
-    const lic = licenseCard();
     if (!S.layouts.length) {
         const semLicenca = !S.license || (!S.license.valid && !S.license.bypass);
-        root.replaceChildren(lic, h('div', {
+        root.replaceChildren(h('div', {
             class: 'empty card'
         }, icon(semLicenca ? 'shield' : 'layout', 'lg'), h('h2', {
             text: semLicenca ? 'Nenhum modelo liberado' : 'Nenhum layout encontrado'
@@ -2069,7 +2073,7 @@ async function renderLayouts() {
                 return pre;
             })());
     }
-    root.replaceChildren(lic, h('div', {
+    root.replaceChildren(h('div', {
         class: 'lay'
     }, list, h('div', {}, d ? h('div', {
         class: 'row',
@@ -2521,37 +2525,102 @@ function lockMostrar(el, tela, codigo) {
         contatoBloco()));
 }
 
-function licenseCard() {
+// ============================================================ LICENÇA
+function renderLicenca() {
+    $('#view-licenca').replaceChildren(licenseView());
+}
+
+function licenseView() {
     const L = S.license;
     if (!L) return h('div');
-    const ok = L.valid;
-    const estado = L.bypass ? ['badge warn', 'modo desenvolvimento'] : ok ? ['badge ok', 'licença válida'] : ['badge err', 'sem licença válida'];
-    const info = [];
-    if (L.nome) info.push(h('b', { text: L.nome }));
-    const linha = [L.cns && `CNS ${L.cns}`, L.codigoIbge && `IBGE ${L.codigoIbge}`].filter(Boolean).join(' · ');
-    if (linha) info.push(h('div', { class: 'sub', text: linha }));
-    if (L.responsavel && L.responsavel.nome)
-        info.push(h('div', { class: 'sub', text: `Responsável: ${L.responsavel.nome}${L.responsavel.cargo ? ' (' + L.responsavel.cargo + ')' : ''}` }));
-    const br = d => d.split('-').reverse().join('/');
-    const periodo = L.validoDe && L.validade ? `Válida de ${br(L.validoDe)} até ${br(L.validade)}`
-        : L.validade ? `Válida até ${br(L.validade)}`
-            : L.validoDe ? `Válida a partir de ${br(L.validoDe)}`
-                : L.nome ? 'Sem prazo de validade' : '';
-    if (periodo) info.push(h('div', { class: 'sub', text: periodo }));
-    const datas = [L.solicitadoEm && `Solicitada em ${br(L.solicitadoEm)}`, L.emitidoEm && `Emitida em ${br(L.emitidoEm)}`,
-    L.competencia && `Competência ${L.competencia.split('-').reverse().join('/')}`].filter(Boolean).join(' · ');
-    if (datas) info.push(h('div', { class: 'sub', text: datas }));
-    if (!ok || L.bypass) info.push(h('div', { class: 'sub', text: L.message }));
-    return h('div', { class: 'card lic' },
-        h('div', { class: 'pv sm' }, icon('shield')),
-        h('div', { class: 'txt' }, ...info.length ? info : [h('b', { text: 'Licença do cartório' }), h('div', { class: 'sub', text: L.message })],
-            h('div', { class: 'badges' }, h('span', { class: estado[0], text: estado[1] }),
-                ...(L.layouts || []).map(id => h('span', { class: 'badge', text: id })))),
-        h('button', { class: 'btn sm', onclick: importLicense }, icon('save', 'sm'), 'Importar licença'));
+    const br = d => (d ? d.split('-').reverse().join('/') : '');
+    const val = v => (v ? h('span', { text: v }) : h('span', { class: 'muted', text: '—' }));
+    const row = (k, v, mono) => h('div', { class: 'lv-row' }, h('span', { class: 'k', text: k }),
+        h('span', { class: 'v' + (mono ? ' mono' : '') }, val(v)));
+    const card = (titulo, ico, ...linhas) => h('div', { class: 'card lv-card' },
+        h('h3', {}, icon(ico, 'sm'), titulo), ...linhas);
+
+    const ok = !!L.valid;
+    const restantes = L.diasRestantes;
+    const contratados = L.diasContratados || 0;
+    const vencendo = ok && !L.bypass && restantes != null && restantes <= 30;
+    const tom = L.bypass ? 'warn' : !ok ? 'err' : vencendo ? 'warn' : 'ok';
+    const estado = L.bypass ? 'Modo desenvolvimento' : !ok ? 'Sem licença válida' : vencendo ? 'Licença válida · vence em breve' : 'Licença válida';
+
+    // ---------- cabeçalho
+    const linhaId = [L.cns && `CNS ${L.cns}`, L.codigoIbge && `IBGE ${L.codigoIbge}`, L.cartorioId && `ID ${L.cartorioId}`].filter(Boolean).join('  ·  ');
+    const hero = h('div', { class: 'card lv-hero ' + tom },
+        h('div', { class: 'lv-ico' }, icon('shield', 'lg')),
+        h('div', { class: 'lv-id' },
+            h('span', { class: 'badge ' + tom, text: estado }),
+            h('h2', { text: L.nome || 'Licença do cartório' }),
+            linhaId ? h('div', { class: 'lv-sub mono', text: linhaId }) : null,
+            L.validade || L.validoDe
+                ? h('div', {
+                    class: 'lv-sub', text: L.validoDe && L.validade ? `Vigência de ${br(L.validoDe)} até ${br(L.validade)}`
+                        : L.validade ? `Válida até ${br(L.validade)}` : `Válida a partir de ${br(L.validoDe)}`
+                })
+                : (L.nome ? h('div', { class: 'lv-sub', text: 'Sem prazo de validade' }) : null)));
+
+    // ---------- aviso
+    let aviso = null;
+    if (!ok || L.bypass) aviso = h('div', { class: 'lv-alert ' + tom }, icon(L.bypass ? 'info' : 'alert'), h('span', { text: L.message }));
+    else if (vencendo) aviso = h('div', { class: 'lv-alert warn' }, icon('alert'),
+        h('span', { text: restantes === 0 ? 'A licença vence hoje. Solicite a renovação ao fornecedor.' : `A licença vence em ${restantes} dia(s). Solicite a renovação ao fornecedor.` }));
+
+    // ---------- indicadores
+    const stat = (rotulo, valor, nota, cls) => h('div', { class: 'lv-stat card' },
+        h('span', { class: 'n ' + (cls || ''), text: valor }), h('span', { class: 'r', text: rotulo }), nota ? h('span', { class: 'nt', text: nota }) : null);
+    const stats = h('div', { class: 'lv-stats' },
+        stat('Dias contratados', contratados > 0 ? String(contratados) : '—', contratados > 0 ? '' : 'sem prazo definido'),
+        stat('Dias restantes', restantes != null ? String(restantes) : '—', restantes != null ? 'contando hoje' : 'sem validade', vencendo ? 'warn' : ''),
+        stat('Dias de uso', String(L.diasDeUso || 0), L.primeiroAcesso ? `desde ${br(L.primeiroAcesso)}` : ''),
+        stat('Último acesso', L.ultimoAcesso ? br(L.ultimoAcesso) : '—', ''));
+
+    // ---------- barra de vigência
+    let barra = null;
+    if (contratados > 0 && restantes != null) {
+        const pct = Math.max(0, Math.min(100, Math.round(restantes / contratados * 100)));
+        barra = h('div', { class: 'card lv-prog' },
+            h('div', { class: 'lv-prog-top' },
+                h('b', { text: 'Tempo restante da licença' }),
+                h('span', { class: 'muted', text: `${restantes} de ${contratados} dia(s) · ${pct}%` })),
+            h('div', { class: 'lv-bar ' + (vencendo ? 'warn' : 'ok'), role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 },
+                h('i', { style: `width:${pct}%` })),
+            h('div', { class: 'lv-prog-ends' }, h('span', { text: br(L.validoDe || L.emitidoEm) }), h('span', { text: br(L.validade) })));
+    }
+
+    // ---------- detalhes
+    const resp = L.responsavel || {};
+    const prest = L.prestadora || {};
+    const detalhes = h('div', { class: 'lv-grid' },
+        card('Cartório', 'file', row('Nome', L.nome), row('CNS', L.cns, true), row('Código IBGE', L.codigoIbge, true), row('Identificador', L.cartorioId, true)),
+        card('Responsável', 'edit', row('Nome', resp.nome), row('Cargo', resp.cargo), row('E-mail', resp.email)),
+        card('Datas', 'history', row('Solicitada em', br(L.solicitadoEm)), row('Emitida em', br(L.emitidoEm)),
+            row('Válida de', br(L.validoDe)), row('Válida até', br(L.validade)),
+            row('Competência', L.competencia ? L.competencia.split('-').reverse().join('/') : '')),
+        card('Emitida por', 'star', row('Prestadora', prest.nome), row('CNPJ', prest.cnpj, true), row('Responsável', prest.responsavel)));
+
+    // ---------- modelos contratados
+    const ids = L.layouts || [];
+    const modelos = h('div', { class: 'card lv-card' },
+        h('h3', {}, icon('layout', 'sm'), `Modelos contratados (${ids.length})`),
+        ids.length
+            ? h('div', { class: 'lv-models' }, ...ids.map(id => {
+                const lay = layoutById(id);
+                return h('div', { class: 'lv-model' },
+                    h('div', { class: 'ic' }, icon(lay ? 'check' : 'alert', 'sm')),
+                    h('div', {}, h('b', { text: lay ? lay.name : id }), h('div', { class: 'mono muted', text: id })),
+                    h('span', { class: 'badge ' + (lay ? 'ok' : 'warn'), text: lay ? 'liberado' : 'XML não encontrado' }));
+            }))
+            : h('div', { class: 'muted', text: 'Nenhum modelo liberado por esta licença.' }));
+
+    return h('div', { class: 'lv' }, hero, aviso, stats, barra, detalhes, modelos);
 }
 
 async function importLicense() {
     try {
+        const veioDoBloqueio = !!document.getElementById('lockScreen');
         const r = await call('license.import');
         if (!r) return;
         S.license = r;
@@ -2564,7 +2633,8 @@ async function importLicense() {
         refreshGerarSelects();
         renderConexoes();
         renderLayouts();
-        if (r.valid) go('gerar');
+        renderLicenca();
+        if (r.valid && veioDoBloqueio) go('gerar');
         toast(`Licença de “${r.nome}” importada: ${S.layouts.length} modelo(s) liberado(s).`, 'ok');
     } catch (err) {
         toast(err.message, 'err');
@@ -2694,6 +2764,7 @@ async function init() {
     refreshGerarSelects();
     renderConexoes();
     renderLayouts();
+    renderLicenca();
     go(prefs.view && VIEWS[prefs.view] ? prefs.view : 'gerar');
     applyLicenseLock();
     if (liberado && G.el.layout.value) refreshFilterColumns();

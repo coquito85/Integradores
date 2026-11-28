@@ -221,7 +221,9 @@ namespace GenerateJS.Gerenciador
                             GeradoEm = DateTime.Now.ToString("yyyy-MM-dd"),
                         };
                         if (req.Nome.Length == 0) throw new GeneratorException("Informe o nome do cartorio.");
-                        return new { code = req.Encode(), maquina = req.Maquina };
+                        var code = req.Encode();
+                        ReferenciaFactory.Layouts.RequestLog.Register(code);   // a importação confere se a licença é desta solicitação
+                        return new { code, maquina = req.Maquina };
                     }
 
                 // Salva o código de solicitação num arquivo .req para enviar ao fornecedor (funciona mesmo bloqueado).
@@ -373,6 +375,11 @@ namespace GenerateJS.Gerenciador
             responsavel = st.License is null ? null : new { nome = st.License.ResponsavelNome, cargo = st.License.ResponsavelCargo, email = st.License.ResponsavelEmail },
             emitidoEm = st.License?.EmitidoEm,
             solicitadoEm = st.License?.SolicitadoEm,
+            diasContratados = st.Uso?.DiasContratados,
+            diasRestantes = st.Uso?.DiasRestantes,
+            diasDeUso = st.Uso?.DiasDeUso,
+            primeiroAcesso = st.Uso?.PrimeiroAcesso,
+            ultimoAcesso = st.Uso?.UltimoAcesso,
             competencia = st.License?.Competencia,
             prestadora = st.License is null ? null : new { nome = st.License.PrestadoraNome, cnpj = st.License.PrestadoraCnpj, responsavel = st.License.PrestadoraResponsavel },
             validoDe = st.License?.ValidoDe,
