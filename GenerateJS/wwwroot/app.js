@@ -88,6 +88,54 @@ function highlightJson(text) {
     return out + esc(text.slice(last));
 }
 
+function sqlCortar(texto, re) {
+    const partes = [];
+    let nivel = 0, aspas = false, ini = 0;
+    for (let i = 0; i < texto.length; i++) {
+        const c = texto[i];
+        if (c === "'") aspas = !aspas;
+        if (aspas) continue;
+        if (c === '(' || c === '[') nivel++;
+        else if (c === ')' || c === ']') nivel--;
+        else if (nivel === 0) {
+            const m = re.exec(texto.slice(i));
+            if (m && m[0].length) {
+                partes.push(texto.slice(ini, i));
+                ini = i + m[0].length;
+                i = ini - 1;
+            }
+        }
+    }
+    partes.push(texto.slice(ini));
+    return partes;
+}
+
+function sqlEmLinhas(sql) {
+    const cab = /^SELECT\s+((?:DISTINCT\s+)?(?:(?:TOP\s*\(?\d+\)?|FIRST\s+\d+)\s+)?(?:DISTINCT\s+)?)/i.exec(sql);
+    if (!cab) return sql;
+    const [colunas, ...resto] = sqlCortar(sql.slice(cab[0].length), /^\s+(?=FROM\b)/i);
+    const linhas = [('SELECT ' + cab[1]).trim()];
+    const lista = sqlCortar(colunas, /^,\s*/);
+    lista.forEach((c, i) => linhas.push('    ' + c.trim() + (i < lista.length - 1 ? ',' : '')));
+    const clausulas = sqlCortar(resto.join(' '), /^\s+(?=(?:WHERE|GROUP BY|ORDER BY|LIMIT|FETCH FIRST)\b)/i);
+    clausulas.forEach(cl => {
+        if (/^WHERE\b/i.test(cl)) {
+            const cond = sqlCortar(cl, /^\s+(?=(?:AND|OR)\s)/i);
+            linhas.push(cond[0].trim());
+            cond.slice(1).forEach(x => linhas.push('    ' + x.trim()));
+        } else linhas.push(cl.trim());
+    });
+    return linhas.join('\n');
+}
+
+function formatarSql(sql) {
+    let t = String(sql || '');
+    if (prefs.sqlFormato === 'linhas') t = sqlEmLinhas(t);
+    const caixa = prefs.sqlCaixa || 'normal';
+    if (caixa === 'normal') return t;
+    return t.split(/('(?:''|[^'])*')/).map((p, i) => i % 2 ? p : (caixa === 'upper' ? p.toUpperCase() : p.toLowerCase())).join('');
+}
+
 function highlightSql(text) {
     const re = /('(?:''|[^'])*')|(\b(?:SELECT|DISTINCT|FROM|WHERE|ORDER BY|GROUP BY|ASC|DESC|AND|OR|TOP|LIMIT|FETCH FIRST|ROWS ONLY|FIRST|COUNT|LIKE|IS NOT NULL|IS NULL|AS)\b)|(@p\d+|:p\d+|\?)/gi;
     let out = '',
@@ -262,7 +310,7 @@ const VIEWS = {
     conexoes: ['Conexões', 'Fontes de dados cadastradas: bancos, CSV, TXT e Excel. As senhas ficam criptografadas neste computador.', 'plug'],
     layouts: ['Layouts', 'Mapeamentos XML que definem as colunas lidas e a estrutura do JSON.', 'layout'],
     historico: ['Histórico', 'Últimas execuções.', 'history'],
-    conta: ['Conta', 'Dados do cartório, licença, vigência e modelos contratados.', 'user'],
+    conta: ['Conta', 'Dados do cadastro, licença, vigência e modelos contratados.', 'user'],
 };
 
 const PROV_ABBR = {
@@ -400,6 +448,7 @@ function buildGerar() {
     e.banner = h('div');
     e.filters = h('div');
     e.crit = h('div', { class: 'crit' });
+    e.pos = h('div');
     e.folder = h('input', {
         type: 'text',
         placeholder: 'Pasta onde os arquivos serão gravados',
@@ -529,7 +578,15 @@ function buildGerar() {
             }, e.emptyNull,
                 h('span', {}, 'Arrays sem filhos como null', h('small', {
                     text: 'Igual ao Extractor original. Desmarque para gravar [].'
-                })))));
+                })))),
+        h('div', {
+            class: 'card'
+        },
+            h('h3', {}, h('span', {
+                class: 'n',
+                text: '4'
+            }), 'Depois de gerar'),
+            e.pos));
 
     e.tabs = h('div', {
         class: 'tabs'
@@ -582,6 +639,96 @@ function setMode(m) {
     G.el.modeSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     G.el.folderRow.style.display = m === 'files' ? '' : 'none';
     G.el.fileFields.style.display = m === 'files' ? '' : 'none';
+    renderPos();
+}
+
+function posBloqueio() {
+    if (G.mode !== 'files') return 'Disponível ao gravar arquivos (modo Arquivos).';
+    const p = profileById(G.el.profile.value);
+    const prov = p && providerByKey(p.providerKey);
+    if (prov && prov.category !== 'Banco de dados') return 'Disponível apenas para bancos de dados.';
+    if (G.crit.distinct || G.crit.groupBy.some(Boolean)) return 'Indisponível com “Somente valores distintos” ou “Agrupar por”.';
+    return '';
+}
+
+function posEfetivo() {
+    const pos = prefs.pos || {};
+    const bloqueio = posBloqueio();
+    return {
+        source: bloqueio ? 'none' : (pos.source || 'none'),
+        key: pos.key || '',
+        files: G.mode === 'files' ? (pos.files || 'keep') : 'keep',
+        days: parseInt(pos.days || '30', 10) || 30
+    };
+}
+
+function renderPos() {
+    const box = G.el && G.el.pos;
+    if (!box) return;
+    box.replaceChildren();
+    const bloqueio = posBloqueio();
+    const pos = { source: 'none', key: '', files: 'keep', days: '30', ...(prefs.pos || {}) };
+    const salvar = () => { prefs.pos = { ...pos }; renderPos(); };
+    const campo = (rotulo, ...filhos) => h('div', { class: 'field' }, h('label', { text: rotulo }), ...filhos);
+    const opcoes = (itens, valor, aoMudar, desativado) => {
+        const sel = h('select', { disabled: !!desativado, onchange: () => aoMudar(sel.value) },
+            ...itens.map(([v, t]) => h('option', { value: v, text: t })));
+        sel.value = valor;
+        return sel;
+    };
+
+    box.append(campo('Registros de origem',
+        opcoes([
+            ['none', 'Não alterar'],
+            ['mark', 'Marcar como gerados e não repetir'],
+            ['delete', 'Excluir do banco depois de gerar']
+        ], bloqueio ? 'none' : pos.source, v => { pos.source = v; salvar(); }, !!bloqueio)));
+    if (bloqueio) box.append(h('p', { class: 'hint', style: 'margin:-6px 0 10px', text: bloqueio }));
+
+    if (!bloqueio && pos.source !== 'none') {
+        const cols = layoutColumnNames();
+        const chave = h('select', { onchange: () => { pos.key = chave.value; salvar(); } },
+            h('option', { value: '', text: 'Escolha a coluna…' }),
+            ...cols.map(c => h('option', { value: c, text: c })));
+        chave.value = cols.includes(pos.key) ? pos.key : '';
+        box.append(campo('Coluna que identifica o registro', chave));
+        box.append(h('p', { class: 'hint', style: 'margin:-6px 0 10px', text: 'Use uma coluna que não se repita (ex.: protocolo ou matrícula única).' }));
+        if (pos.source === 'mark') {
+            box.append(h('p', { class: 'hint', style: 'margin:0 0 10px', text: 'Os registros gerados ficam anotados neste computador e são ignorados nas próximas gerações. O banco não é alterado.' }),
+                h('button', {
+                    class: 'btn sm',
+                    onclick: async () => {
+                        if (!G.el.profile.value || !G.el.layout.value) return toast('Selecione conexão e layout.', 'err');
+                        if (!window.confirm('Esquecer todos os registros já marcados deste layout? Eles voltarão a ser gerados.')) return;
+                        try {
+                            await call('generated.clear', { profileId: G.el.profile.value, layoutId: G.el.layout.value });
+                            toast('Controle limpo.', 'ok');
+                        } catch (err) { toast(err.message, 'err'); }
+                    }
+                }, icon('x', 'sm'), 'Limpar registros marcados'));
+        }
+        if (pos.source === 'delete') {
+            box.append(h('div', { class: 'banner warn', style: 'margin-bottom:10px' }, icon('alert'),
+                h('div', { text: 'Os registros gerados serão EXCLUÍDOS da tabela depois que os arquivos forem gravados. Não dá para desfazer. Se algo falhar, nada é excluído.' })));
+        }
+    }
+
+    if (G.mode === 'files') {
+        box.append(campo('Arquivos gerados',
+            opcoes([
+                ['keep', 'Manter'],
+                ['open', 'Abrir a pasta ao concluir'],
+                ['purge', 'Excluir os gerados há muito tempo']
+            ], pos.files, v => { pos.files = v; salvar(); })));
+        if (pos.files === 'purge') {
+            const dias = h('input', {
+                type: 'number', min: '1', value: pos.days,
+                oninput: () => { pos.days = dias.value; prefs.pos = { ...pos }; }
+            });
+            box.append(campo('Excluir arquivos gerados há mais de (dias)', dias),
+                h('p', { class: 'hint', style: 'margin:-6px 0 0', text: 'Só apaga arquivos .json criados por este aplicativo (os do Histórico).' }));
+        }
+    }
 }
 
 function refreshGerarSelects() {
@@ -911,6 +1058,7 @@ function renderFilters() {
             }, icon('x', 'sm'))));
     });
     renderCriterios();
+    renderPos();
 }
 
 function renderGerarTabs() {
@@ -918,8 +1066,7 @@ function renderGerarTabs() {
     const tabs = [
         ['consulta', 'Consulta', 'db'],
         ['previa', 'Prévia', 'eye'],
-        ['json', 'JSON', 'code'],
-        ['execucao', 'Execução', 'play']
+        ['json', 'JSON', 'code']
     ];
     e.tabs.replaceChildren(...tabs.map(([k, t, ic]) =>
         h('button', {
@@ -946,9 +1093,9 @@ function renderGerarTabs() {
             }),
                 h('button', {
                     class: 'btn sm',
-                    onclick: () => copy(pr.sql)
+                    onclick: () => copy(formatarSql(pr.sql))
                 }, icon('copy', 'sm'), 'Copiar')),
-            codeBlock(highlightSql(pr.sql), true),
+            codeBlock(highlightSql(formatarSql(pr.sql)), true),
             pr.parameters.length ? h('p', {
                 class: 'muted mono',
                 style: 'font-size:12px',
@@ -1020,7 +1167,6 @@ function renderGerarTabs() {
             codeBlock(highlightJson(big ? json.slice(0, 300000) : json)));
     }
 
-    if (G.tab === 'execucao') renderRun(p);
 }
 
 function emptyBox(ic, title, text) {
@@ -1060,36 +1206,6 @@ async function saveJson(content) {
     } catch (err) {
         toast(err.message, 'err');
     }
-}
-
-function renderRun(p) {
-    const r = G.lastResult;
-    p.append(
-        h('div', {
-            class: 'progress' + (G.running ? '' : ' done'),
-            id: 'pbar'
-        }, h('i', {
-            style: `width:${G.pct || 0}%`
-        })),
-        h('div', {
-            style: 'height:12px'
-        }));
-    if (r) p.append(resultSummary(r), h('div', {
-        style: 'height:6px'
-    }));
-    const log = h('div', {
-        class: 'log',
-        id: 'log'
-    });
-    G.logEl = log;
-    G.logs.forEach(l => log.append(logLine(l)));
-    if (!G.logs.length) log.append(h('div', {
-        class: 'info'
-    }, h('span', {
-        text: 'Aguardando execução…'
-    })));
-    p.append(log);
-    log.scrollTop = log.scrollHeight;
 }
 
 function logLine(l) {
@@ -1245,7 +1361,6 @@ async function doRun() {
     G.pct = 0;
     G.lastResult = null;
     G.running = true;
-    G.tab = 'execucao';
     renderGerarTabs();
     setBusy(true, 'Gerando…');
     G.el.btnRun.style.display = 'none';
@@ -1287,7 +1402,6 @@ function finishRun(result, errorMsg) {
     if (G.lastResult.success) {
         toast(G.lastResult.files && G.lastResult.files.length ? `JSON gerado (${G.lastResult.files.length} arquivo[s]).` : 'JSON virtual gerado.', 'ok');
         if (G.mode === 'virtual' && G.lastResult.json) G.tab = 'json';
-        else G.tab = 'execucao';
     } else toast(G.lastResult.error || 'A execução falhou.', 'err');
     G.pct = G.lastResult.success ? 100 : G.pct;
     renderGerarTabs();
@@ -1298,12 +1412,6 @@ on('log', d => {
     if (d.runId !== G.runId) return;
     G.logs.push(d.entry);
     if (d.entry.percent != null) G.pct = d.entry.percent;
-    if (G.tab === 'execucao' && G.logEl) {
-        G.logEl.append(logLine(d.entry));
-        G.logEl.scrollTop = G.logEl.scrollHeight;
-        const bar = $('#pbar > i');
-        if (bar) bar.style.width = (G.pct || 0) + '%';
-    }
     G.el.status.textContent = d.entry.message.length > 90 ? d.entry.message.slice(0, 90) + '…' : d.entry.message;
 });
 on('done', d => {
@@ -2443,7 +2551,7 @@ function qrWhats(codigo) {
     const p = S.perfil || {};
     const d = { nome: p.nome, responsavel: p.responsavel, email: p.contato };
     const dados = [];
-    if (d.nome) dados.push(`Cartório: ${d.nome}`);
+    if (d.nome) dados.push(`Cliente: ${d.nome}`);
     if (d.responsavel) dados.push(`Responsável: ${d.responsavel}`);
     if (d.email) dados.push(`Contato: ${d.email}`);
     const tentativas = [
@@ -2471,7 +2579,7 @@ function contatoBloco(codigo) {
             }, 'Copiar número'),
             q ? h('small', {
                 text: q.completo
-                    ? 'Escaneie com a câmera do celular: o WhatsApp abre com cartório, responsável e código já escritos.'
+                    ? 'Escaneie com a câmera do celular: o WhatsApp abre com cliente, responsável e código já escritos.'
                     : 'Escaneie para abrir o WhatsApp. O código é grande demais para o QR: use “Copiar código” e cole na conversa.'
             }) : null));
 }
@@ -2496,7 +2604,7 @@ function lockMostrar(el, tela, codigo) {
             class: 'btn primary',
             onclick: async () => {
                 if (!rascunho.nome.trim()) {
-                    toast('Informe o nome do cartório.', 'err');
+                    toast('Informe o nome do cliente.', 'err');
                     campos.nome.focus();
                     return;
                 }
@@ -2527,9 +2635,9 @@ function lockMostrar(el, tela, codigo) {
         }, 'Usar dados da licença') : null;
         el.replaceChildren(h('div', { class: 'lock-card lock-form' },
             h('h2', { text: 'Solicitar licença' }),
-            h('p', { text: 'Confira os dados do cartório. Eles ficam salvos na tela Conta e são usados no pedido. O código gerado identifica este computador e deve ser enviado ao fornecedor.' }),
-            campo('nome', 'Nome do cartório *'),
-            h('div', { class: 'lock-grid' }, campo('cns', 'CNS'), campo('responsavel', 'Responsável')),
+            h('p', { text: 'Confira os dados do cadastro. Eles ficam salvos na tela Conta e são usados no pedido. O código gerado identifica este computador e deve ser enviado ao fornecedor.' }),
+            campo('nome', 'Nome do cliente *'),
+            h('div', { class: 'lock-grid' }, campo('cns', 'Documento (CNPJ, CNS...)'), campo('responsavel', 'Responsável')),
             campo('contato', 'E-mail ou telefone de contato'),
             h('div', { class: 'lock-actions' },
                 h('button', { class: 'btn', onclick: () => lockMostrar(el, 'inicio') }, 'Voltar'),
@@ -2644,7 +2752,7 @@ async function salvarConta() {
     if (!CT || !contaSujo()) return;
     const d = CT.draft;
     if (!d.nome.trim()) {
-        toast('Informe o nome do cartório.', 'err');
+        toast('Informe o nome do cliente.', 'err');
         CT.inputs.nome.focus();
         return;
     }
@@ -2685,10 +2793,10 @@ function renderConta() {
     CT.desfazer = h('button', { class: 'btn', onclick: renderConta }, 'Desfazer');
     CT.salvar = h('button', { class: 'btn primary', onclick: salvarConta }, icon('save', 'sm'), 'Salvar');
 
-    const formulario = card('Dados do cartório', 'user',
+    const formulario = card('Dados do cadastro', 'user',
         h('div', { class: 'ct-grid' },
-            campo('nome', 'Nome do cartório *', 'wide'),
-            campo('cns', 'CNS'),
+            campo('nome', 'Nome do cliente *', 'wide'),
+            campo('cns', 'Documento (CNPJ, CNS...)'),
             campo('responsavel', 'Responsável'),
             campo('cargo', 'Cargo'),
             campo('contato', 'E-mail ou telefone de contato')),
@@ -2714,8 +2822,26 @@ function renderConta() {
         linhaInfo('Sistema operacional', info.sistema64 === undefined ? '' : info.sistema64 ? '64 bits' : '32 bits'),
         linhaInfo('Microsoft Access', acesso ? (acesso.enabled === false ? 'Indisponível (requer x86)' : 'Disponível') : ''));
 
+    const exemploSql = 'SELECT t.[Nome], t.[Cidade] FROM [Clientes] t WHERE t.[Ativo] = ? AND t.[Cidade] LIKE ? ORDER BY t.[Nome] ASC';
+    const exemplo = h('div', { style: 'margin-top:12px' });
+    const atualizarExemplo = () => {
+        exemplo.replaceChildren(h('div', { class: 'muted', style: 'font-size:12px;margin-bottom:6px', text: 'Exemplo' }),
+            codeBlock(highlightSql(formatarSql(exemploSql)), true));
+        if (G.el && G.el.panel && G.preview) renderGerarTabs();
+    };
+    const opcoesSql = (id, rotulo, chave, padrao, itens) => {
+        const sel = h('select', { id, onchange: () => { prefs[chave] = sel.value; atualizarExemplo(); } },
+            ...itens.map(([v, t]) => h('option', { value: v, text: t })));
+        sel.value = prefs[chave] || padrao;
+        return h('div', { class: 'field', style: 'margin:0;min-width:220px;flex:1' }, h('label', { for: id, text: rotulo }), sel);
+    };
+    atualizarExemplo();
     const aparencia = card('Aparência', 'star',
-        h('div', { class: 'field', style: 'margin:0;max-width:320px' }, h('label', { for: 'theme', text: 'Tema' }), seletorTema));
+        h('div', { class: 'field', style: 'margin:0 0 14px;max-width:320px' }, h('label', { for: 'theme', text: 'Tema' }), seletorTema),
+        h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' },
+            opcoesSql('sqlCaixa', 'Letras do SQL', 'sqlCaixa', 'normal', [['normal', 'Normal (como gerado)'], ['upper', 'MAIÚSCULAS'], ['lower', 'minúsculas']]),
+            opcoesSql('sqlFormato', 'Formato do SQL', 'sqlFormato', 'linha', [['linha', 'Uma linha'], ['linhas', 'Organizado em linhas']])),
+        exemplo);
 
     const lic = licenseView();
     const cabecalho = h('div', { class: 'lv ct-head' }, ...lic.resumo.filter(Boolean));
@@ -2933,6 +3059,13 @@ async function loadProfiles() {
     refreshGerarSelects();
 }
 
+function fecharSplash() {
+    const sp = $('#splash');
+    if (!sp) return;
+    sp.classList.add('done');
+    setTimeout(() => sp.remove(), 250);
+}
+
 async function init() {
     if (window.chrome && window.chrome.webview) bridge = realBridge();
     else {
@@ -2944,14 +3077,17 @@ async function init() {
         });
         bridge = window.__mockBridge(emit);
     }
-    S.info = await call('app.info');
+    [S.info, S.providers, S.license, S.perfil] = await Promise.all([
+        call('app.info'),
+        call('providers.list'),
+        call('license.get'),
+        carregarPerfil()
+    ]);
     $('#ver').textContent = S.info.version;
-    S.providers = await call('providers.list');
-    S.license = await call('license.get');
-    S.perfil = await carregarPerfil();
     const liberado = !!(S.license && S.license.valid);
-    S.layouts = liberado ? await call('layouts.list') : [];
-    S.profiles = liberado ? await call('profiles.list') : [];
+    [S.layouts, S.profiles] = liberado
+        ? await Promise.all([call('layouts.list'), call('profiles.list')])
+        : [[], []];
     applyTheme(prefs.theme || 'matrix');
     buildNav();
     buildGerar();
@@ -2960,6 +3096,7 @@ async function init() {
     renderLayouts();
     go(prefs.view && VIEWS[prefs.view] ? prefs.view : 'gerar');
     applyLicenseLock();
+    fecharSplash();
     if (liberado && G.el.layout.value) refreshFilterColumns();
     if (liberado && S.info.layoutErrors && S.info.layoutErrors.length) toast('Layouts ignorados: ' + S.info.layoutErrors.join(' | '), 'err');
 }
@@ -2969,6 +3106,7 @@ document.addEventListener('keydown', e => {
 });
 
 init().catch(err => {
+    fecharSplash();
     document.body.prepend(h('pre', {
         style: 'color:#f43f5e;padding:20px',
         text: 'Falha ao iniciar: ' + err.message

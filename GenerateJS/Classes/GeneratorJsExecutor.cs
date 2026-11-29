@@ -5,7 +5,7 @@ using ReferenciaStandard.Entidades;
 using ReferenciaStandard.Helpers;
 using ReferenciaStandard.Repository;
 
-namespace GenerateJS.GeneratorJs
+namespace GenerateJS.Classes
 {
     /// <summary>
     /// Ponto unico de entrada do GeneratorJS. A tela (GenerateJS) so conversa com esta classe: ela recebe a ordem,

@@ -4,9 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GeneratorJS — Integrador</title>
+    <script>
+                try { var t = JSON.parse(localStorage.getItem('gjs.prefs') || '{}').theme; if (t) document.documentElement.dataset.theme = t; } catch (e) { }
+    </script>
     <link rel="stylesheet" href="app.css">
 </head>
 <body>
+    <div class="splash" id="splash"><div class="logo">{ }</div><span>Carregando…</span></div>
     <div class="app">
         <aside class="sidebar">
             <div class="brand">

@@ -49,6 +49,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ReferenciaFactory\ReferenciaFactory.csproj" />
+    <ProjectReference Include="..\ReferenciaStandard\ReferenciaStandard.csproj" />
   </ItemGroup>
 
 <ItemGroup>
