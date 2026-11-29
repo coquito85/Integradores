@@ -89,7 +89,7 @@ function highlightJson(text) {
 }
 
 function highlightSql(text) {
-    const re = /('(?:''|[^'])*')|(\b(?:SELECT|FROM|WHERE|ORDER BY|GROUP BY|AND|OR|TOP|LIMIT|FETCH FIRST|ROWS ONLY|FIRST|COUNT|LIKE|IS NOT NULL|IS NULL|AS)\b)|(@p\d+|:p\d+|\?)/gi;
+    const re = /('(?:''|[^'])*')|(\b(?:SELECT|DISTINCT|FROM|WHERE|ORDER BY|GROUP BY|ASC|DESC|AND|OR|TOP|LIMIT|FETCH FIRST|ROWS ONLY|FIRST|COUNT|LIKE|IS NOT NULL|IS NULL|AS)\b)|(@p\d+|:p\d+|\?)/gi;
     let out = '',
         last = 0,
         m;
@@ -247,6 +247,7 @@ const S = {
 
 const G = {
     filters: [],
+    crit: { distinct: false, orderBy: [], groupBy: [], limit: '' },
     tables: [],
     tab: 'consulta',
     preview: null,
@@ -398,6 +399,7 @@ function buildGerar() {
     });
     e.banner = h('div');
     e.filters = h('div');
+    e.crit = h('div', { class: 'crit' });
     e.folder = h('input', {
         type: 'text',
         placeholder: 'Pasta onde os arquivos serão gravados',
@@ -494,7 +496,7 @@ function buildGerar() {
             h('h3', {}, h('span', {
                 class: 'n',
                 text: '2'
-            }), 'Filtros'),
+            }), 'Critérios'),
             e.filters,
             h('button', {
                 class: 'btn sm',
@@ -502,12 +504,14 @@ function buildGerar() {
                     G.filters.push({
                         column: '',
                         operator: 'eq',
-                        value: ''
+                        value: '',
+                        logic: 'and'
                     });
                     salvarFiltros();
                     renderFilters();
                 }
-            }, icon('plus', 'sm'), 'Adicionar filtro')),
+            }, icon('plus', 'sm'), 'Adicionar filtro'),
+            e.crit),
         h('div', {
             class: 'card'
         },
@@ -737,8 +741,15 @@ const OPS = [
 ];
 
 function carregarFiltros(layoutId) {
-    const salvos = (prefs.filtersByLayout || {})[layoutId];
-    G.filters = Array.isArray(salvos) ? salvos.map(f => ({ column: f.column || '', operator: f.operator || 'eq', value: f.value || '' })) : [];
+    const salvo = (prefs.filtersByLayout || {})[layoutId];
+    const obj = Array.isArray(salvo) ? { filters: salvo } : (salvo || {});
+    G.filters = (obj.filters || []).map(f => ({ column: f.column || '', operator: f.operator || 'eq', value: f.value || '', logic: f.logic === 'or' ? 'or' : 'and' }));
+    G.crit = {
+        distinct: !!obj.distinct,
+        orderBy: (obj.orderBy || []).map(o => ({ column: o.column || '', direction: o.direction === 'desc' ? 'desc' : 'asc' })),
+        groupBy: (obj.groupBy || []).map(c => String(c || '')),
+        limit: obj.limit ? String(obj.limit) : ''
+    };
 }
 
 function salvarFiltros() {
@@ -746,8 +757,70 @@ function salvarFiltros() {
     if (!id) return;
     prefs.filtersByLayout = {
         ...(prefs.filtersByLayout || {}),
-        [id]: G.filters.map(f => ({ column: f.column, operator: f.operator, value: f.value }))
+        [id]: {
+            filters: G.filters.map(f => ({ column: f.column, operator: f.operator, value: f.value, logic: f.logic })),
+            distinct: G.crit.distinct,
+            orderBy: G.crit.orderBy.map(o => ({ column: o.column, direction: o.direction })),
+            groupBy: G.crit.groupBy.slice(),
+            limit: G.crit.limit
+        }
     };
+}
+
+function renderCriterios() {
+    const box = G.el.crit;
+    if (!box) return;
+    box.replaceChildren();
+    const cols = layoutColumnNames();
+    const colSelect = (valor, aoMudar) => {
+        const sel = h('select', { onchange: () => aoMudar(sel.value) },
+            h('option', { value: '', text: 'Coluna…' }),
+            ...cols.map(c => h('option', { value: c, text: c })));
+        sel.value = valor;
+        return sel;
+    };
+    const remover = aoClicar => h('button', { class: 'btn ghost icon', title: 'Remover', onclick: aoClicar }, icon('x', 'sm'));
+    const titulo = (texto, aoAdicionar, rotulo) => h('div', { class: 'crit-title' },
+        h('span', { text: texto }),
+        h('button', { class: 'btn sm ghost', onclick: aoAdicionar }, icon('plus', 'sm'), rotulo));
+
+    box.append(titulo('Ordenar por', () => {
+        G.crit.orderBy.push({ column: '', direction: 'asc' });
+        salvarFiltros();
+        renderCriterios();
+    }, 'Adicionar'));
+    G.crit.orderBy.forEach((o, i) => {
+        const dir = h('select', { onchange: () => { o.direction = dir.value; salvarFiltros(); } },
+            h('option', { value: 'asc', text: 'Crescente (A→Z)' }),
+            h('option', { value: 'desc', text: 'Decrescente (Z→A)' }));
+        dir.value = o.direction;
+        box.append(h('div', { class: 'crit-row' },
+            colSelect(o.column, v => { o.column = v; salvarFiltros(); }), dir,
+            remover(() => { G.crit.orderBy.splice(i, 1); salvarFiltros(); renderCriterios(); })));
+    });
+
+    box.append(titulo('Agrupar por', () => {
+        G.crit.groupBy.push('');
+        salvarFiltros();
+        renderCriterios();
+    }, 'Adicionar'));
+    G.crit.groupBy.forEach((c, i) => {
+        box.append(h('div', { class: 'crit-row crit-row-1' },
+            colSelect(c, v => { G.crit.groupBy[i] = v; salvarFiltros(); }),
+            remover(() => { G.crit.groupBy.splice(i, 1); salvarFiltros(); renderCriterios(); })));
+    });
+    if (G.crit.groupBy.length) box.append(h('p', { class: 'hint', style: 'margin:0 0 10px', text: 'Gera uma linha por combinação das colunas escolhidas.' }));
+
+    const distinto = h('input', { type: 'checkbox', onchange: () => { G.crit.distinct = distinto.checked; salvarFiltros(); } });
+    distinto.checked = G.crit.distinct;
+    const limite = h('input', {
+        type: 'number', min: '0', placeholder: '0 = todos', value: G.crit.limit,
+        oninput: () => { G.crit.limit = limite.value; salvarFiltros(); }
+    });
+    box.append(
+        h('label', { class: 'check', style: 'margin:6px 0 10px' }, distinto,
+            h('span', {}, 'Somente valores distintos', h('small', { text: 'Remove linhas repetidas (DISTINCT).' }))),
+        h('div', { class: 'field', style: 'margin:0' }, h('label', { text: 'Limitar a quantidade de registros' }), limite));
 }
 
 function layoutColumnNames() {
@@ -777,6 +850,17 @@ function renderFilters() {
         text: 'Sem filtros: todos os registros da tabela entram no JSON.'
     }));
     G.filters.forEach((f, i) => {
+        if (i > 0) {
+            const lg = h('select', {
+                class: 'logic',
+                onchange: () => {
+                    f.logic = lg.value;
+                    salvarFiltros();
+                }
+            }, h('option', { value: 'and', text: 'E (todas)' }), h('option', { value: 'or', text: 'OU (qualquer)' }));
+            lg.value = f.logic || 'and';
+            box.append(h('div', { class: 'logic-row' }, lg));
+        }
         const col = h('select', {
             onchange: () => {
                 f.column = col.value;
@@ -826,6 +910,7 @@ function renderFilters() {
                 }
             }, icon('x', 'sm'))));
     });
+    renderCriterios();
 }
 
 function renderGerarTabs() {
@@ -877,7 +962,7 @@ function renderGerarTabs() {
     }
 
     if (G.tab === 'previa') {
-        if (!G.preview) return p.append(emptyBox('eye', 'Nenhuma prévia ainda', 'A prévia lê só as primeiras 5 linhas e mostra os valores já convertidos pelo layout.'));
+        if (!G.preview) return p.append(emptyBox('eye', 'Nenhuma prévia ainda', 'A prévia lê todos os registros da consulta e mostra os valores já convertidos pelo layout.'));
         const pr = G.preview;
         p.append(
             h('div', {
@@ -1117,8 +1202,13 @@ function buildRequest() {
         filters: G.filters.filter(f => f.column).map(f => ({
             column: f.column,
             operator: f.operator,
-            value: f.value
+            value: f.value,
+            logic: f.logic === 'or' ? 'or' : 'and'
         })),
+        distinct: G.crit.distinct,
+        orderBy: G.crit.orderBy.filter(o => o.column).map(o => ({ column: o.column, direction: o.direction })),
+        groupBy: G.crit.groupBy.filter(Boolean),
+        limit: parseInt(G.crit.limit || '0', 10) || 0,
         mode: G.mode,
         outputFolder: e.folder.value.trim() || null,
         fileName: e.fileName.value.trim() || '{layout}_{date}_{time}',
@@ -1133,7 +1223,7 @@ async function doPreview() {
     setBusy(true, 'Conectando e lendo a prévia…');
     try {
         G.preview = await call('generate.preview', {
-            request: req
+            request: { ...req, previewLimit: 0 }
         });
         G.lastResult = null;
         G.tab = 'previa';

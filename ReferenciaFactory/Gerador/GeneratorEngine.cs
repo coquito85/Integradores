@@ -20,7 +20,7 @@ namespace ReferenciaFactory.Gerador
         private sealed record Prepared(LayoutDefinition Layout, BuiltQuery Query, List<string> Warnings);
 
         private static async Task<Prepared> PrepareAsync(DatabaseConnection s, LayoutDefinition layout, GenerateRequest req,
-            int? limit, CancellationToken ct)
+            int? previewLimit, CancellationToken ct)
         {
             if (layout.ErrorCount > 0)
                 throw new GeneratorException($"O layout '{layout.Id}' tem {layout.ErrorCount} erro(s) de validacao. Corrija o XML na tela Layouts antes de gerar.");
@@ -32,7 +32,7 @@ namespace ReferenciaFactory.Gerador
             try
             {
                 map = await s.ResolveAsync(table, layout.Columns.Select(c => c.Name), ct).ConfigureAwait(false);
-               
+
                 if (map is null) warnings.Add("Catalogo vazio: usando os nomes do layout sem conferir a tabela.");
                 else if (map.Columns is null) warnings.Add("Colunas da tabela nao puderam ser lidas: usando os nomes do layout.");
             }
@@ -43,7 +43,7 @@ namespace ReferenciaFactory.Gerador
                 warnings.Add($"Nao foi possivel ler o catalogo do banco ({ex.Message}). Usando os nomes do layout.");
             }
 
-            var query = QueryBuilder.Build(layout, s.Dialect, req.Table, req.Filters, map, limit);
+            var query = QueryBuilder.Build(layout, s.Dialect, req, map, previewLimit);
             return new Prepared(layout, query, warnings);
         }
 
@@ -67,8 +67,7 @@ namespace ReferenciaFactory.Gerador
             return string.Concat(name.Select(c => invalid.Contains(c) ? '_' : c));
         }
 
-        // ---------------------------------------------------------------- previa
-        public async Task<PreviewResult> PreviewAsync(GenerateRequest req, int rows, CancellationToken ct)
+        public async Task<PreviewResult> PreviewAsync(GenerateRequest req, int? rows, CancellationToken ct)
         {
             var layout = _layouts.Get(req.LayoutId);
             var profile = _profiles.GetDecrypted(req.ProfileId);
@@ -109,7 +108,6 @@ namespace ReferenciaFactory.Gerador
             return result;
         }
 
-        // ---------------------------------------------------------------- geracao
         public async Task<GenerateResult> RunAsync(GenerateRequest req, IProgress<LogEntry> log, CancellationToken ct)
         {
             var sw = Stopwatch.StartNew();
@@ -200,6 +198,4 @@ namespace ReferenciaFactory.Gerador
             return result;
         }
     }
-
 }
-

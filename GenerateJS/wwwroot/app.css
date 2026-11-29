@@ -2369,3 +2369,44 @@ input[type="text"].invalid {
 .ct > .tabs {
     margin-bottom: 14px;
 }
+
+.logic-row {
+    margin: 0 0 6px;
+}
+
+    .logic-row .logic {
+        width: auto;
+        min-width: 130px;
+        padding: 4px 10px;
+        font-size: 12px;
+    }
+
+.crit {
+    border-top: 1px solid var(--border);
+    margin-top: 12px;
+    padding-top: 10px;
+}
+
+.crit-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 4px 0 8px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--text-dis);
+}
+
+.crit-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    margin-bottom: 8px;
+    align-items: center;
+}
+
+    .crit-row.crit-row-1 {
+        grid-template-columns: 1fr auto;
+    }

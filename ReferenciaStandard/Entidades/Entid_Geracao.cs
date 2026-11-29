@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 
@@ -7,25 +6,30 @@ namespace ReferenciaStandard.Entidades
     public sealed class FilterCondition
     {
         public string Column { get; set; } = "";
-        /// <summary>eq, ne, gt, ge, lt, le, contains, startswith, isnull, notnull</summary>
         public string Operator { get; set; } = "eq";
         public string Value { get; set; } = "";
+        public string Logic { get; set; } = "and";
     }
 
-    /// <summary>Pedido de geracao que a tela envia ao ExecutorService.</summary>
+    public sealed class OrderCriterion
+    {
+        public string Column { get; set; } = "";
+        public string Direction { get; set; } = "asc";
+    }
+
     public sealed class GenerateRequest
     {
         public string ProfileId { get; set; } = "";
         public string LayoutId { get; set; } = "";
-        /// <summary>Vazio = tabela do layout.</summary>
         public string Table { get; set; }
         public List<FilterCondition> Filters { get; set; } = new List<FilterCondition>();
-        /// <summary>"files" (grava em disco) ou "virtual" (devolve o JSON em memoria).</summary>
+        public bool Distinct { get; set; }
+        public List<OrderCriterion> OrderBy { get; set; } = new List<OrderCriterion>();
+        public List<string> GroupBy { get; set; } = new List<string>();
+        public int Limit { get; set; }
         public string Mode { get; set; } = "files";
         public string OutputFolder { get; set; }
-        /// <summary>Tokens: {layout} {date} {time}. Extensao .json e automatica.</summary>
         public string FileName { get; set; } = "{layout}_{date}_{time}";
-        /// <summary>0 = tudo em um arquivo.</summary>
         public int MaxPerFile { get; set; }
         public bool EmptyArrayAsNull { get; set; } = true;
     }
@@ -41,7 +45,6 @@ namespace ReferenciaStandard.Entidades
         public List<string> Warnings { get; set; } = new List<string>();
     }
 
-    /// <summary>Arquivo JSON gravado numa geracao.</summary>
     public sealed class GeneratedFile
     {
         public GeneratedFile() { }
@@ -72,7 +75,6 @@ namespace ReferenciaStandard.Entidades
         public long IssueCount { get; set; }
     }
 
-    /// <summary>Linha de log emitida durante o processamento (vai para a tela em tempo real).</summary>
     public sealed class LogEntry
     {
         public LogEntry(DateTime time, string level, string message, int? percent = null)
@@ -94,7 +96,6 @@ namespace ReferenciaStandard.Entidades
         public static LogEntry Ok(string message, int? percent = null) { return new LogEntry(DateTime.Now, "ok", message, percent); }
     }
 
-    /// <summary>Uma linha do historico de execucoes.</summary>
     public sealed class RunRecord
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -103,7 +104,6 @@ namespace ReferenciaStandard.Entidades
         public string LayoutName { get; set; } = "";
         public string ProfileName { get; set; } = "";
         public string Mode { get; set; } = "files";
-        /// <summary>ok | error | cancelled</summary>
         public string Status { get; set; } = "ok";
         public long Rows { get; set; }
         public long ElapsedMs { get; set; }

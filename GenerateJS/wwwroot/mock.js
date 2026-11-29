@@ -832,7 +832,7 @@
                     case 'generate.preview':
                         await sleep(500);
                         return {
-                            sql, parameters: a.request.filters.map((f, i) => '@p' + i + ' = ' + f.value), columns: DATA.cols.map(c => c.name), rows: [0, 1, 2, 3, 4].map(sample), json, totalRows: 1284, warnings: ['Catalogo lido: 30 colunas conferidas.']
+                            sql, parameters: a.request.filters.map((f, i) => '@p' + i + ' = ' + f.value), columns: DATA.cols.map(c => c.name), rows: Array.from({ length: 20 }, (_, i) => sample(i)), json, totalRows: 20, warnings: ['Catalogo lido: 30 colunas conferidas.']
                         };
                     case 'generate.start': {
                         const runId = 'r' + Date.now();

@@ -114,7 +114,7 @@ namespace GenerateJS.GeneratorJs
 
         // ------------------------------------------------------------------ geracao
         public Task<PreviewResult> PreviaAsync(GenerateRequest pedido, CancellationToken ct = default) =>
-            _engine.PreviewAsync(pedido, 5, ct);
+            _engine.PreviewAsync(pedido, null, ct);
 
         /// <summary>
         /// Inicia a geracao em segundo plano e devolve o id da execucao. <paramref name="aoLogar"/> e
