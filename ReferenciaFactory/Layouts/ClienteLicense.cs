@@ -4,13 +4,13 @@ using ReferenciaStandard.Helpers;
 
 namespace ReferenciaFactory.Layouts
 {
-    public sealed class CartorioLicense
+    public sealed class ClienteLicense
     {
         public int Versao { get; set; } = 1;
 
-        public string CartorioId { get; set; } = "";
+        public string ClienteId { get; set; } = "";
         public string Nome { get; set; } = "";
-        public string Cns { get; set; } = "";
+        public string NumeroCns_Cnpj { get; set; } = "";
         public string CodigoIbge { get; set; } = "";
 
         public string ResponsavelNome { get; set; } = "";
@@ -36,6 +36,11 @@ namespace ReferenciaFactory.Layouts
 
         public List<string> Layouts { get; set; } = new();
 
+        // Dados comerciais: ficam só no cadastro do Emissor e NÃO vão para o .lic nem para a assinatura.
+        [Newtonsoft.Json.JsonIgnore] public string TipoServico { get; set; } = "";
+        [Newtonsoft.Json.JsonIgnore] public decimal ValorMensal { get; set; }
+        [Newtonsoft.Json.JsonIgnore] public decimal ValorMensalFuturo { get; set; }
+
         public string Assinatura { get; set; } = "";
 
         public string Canonical()
@@ -45,7 +50,7 @@ namespace ReferenciaFactory.Layouts
             var texto = string.Join("\n", new[]
             {
             "GJS-LIC-v" + Versao,
-            CartorioId.Trim(), Nome.Trim(), Cns.Trim(), CodigoIbge.Trim(),
+            ClienteId.Trim(), Nome.Trim(), NumeroCns_Cnpj.Trim(), CodigoIbge.Trim(),
             ResponsavelNome.Trim(), ResponsavelCargo.Trim(), ResponsavelEmail.Trim(),
             EmitidoEm.Trim(), Validade.Trim(),
             string.Join(",", layouts),
@@ -135,13 +140,13 @@ namespace ReferenciaFactory.Layouts
             catch (Exception) { throw new InvalidDataException("Arquivo de licença corrompido ou de outra versão do aplicativo."); }
         }
 
-        public static CartorioLicense Read(string path)
+        public static ClienteLicense Read(string path)
         {
             var texto = File.ReadAllText(path, Encoding.UTF8).Trim().TrimStart('\uFEFF');
             var json = texto.StartsWith(PrefixoArquivo, StringComparison.Ordinal) ? Decifrar(texto) : texto;
             try
             {
-                return JsonHelper.DesserializarTela<CartorioLicense>(json)
+                return JsonHelper.DesserializarTela<ClienteLicense>(json)
                     ?? throw new InvalidDataException("Arquivo de licença vazio.");
             }
             catch (Newtonsoft.Json.JsonException)
@@ -154,4 +159,3 @@ namespace ReferenciaFactory.Layouts
             File.WriteAllText(path, Cifrar(JsonHelper.SerializarTela(this)), new UTF8Encoding(false));
     }
 }
-

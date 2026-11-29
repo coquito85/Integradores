@@ -23,7 +23,7 @@ public sealed partial class EmissorForm : Form
 
     private readonly string _dadosFile;
     private readonly string _configFile;
-    private readonly List<CartorioLicense> _cartorios = new();
+    private readonly List<ClienteLicense> _cartorios = new();
 
     private bool _ocupado;
 
@@ -85,7 +85,7 @@ public sealed partial class EmissorForm : Form
         try
         {
             if (File.Exists(_dadosFile))
-                _cartorios.AddRange(JsonSerializer.Deserialize<List<CartorioLicense>>(File.ReadAllText(_dadosFile, Encoding.UTF8), Json) ?? new());
+                _cartorios.AddRange(JsonSerializer.Deserialize<List<ClienteLicense>>(File.ReadAllText(_dadosFile, Encoding.UTF8), Json) ?? new());
             if (File.Exists(_configFile))
             {
                 var cfg = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(_configFile, Encoding.UTF8), Json);
@@ -114,7 +114,7 @@ public sealed partial class EmissorForm : Form
         _ocupado = false;
         if (selecionarId is not null)
         {
-            var i = _cartorios.FindIndex(c => c.CartorioId.Equals(selecionarId, StringComparison.OrdinalIgnoreCase));
+            var i = _cartorios.FindIndex(c => c.ClienteId.Equals(selecionarId, StringComparison.OrdinalIgnoreCase));
             if (i >= 0) lstCartorios.SelectedIndex = i;
         }
     }
@@ -132,20 +132,20 @@ public sealed partial class EmissorForm : Form
         lstCartorios.ClearSelected();
         _ocupado = false;
         _idAtual = null;
-        Preencher(new CartorioLicense());
+        Preencher(new ClienteLicense());
         txtNome.Focus();
     }
 
-    private void Preencher(CartorioLicense c)
+    private void Preencher(ClienteLicense c)
     {
         _preenchendo = true;
-        _idAtual = string.IsNullOrWhiteSpace(c.CartorioId) ? null : c.CartorioId;
+        _idAtual = string.IsNullOrWhiteSpace(c.ClienteId) ? null : c.ClienteId;
         _maquina = c.Maquina ?? "";
         _solicitadoEm = c.SolicitadoEm ?? "";
         _solicitacaoId = c.SolicitacaoId ?? "";
         AtualizarVinculo();
         txtNome.Text = c.Nome;
-        txtCns.Text = c.Cns;
+        txtCns.Text = c.NumeroCns_Cnpj;
         txtIbge.Text = c.CodigoIbge;
         txtRespNome.Text = c.ResponsavelNome;
         txtRespCargo.Text = c.ResponsavelCargo;
@@ -223,11 +223,11 @@ public sealed partial class EmissorForm : Form
         return id.Length == 0 ? "CARTORIO" : id;
     }
 
-    private CartorioLicense LerFormulario() => new()
+    private ClienteLicense LerFormulario() => new()
     {
-        CartorioId = _idAtual ?? GerarId(txtNome.Text),
+        ClienteId = _idAtual ?? GerarId(txtNome.Text),
         Nome = txtNome.Text.Trim(),
-        Cns = txtCns.Text.Trim(),
+        NumeroCns_Cnpj = txtCns.Text.Trim(),
         CodigoIbge = txtIbge.Text.Trim(),
         ResponsavelNome = txtRespNome.Text.Trim(),
         ResponsavelCargo = txtRespCargo.Text.Trim(),
@@ -244,7 +244,7 @@ public sealed partial class EmissorForm : Form
         Layouts = clbModelos.CheckedItems.Cast<LayoutItem>().Select(i => i.Id).ToList(),
     };
 
-    private string? Validar(CartorioLicense c)
+    private string? Validar(ClienteLicense c)
     {
         if (c.Nome.Length == 0) return "Informe o nome do cartório.";
         if (c.ResponsavelNome.Length == 0) return "Informe o nome do responsável.";
@@ -254,7 +254,7 @@ public sealed partial class EmissorForm : Form
     }
 
     // ------------------------------------------------------------------ ações
-    private CartorioLicense? SalvarCadastro(bool mostrarMensagem)
+    private ClienteLicense? SalvarCadastro(bool mostrarMensagem)
     {
         var c = LerFormulario();
         var erro = Validar(c);
@@ -263,13 +263,13 @@ public sealed partial class EmissorForm : Form
         if (_idAtual is null)
         {
             // cadastro novo: se já existe outro com o mesmo nome, ganha um número no id interno
-            var baseId = c.CartorioId;
-            for (int n = 2; _cartorios.Any(x => x.CartorioId.Equals(c.CartorioId, StringComparison.OrdinalIgnoreCase)); n++)
-                c.CartorioId = $"{baseId}_{n}";
+            var baseId = c.ClienteId;
+            for (int n = 2; _cartorios.Any(x => x.ClienteId.Equals(c.ClienteId, StringComparison.OrdinalIgnoreCase)); n++)
+                c.ClienteId = $"{baseId}_{n}";
         }
-        _idAtual = c.CartorioId;
+        _idAtual = c.ClienteId;
 
-        var i = _cartorios.FindIndex(x => x.CartorioId.Equals(c.CartorioId, StringComparison.OrdinalIgnoreCase));
+        var i = _cartorios.FindIndex(x => x.ClienteId.Equals(c.ClienteId, StringComparison.OrdinalIgnoreCase));
         if (i >= 0)
         {
             c.EmitidoEm = _cartorios[i].EmitidoEm;   // mantém a data da última emissão
@@ -278,7 +278,7 @@ public sealed partial class EmissorForm : Form
         else _cartorios.Add(c);
 
         GravarDados();
-        AtualizarLista(c.CartorioId);
+        AtualizarLista(c.ClienteId);
         Status($"Cadastro de “{c.Nome}” salvo.");
         if (mostrarMensagem) MessageBox.Show(this, "Cadastro salvo.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         return c;
@@ -328,12 +328,12 @@ public sealed partial class EmissorForm : Form
                 rsa.FromXmlString(chave);
                 c.ChavePublica = rsa.ToXmlString(false);
             }
-            c.ChaveId = CartorioLicense.KeyId(c.ChavePublica);
+            c.ChaveId = ClienteLicense.KeyId(c.ChavePublica);
             c.DiasContratados = c.CalcularDiasContratados();
             c.Sign(chave);
             c.Write(dlg.FileName);
 
-            var i = _cartorios.FindIndex(x => x.CartorioId.Equals(c.CartorioId, StringComparison.OrdinalIgnoreCase));
+            var i = _cartorios.FindIndex(x => x.ClienteId.Equals(c.ClienteId, StringComparison.OrdinalIgnoreCase));
             if (i >= 0) _cartorios[i].EmitidoEm = c.EmitidoEm;
             GravarDados();
 
@@ -351,7 +351,7 @@ public sealed partial class EmissorForm : Form
     /// <summary>
     /// Nome sugerido do arquivo: CARTORIO_MMAAAA.lic, com a competência informada no campo "Competência".
     /// </summary>
-    private static string NomeArquivoLicenca(CartorioLicense c)
+    private static string NomeArquivoLicenca(ClienteLicense c)
     {
         var data = DateTime.TryParseExact(c.Competencia, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var comp)
             ? comp
@@ -365,7 +365,7 @@ public sealed partial class EmissorForm : Form
             sb.Append(char.IsLetterOrDigit(ch) ? char.ToUpperInvariant(ch) : '_');
         }
         var nome = Regex.Replace(sb.ToString(), "_+", "_").Trim('_');
-        if (nome.Length == 0) nome = c.CartorioId;
+        if (nome.Length == 0) nome = c.ClienteId;
         return $"{nome}_{competencia}.lic";
     }
 
@@ -589,7 +589,7 @@ public sealed partial class EmissorForm : Form
         return f.ShowDialog(this) == DialogResult.OK ? caixa.Text : null;
     }
 
-    private static string Periodo(CartorioLicense c)
+    private static string Periodo(ClienteLicense c)
     {
         static string F(string d) => DateTime.ParseExact(d, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("dd/MM/yyyy");
         if (c.ValidoDe.Length > 0 && c.Validade.Length > 0) return $"de {F(c.ValidoDe)} até {F(c.Validade)}";

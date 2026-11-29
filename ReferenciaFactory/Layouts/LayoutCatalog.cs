@@ -9,13 +9,13 @@ namespace ReferenciaFactory.Layouts
     public sealed class LayoutCatalog
     {
         private readonly object _lock = new();
-        private readonly CartorioStore? _cartorio;
+        private readonly ClienteStore? _cartorio;
         private List<LayoutDefinition> _items = new();
 
         public List<string> LoadErrors { get; private set; } = new();
 
         /// <param name="cartorio">Licenca do cartorio. Nulo = sem filtro (todos os layouts).</param>
-        public LayoutCatalog(CartorioStore? cartorio = null)
+        public LayoutCatalog(ClienteStore? cartorio = null)
         {
             _cartorio = cartorio;
             Reload();

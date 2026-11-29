@@ -14,7 +14,7 @@ namespace GenerateJS.Classes
     /// </summary>
     public sealed class GeneratorJsExecutor
     {
-        private readonly CartorioStore _cartorio;
+        private readonly ClienteStore _cartorio;
         private readonly LayoutCatalog _layouts;
         private readonly ProfileStore _profiles;
         private readonly GeneratorEngine _engine;
@@ -24,7 +24,7 @@ namespace GenerateJS.Classes
         public GeneratorJsExecutor()
         {
             Directory.CreateDirectory(AppPaths.GeneratorJs);
-            _cartorio = new CartorioStore(AppPaths.GeneratorJs);
+            _cartorio = new ClienteStore(AppPaths.GeneratorJs);
             _layouts = new LayoutCatalog(_cartorio);
             _profiles = new ProfileStore(AppPaths.GeneratorJs);
             _engine = new GeneratorEngine(_layouts, _profiles);
