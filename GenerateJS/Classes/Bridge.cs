@@ -298,7 +298,9 @@ namespace GenerateJS.Classes
                 case "history.clear":
                     _exec.LimparHistorico();
                     return null;
-
+                case "generated.clear":
+                    _exec.LimparMarcados(Str(a, "profileId"), Str(a, "layoutId"));
+                    return null;
                 case "dialog.folder":
                     {
                         var start = Str(a, "path");

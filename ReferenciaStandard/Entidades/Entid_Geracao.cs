@@ -19,6 +19,7 @@ namespace ReferenciaStandard.Entidades
 
     public sealed class GenerateRequest
     {
+        public AfterGenerateOptions After { get; set; } = new AfterGenerateOptions();
         public string ProfileId { get; set; } = "";
         public string LayoutId { get; set; } = "";
         public string Table { get; set; }
@@ -32,8 +33,19 @@ namespace ReferenciaStandard.Entidades
         public string FileName { get; set; } = "{layout}_{date}_{time}";
         public int MaxPerFile { get; set; }
         public bool EmptyArrayAsNull { get; set; } = true;
-    }
 
+
+    }
+    public sealed class AfterGenerateOptions
+    {
+        /// <summary>none | mark | delete</summary>
+        public string Source { get; set; } = "none";
+        /// <summary>Coluna que identifica o registro (para mark/delete).</summary>
+        public string Key { get; set; } = "";
+        /// <summary>keep | open | purge</summary>
+        public string Files { get; set; } = "keep";
+        public int Days { get; set; } = 30;
+    }
     public sealed class PreviewResult
     {
         public string Sql { get; set; } = "";

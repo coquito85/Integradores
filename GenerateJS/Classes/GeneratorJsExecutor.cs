@@ -148,6 +148,12 @@ namespace GenerateJS.Classes
                 registro.Message = resultado.Error;
                 registro.Files = resultado.Files;
                 try { _historico.Adicionar(registro); } catch { /* historico e opcional */ }
+
+                if (resultado.Success && pedido.Mode == "files")
+                {
+                    try { PosGeracaoArquivos(pedido, resultado); } catch { /* nunca derruba a geracao */ }
+                }
+
                 _execucoes.TryRemove(runId, out _);
                 cts.Dispose();
                 aoConcluir(runId, resultado);
@@ -155,7 +161,72 @@ namespace GenerateJS.Classes
 
             return runId;
         }
+        // ------------------------------------------------------------------ depois de gerar
+        private void PosGeracaoArquivos(GenerateRequest pedido, GenerateResult resultado)
+        {
+            var opcoes = pedido.After ?? new AfterGenerateOptions();
+            var gerados = resultado.Files?.Select(f => f.Path).ToList() ?? new List<string>();
 
+            switch ((opcoes.Files ?? "keep").ToLowerInvariant())
+            {
+                case "open":
+                    AbrirPasta(gerados.FirstOrDefault(), pedido.OutputFolder);
+                    break;
+                case "purge":
+                    ApagarArquivosAntigos(Math.Max(1, opcoes.Days), gerados);
+                    break;
+            }
+        }
+
+        private static void AbrirPasta(string? arquivo, string? pasta)
+        {
+            if (!string.IsNullOrEmpty(arquivo) && File.Exists(arquivo))
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { "/select,", arquivo } });
+            else if (!string.IsNullOrEmpty(pasta) && Directory.Exists(pasta))
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { pasta } });
+        }
+
+        /// <summary>Apaga apenas .json que constam no Historico (gerados por este aplicativo) e sao mais antigos que o limite.</summary>
+        private void ApagarArquivosAntigos(int dias, ICollection<string> preservar)
+        {
+            var limite = DateTime.Now.AddDays(-dias);
+            foreach (var caminho in _historico.Listar()
+                         .SelectMany(r => r.Files ?? new())
+                         .Select(f => f.Path)
+                         .Where(p => !string.IsNullOrEmpty(p))
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (preservar.Contains(caminho, StringComparer.OrdinalIgnoreCase)) continue;
+                if (!caminho.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || !File.Exists(caminho)) continue;
+                if (File.GetLastWriteTime(caminho) >= limite) continue;
+                try { File.Delete(caminho); } catch { }
+            }
+        }
+
+        // ------------------------------------------------------------------ registros ja gerados (modo "marcar")
+        private string ArquivoMarcados(string conexaoId, string layoutId)
+        {
+            var pasta = Path.Combine(AppPaths.GeneratorJs, "gerados");
+            Directory.CreateDirectory(pasta);
+            var nome = string.Concat($"{conexaoId}_{layoutId}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+            return Path.Combine(pasta, nome + ".json");
+        }
+
+        public HashSet<string> LerMarcados(string conexaoId, string layoutId) =>
+            new(JsonHelper.LerArquivo(ArquivoMarcados(conexaoId, layoutId), new List<string>()) ?? new List<string>(), StringComparer.Ordinal);
+
+        public void AdicionarMarcados(string conexaoId, string layoutId, IEnumerable<string> chaves)
+        {
+            var atuais = LerMarcados(conexaoId, layoutId);
+            atuais.UnionWith(chaves.Where(k => !string.IsNullOrEmpty(k)));
+            JsonHelper.GravarArquivo(ArquivoMarcados(conexaoId, layoutId), atuais.ToList(), out _);
+        }
+
+        public void LimparMarcados(string conexaoId, string layoutId)
+        {
+            var arq = ArquivoMarcados(conexaoId, layoutId);
+            if (File.Exists(arq)) File.Delete(arq);
+        }
         public void Cancelar(string runId)
         {
             if (_execucoes.TryGetValue(runId, out var cts)) cts.Cancel();

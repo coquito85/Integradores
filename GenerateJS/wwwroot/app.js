@@ -1302,28 +1302,41 @@ function setBusy(busy, text) {
     e.btnRun.disabled = busy;
 }
 
+
 function buildRequest() {
     const e = G.el;
+
     if (!e.profile.value) {
         toast('Selecione uma conexão.', 'err');
         return null;
     }
+
     if (!e.layout.value) {
         toast('Selecione um layout.', 'err');
         return null;
     }
+
     return {
         profileId: e.profile.value,
         layoutId: e.layout.value,
         table: e.table.value.trim() || null,
+
         filters: G.filters.filter(f => f.column).map(f => ({
             column: f.column,
             operator: f.operator,
             value: f.value,
             logic: f.logic === 'or' ? 'or' : 'and'
         })),
+
         distinct: G.crit.distinct,
-        orderBy: G.crit.orderBy.filter(o => o.column).map(o => ({ column: o.column, direction: o.direction })),
+
+        orderBy: G.crit.orderBy
+            .filter(o => o.column)
+            .map(o => ({
+                column: o.column,
+                direction: o.direction
+            })),
+
         groupBy: G.crit.groupBy.filter(Boolean),
         limit: parseInt(G.crit.limit || '0', 10) || 0,
         mode: G.mode,
@@ -1331,8 +1344,10 @@ function buildRequest() {
         fileName: e.fileName.value.trim() || '{layout}_{date}_{time}',
         maxPerFile: parseInt(e.maxPer.value || '0', 10) || 0,
         emptyArrayAsNull: e.emptyNull.checked,
+        after: posEfetivo(),
     };
 }
+
 
 async function doPreview() {
     const req = buildRequest();
