@@ -371,6 +371,7 @@ function buildGerar() {
         id: 'selLayout',
         onchange: () => {
             prefs.layoutId = e.layout.value;
+            carregarFiltros(e.layout.value);
             updateGerarMeta();
             refreshFilterColumns();
         }
@@ -503,6 +504,7 @@ function buildGerar() {
                         operator: 'eq',
                         value: ''
                     });
+                    salvarFiltros();
                     renderFilters();
                 }
             }, icon('plus', 'sm'), 'Adicionar filtro')),
@@ -606,6 +608,7 @@ function refreshGerarSelects() {
     renderProfileBox();
     if (layoutById(prefs.layoutId)) e.layout.value = prefs.layoutId;
     else if (S.layouts.length === 1) e.layout.value = S.layouts[0].id;
+    carregarFiltros(e.layout.value);
     updateGerarMeta();
     renderFilters();
 }
@@ -733,6 +736,20 @@ const OPS = [
     ['notnull', 'não é nulo']
 ];
 
+function carregarFiltros(layoutId) {
+    const salvos = (prefs.filtersByLayout || {})[layoutId];
+    G.filters = Array.isArray(salvos) ? salvos.map(f => ({ column: f.column || '', operator: f.operator || 'eq', value: f.value || '' })) : [];
+}
+
+function salvarFiltros() {
+    const id = G.el.layout.value;
+    if (!id) return;
+    prefs.filtersByLayout = {
+        ...(prefs.filtersByLayout || {}),
+        [id]: G.filters.map(f => ({ column: f.column, operator: f.operator, value: f.value }))
+    };
+}
+
 function layoutColumnNames() {
     const d = S.layoutDetail && S.layoutDetail.id === G.el.layout.value ? S.layoutDetail : null;
     return d ? d.columns.map(c => c.name) : [];
@@ -763,6 +780,7 @@ function renderFilters() {
         const col = h('select', {
             onchange: () => {
                 f.column = col.value;
+                salvarFiltros();
             }
         },
             h('option', {
@@ -777,6 +795,7 @@ function renderFilters() {
             onchange: () => {
                 f.operator = op.value;
                 val.disabled = ['isnull', 'notnull'].includes(f.operator);
+                salvarFiltros();
             }
         },
             ...OPS.map(([v, t]) => h('option', {
@@ -790,6 +809,7 @@ function renderFilters() {
             value: f.value,
             oninput: () => {
                 f.value = val.value;
+                salvarFiltros();
             }
         });
         val.disabled = ['isnull', 'notnull'].includes(f.operator);
@@ -801,6 +821,7 @@ function renderFilters() {
                 title: 'Remover',
                 onclick: () => {
                     G.filters.splice(i, 1);
+                    salvarFiltros();
                     renderFilters();
                 }
             }, icon('x', 'sm'))));

@@ -33,7 +33,6 @@
 				<Column name="cpfcnpjAdquirente"  type="string" description="CPF/CNPJ/ADQUIRENTE"/>
 				<Column name="PercPart"  type="string" description="PERCENTUAL PARTTICIPANTE"/>
 				<Column name="Adqpossuiconjuge"  type="string" description="PERCENTUAL PARTTICIPANTE"/>
-				<Column name="numeroLivro"  type="string"/>
 			</selection>
 		</table>
 	</generate>
@@ -53,7 +52,7 @@
 					<field name="indicadorNaoConstaParticipacaoOperacao" type="bool" value="false"/>
 					<field name="indicadorNiIdentificado" type="bool" value="true"/>
 					<field name="indicadorRepresentante" type="bool" value="false"/>
-					<field name="ni" type="string" value="cpfcnpjAdquirente"/>
+					<field name="ni" type="string" Columnrefe="cpfcnpjAdquirente"/>
 					<field name="representantes" type="array"/>
 					<field name="indicadorConjuge" type="bool" value="false"/>
 					<field name="Participacao" type="decimal" value="100"/>
@@ -66,7 +65,7 @@
 					<field name="indicadorNaoConstaParticipacaoOperacao" type="bool" value="false"/>
 					<field name="indicadorNiIdentificado" type="bool" value="true"/>
 					<field name="IndicadorRepresentante" type="bool" value="false"/>
-					<field name="ni" type="string" value="CpfAlienante"/>
+					<field name="ni" type="string" Columnrefe="CpfAlienante"/>
 					<field name="representantes" type="array"/>
 					<field name="indicadorConjuge" type="bool" value="false"/>
 					<field name="participacao" type="decimal" value="100"/>
@@ -93,7 +92,7 @@
 				<field name="indicadorPagamentoDinheiro" type="bool" value="false"/>
 				<field name="indicadorImovelPublicoUniao" type="bool" value="false"/>
 				<field name="folha" type="string" Columnrefe="Folha"/>
-				<field name="numeroLivro"  type="string" Columnrefe="numeroLivro" />
+				<field name="numeroLivro"  type="string" Columnrefe="TipoLivro" />
 				<field name="inscricaoMunicipal"  type="string" value="N/C"/>
 				<field name="codigoIbge"  type="string" value="2708907"/>
 				<field name="indicadorAreaLoteNaoConsta" type="bool" value="true"/>
@@ -104,19 +103,10 @@
 				<field name="numeroImovel"  type="string" Columnrefe="Numero" />
 				<field name="bairro" type="string" Columnrefe="municipio" />
 				<field name="cep" type="string" Columnrefe="Cep" />
-				<!--<field name="tipoLivro"  type="string" Columnrefe="TipoLivro" /> -->
 
 			</field>
 		</Refealias>
 
 	</Jsonfields>
 
-
-
-
-
 </Layout>
-
-
-
-
