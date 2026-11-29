@@ -37,14 +37,14 @@ public sealed partial class EmissorForm : Form
     private const string PrestadoraCnpj = "61.646.453/0001-84";
     private const string PrestadoraResponsavel = "Melqui Serrano Arimuya";
 
-    private ComboBox cmbPagamento = null!;
-    private DateTimePicker dtpVencimentoPgto = null!;
-    private DateTimePicker dtpPagoEm = null!;
-
     public EmissorForm()
     {
         InitializeComponent();
-        CriarCamposPagamento();
+
+        _preenchendo = true;
+        cmbPagamento.SelectedIndex = 0;
+        _preenchendo = false;
+        AtualizarPagamento();
 
         var pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GeneratorJS-Emissor");
         Directory.CreateDirectory(pasta);
@@ -65,71 +65,26 @@ public sealed partial class EmissorForm : Form
             || (tipo.Length > 0 && LerMoeda(txtValorMensal.Text) == 0m);
     }
 
-    private void CriarCamposPagamento()
-    {
-        var margem = cmbTipoServico.Margin;
-        cmbPagamento = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160, Margin = margem, Anchor = AnchorStyles.Left };
-        cmbPagamento.Items.AddRange(new object[] { "Pendente", "Pago" });
-        cmbPagamento.SelectedIndex = 0;
-        dtpVencimentoPgto = new DateTimePicker { Format = DateTimePickerFormat.Short, ShowCheckBox = true, Checked = false, Width = 130, Margin = margem, Anchor = AnchorStyles.Left };
-        dtpPagoEm = new DateTimePicker { Format = DateTimePickerFormat.Short, ShowCheckBox = true, Checked = false, Width = 130, Margin = margem, Anchor = AnchorStyles.Left };
-
-        Label Rotulo(string texto) => new()
-        {
-            Text = texto,
-            AutoSize = true,
-            Anchor = lblTipoServico.Anchor,
-            Margin = lblTipoServico.Margin,
-            TextAlign = lblTipoServico.TextAlign,
-        };
-        var linhas = new (Label rotulo, Control campo)[]
-        {
-            (Rotulo("Situação do pagamento"), cmbPagamento),
-            (Rotulo("Vencimento"), dtpVencimentoPgto),
-            (Rotulo("Pago em"), dtpPagoEm),
-        };
-
-        var pai = cmbTipoServico.Parent;
-        if (pai is TableLayoutPanel tabela)
-        {
-            foreach (var (rotulo, campo) in linhas)
-            {
-                var linha = tabela.RowCount++;
-                tabela.RowStyles.Add(new RowStyle());
-                tabela.Controls.Add(rotulo, 0, linha);
-                tabela.Controls.Add(campo, 1, linha);
-            }
-        }
-        else if (pai is not null)
-        {
-            var topo = pai.Controls.Cast<Control>().Max(c => c.Bottom) + 8;
-            foreach (var (rotulo, campo) in linhas)
-            {
-                rotulo.Location = new Point(lblTipoServico.Left, topo + 4);
-                campo.Location = new Point(cmbTipoServico.Left, topo);
-                pai.Controls.Add(rotulo);
-                pai.Controls.Add(campo);
-                topo += campo.Height + 8;
-            }
-        }
-
-        cmbTipoServico.TextChanged += (_, _) => AtualizarPagamento();
-        txtValorMensal.TextChanged += (_, _) => AtualizarPagamento();
-        cmbPagamento.SelectedIndexChanged += (_, _) =>
-        {
-            if (_preenchendo) return;
-            if (cmbPagamento.SelectedIndex == 1 && !dtpPagoEm.Checked) { dtpPagoEm.Value = DateTime.Today; dtpPagoEm.Checked = true; }
-            if (cmbPagamento.SelectedIndex == 0) dtpPagoEm.Checked = false;
-        };
-        AtualizarPagamento();
-    }
-
     private void AtualizarPagamento()
     {
         var ativo = !EhIsento();
+        lblPagamento.Enabled = ativo;
         cmbPagamento.Enabled = ativo;
+        lblVencimentoPgto.Enabled = ativo;
         dtpVencimentoPgto.Enabled = ativo;
+        lblPagoEm.Enabled = ativo;
         dtpPagoEm.Enabled = ativo;
+    }
+
+    private void cmbTipoServico_TextChanged(object? sender, EventArgs e) => AtualizarPagamento();
+
+    private void txtValorMensal_TextChanged(object? sender, EventArgs e) => AtualizarPagamento();
+
+    private void cmbPagamento_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (_preenchendo) return;
+        if (cmbPagamento.SelectedIndex == 1 && !dtpPagoEm.Checked) { dtpPagoEm.Value = DateTime.Today; dtpPagoEm.Checked = true; }
+        if (cmbPagamento.SelectedIndex == 0) dtpPagoEm.Checked = false;
     }
 
     private static void DefinirDataOpcional(DateTimePicker dtp, string? texto)
