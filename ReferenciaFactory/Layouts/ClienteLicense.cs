@@ -36,10 +36,14 @@ namespace ReferenciaFactory.Layouts
 
         public List<string> Layouts { get; set; } = new();
 
-        // Dados comerciais: ficam só no cadastro do Emissor e NÃO vão para o .lic nem para a assinatura.
-        [Newtonsoft.Json.JsonIgnore] public string TipoServico { get; set; } = "";
-        [Newtonsoft.Json.JsonIgnore] public decimal ValorMensal { get; set; }
-        [Newtonsoft.Json.JsonIgnore] public decimal ValorMensalFuturo { get; set; }
+ 
+        public string TipoServico { get; set; } = "";
+        public decimal ValorMensal { get; set; }
+        public decimal ValorMensalFuturo { get; set; }
+
+        public string SituacaoPagamento { get; set; } = "";     // "pago" ou "pendente" (vazio = isento/sem informação)
+        public string VencimentoPagamento { get; set; } = "";   // yyyy-MM-dd
+        public string PagoEm { get; set; } = "";                // yyyy-MM-dd
 
         public string Assinatura { get; set; } = "";
 

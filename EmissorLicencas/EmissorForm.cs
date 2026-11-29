@@ -37,9 +37,14 @@ public sealed partial class EmissorForm : Form
     private const string PrestadoraCnpj = "61.646.453/0001-84";
     private const string PrestadoraResponsavel = "Melqui Serrano Arimuya";
 
+    private ComboBox cmbPagamento = null!;
+    private DateTimePicker dtpVencimentoPgto = null!;
+    private DateTimePicker dtpPagoEm = null!;
+
     public EmissorForm()
     {
         InitializeComponent();
+        CriarCamposPagamento();
 
         var pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GeneratorJS-Emissor");
         Directory.CreateDirectory(pasta);
@@ -51,6 +56,94 @@ public sealed partial class EmissorForm : Form
         AtualizarLista(null);
         if (lstClientes.Items.Count > 0) { lstClientes.SelectedIndex = 0; ActiveControl = lstClientes; } else NovoCadastro();
     }
+
+    // ----- Pagamento do contrato (Pendente / Pago / Isento) -----
+    private bool EhIsento()
+    {
+        var tipo = cmbTipoServico.Text.Trim();
+        return tipo.Equals("Gratuito", StringComparison.OrdinalIgnoreCase)
+            || (tipo.Length > 0 && LerMoeda(txtValorMensal.Text) == 0m);
+    }
+
+    private void CriarCamposPagamento()
+    {
+        var margem = cmbTipoServico.Margin;
+        cmbPagamento = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160, Margin = margem, Anchor = AnchorStyles.Left };
+        cmbPagamento.Items.AddRange(new object[] { "Pendente", "Pago" });
+        cmbPagamento.SelectedIndex = 0;
+        dtpVencimentoPgto = new DateTimePicker { Format = DateTimePickerFormat.Short, ShowCheckBox = true, Checked = false, Width = 130, Margin = margem, Anchor = AnchorStyles.Left };
+        dtpPagoEm = new DateTimePicker { Format = DateTimePickerFormat.Short, ShowCheckBox = true, Checked = false, Width = 130, Margin = margem, Anchor = AnchorStyles.Left };
+
+        Label Rotulo(string texto) => new()
+        {
+            Text = texto,
+            AutoSize = true,
+            Anchor = lblTipoServico.Anchor,
+            Margin = lblTipoServico.Margin,
+            TextAlign = lblTipoServico.TextAlign,
+        };
+        var linhas = new (Label rotulo, Control campo)[]
+        {
+            (Rotulo("Situação do pagamento"), cmbPagamento),
+            (Rotulo("Vencimento"), dtpVencimentoPgto),
+            (Rotulo("Pago em"), dtpPagoEm),
+        };
+
+        var pai = cmbTipoServico.Parent;
+        if (pai is TableLayoutPanel tabela)
+        {
+            foreach (var (rotulo, campo) in linhas)
+            {
+                var linha = tabela.RowCount++;
+                tabela.RowStyles.Add(new RowStyle());
+                tabela.Controls.Add(rotulo, 0, linha);
+                tabela.Controls.Add(campo, 1, linha);
+            }
+        }
+        else if (pai is not null)
+        {
+            var topo = pai.Controls.Cast<Control>().Max(c => c.Bottom) + 8;
+            foreach (var (rotulo, campo) in linhas)
+            {
+                rotulo.Location = new Point(lblTipoServico.Left, topo + 4);
+                campo.Location = new Point(cmbTipoServico.Left, topo);
+                pai.Controls.Add(rotulo);
+                pai.Controls.Add(campo);
+                topo += campo.Height + 8;
+            }
+        }
+
+        cmbTipoServico.TextChanged += (_, _) => AtualizarPagamento();
+        txtValorMensal.TextChanged += (_, _) => AtualizarPagamento();
+        cmbPagamento.SelectedIndexChanged += (_, _) =>
+        {
+            if (_preenchendo) return;
+            if (cmbPagamento.SelectedIndex == 1 && !dtpPagoEm.Checked) { dtpPagoEm.Value = DateTime.Today; dtpPagoEm.Checked = true; }
+            if (cmbPagamento.SelectedIndex == 0) dtpPagoEm.Checked = false;
+        };
+        AtualizarPagamento();
+    }
+
+    private void AtualizarPagamento()
+    {
+        var ativo = !EhIsento();
+        cmbPagamento.Enabled = ativo;
+        dtpVencimentoPgto.Enabled = ativo;
+        dtpPagoEm.Enabled = ativo;
+    }
+
+    private static void DefinirDataOpcional(DateTimePicker dtp, string? texto)
+    {
+        if (DateTime.TryParseExact(texto, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+        {
+            dtp.Value = d;
+            dtp.Checked = true;
+        }
+        else dtp.Checked = false;
+    }
+
+    private static string DataOpcional(DateTimePicker dtp) =>
+        dtp.Checked ? dtp.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
 
     private void CarregarModelos()
     {
@@ -190,6 +283,10 @@ public sealed partial class EmissorForm : Form
         cmbTipoServico.Text = c.TipoServico ?? "";
         txtValorMensal.Text = FormatarMoeda(c.ValorMensal);
         txtValorFuturo.Text = FormatarMoeda(c.ValorMensalFuturo);
+        cmbPagamento.SelectedIndex = string.Equals(c.SituacaoPagamento, "pago", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        DefinirDataOpcional(dtpVencimentoPgto, c.VencimentoPagamento);
+        DefinirDataOpcional(dtpPagoEm, c.PagoEm);
+        AtualizarPagamento();
 
         var novo = _idAtual is null;
         PreencherData(dtpInicio, c.ValidoDe, DateTime.Today, novo);
@@ -269,6 +366,10 @@ public sealed partial class EmissorForm : Form
         TipoServico = cmbTipoServico.Text.Trim(),
         ValorMensal = LerMoeda(txtValorMensal.Text),
         ValorMensalFuturo = LerMoeda(txtValorFuturo.Text),
+        SituacaoPagamento = EhIsento() ? "" : cmbPagamento.SelectedIndex == 1 ? "pago" : "pendente",
+        VencimentoPagamento = EhIsento() ? "" : DataOpcional(dtpVencimentoPgto),
+        PagoEm = EhIsento() || cmbPagamento.SelectedIndex != 1 ? ""
+            : dtpPagoEm.Checked ? DataOpcional(dtpPagoEm) : DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         Maquina = chkVincular.Checked ? _maquina : "",
         Competencia = CompetenciaTexto(),
         SolicitadoEm = _solicitadoEm,

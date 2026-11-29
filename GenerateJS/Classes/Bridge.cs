@@ -68,7 +68,7 @@ namespace GenerateJS.Classes
 
         private static bool LivreSemLicenca(string cmd) =>
             cmd is "app.info" or "providers.list" or "license.get" or "license.import" or "license.request" or "license.saveRequest"
-                or "profile.get" or "profile.save";
+                or "profile.get" or "profile.save" or "license.history";
 
         private async Task<object?> DispatchAsync(string cmd, JObject a)
         {
@@ -82,6 +82,7 @@ namespace GenerateJS.Classes
                     {
                         version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "2.0.0",
                         arquitetura = Environment.Is64BitProcess ? "x64" : "x86",
+                        devMode = Environment.GetEnvironmentVariable("GENERATORJS_DEV") == "1",
                         sistema64 = Environment.Is64BitOperatingSystem,
                         dataFolder = _exec.PastaDados,
                         userLayouts = _exec.PastaLayoutsUsuario,
@@ -212,7 +213,18 @@ namespace GenerateJS.Classes
                     }
 
                 case "license.get":
-                    return LicenseInfo(_exec.Licenca());
+                    {
+                        var st = _exec.Licenca();
+                        RegistrarLicencaNoHistorico(st);
+                        return LicenseInfo(st);
+                    }
+
+                case "license.history":
+                    {
+                        var st = _exec.Licenca();
+                        RegistrarLicencaNoHistorico(st);
+                        return ListarHistoricoLicencas(st);
+                    }
 
                 case "license.request":
                     {
@@ -244,7 +256,9 @@ namespace GenerateJS.Classes
                     {
                         using var dlg = new OpenFileDialog { Title = "Importar licenca do cliente", Filter = "Licenca (*.lic)|*.lic|Todos os arquivos (*.*)|*.*", CheckFileExists = true };
                         if (dlg.ShowDialog(_ui) != DialogResult.OK) return null;
-                        return LicenseInfo(_exec.ImportarLicenca(dlg.FileName));
+                        var importada = _exec.ImportarLicenca(dlg.FileName);
+                        RegistrarLicencaNoHistorico(importada);
+                        return LicenseInfo(importada);
                     }
 
                 case "layouts.list":
@@ -378,11 +392,169 @@ namespace GenerateJS.Classes
             primeiroAcesso = st.Uso?.PrimeiroAcesso,
             ultimoAcesso = st.Uso?.UltimoAcesso,
             competencia = st.License?.Competencia,
+            tipoServico = st.License is null ? null : PropOpcional(st.License, "TipoServico") as string,
             prestadora = st.License is null ? null : new { nome = st.License.PrestadoraNome, cnpj = st.License.PrestadoraCnpj, responsavel = st.License.PrestadoraResponsavel },
             validoDe = st.License?.ValidoDe,
             validade = st.License?.Validade,
             layouts = st.License?.Layouts ?? new List<string>()
         };
+
+        private sealed class LicencaHistoricoItem
+        {
+            public string Id { get; set; } = "";
+            public string ImportadoEm { get; set; } = "";
+            public string ClienteId { get; set; } = "";
+            public string Nome { get; set; } = "";
+            public string Cns { get; set; } = "";
+            public string Competencia { get; set; } = "";
+            public string SolicitadoEm { get; set; } = "";
+            public string EmitidoEm { get; set; } = "";
+            public string ValidoDe { get; set; } = "";
+            public string Validade { get; set; } = "";
+            public string PrestadoraNome { get; set; } = "";
+            public string PrestadoraCnpj { get; set; } = "";
+            public string PrestadoraResponsavel { get; set; } = "";
+            public List<string> Layouts { get; set; } = new();
+            public string TipoServico { get; set; } = "";
+            public decimal? ValorMensal { get; set; }
+            public decimal? ValorMensalFuturo { get; set; }
+            public string SituacaoPagamento { get; set; } = "";
+            public string VencimentoPagamento { get; set; } = "";
+            public string PagoEm { get; set; } = "";
+        }
+
+        private string CaminhoHistoricoLicencas() => Path.Combine(_exec.PastaDados, "licencas-historico.json");
+
+        private List<LicencaHistoricoItem> LerHistoricoLicencas() =>
+            JsonHelper.LerArquivo(CaminhoHistoricoLicencas(), new List<LicencaHistoricoItem>()) ?? new List<LicencaHistoricoItem>();
+
+        private static string IdDaLicenca(string? clienteId, string? emitidoEm, string? validoDe, string? validade, string? competencia)
+        {
+            var chave = string.Join("|", clienteId, emitidoEm, validoDe, validade, competencia).ToLowerInvariant();
+            var hash = System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(chave));
+            return Convert.ToHexString(hash).Substring(0, 12).ToLowerInvariant();
+        }
+
+        private static string? IdDaLicenca(ReferenciaFactory.Layouts.LicenseStatus st) =>
+            st.License is null ? null : IdDaLicenca(st.License.ClienteId, st.License.EmitidoEm, st.License.ValidoDe, st.License.Validade, st.License.Competencia);
+
+        private static object? PropOpcional(object o, string nome) => o.GetType().GetProperty(nome)?.GetValue(o);
+
+        private static decimal? DecimalOpcional(object? v)
+        {
+            if (v is null) return null;
+            if (v is decimal d) return d;
+            return decimal.TryParse(Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture),
+                System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : null;
+        }
+
+        // Guarda cada licenca vista no computador (uma linha por licenca distinta). Nunca derruba a importacao.
+        private void RegistrarLicencaNoHistorico(ReferenciaFactory.Layouts.LicenseStatus st)
+        {
+            try
+            {
+                var l = st.License;
+                if (l is null) return;
+                var id = IdDaLicenca(st)!;
+                var lista = LerHistoricoLicencas();
+                var existente = lista.FirstOrDefault(x => x.Id == id);
+                var item = new LicencaHistoricoItem
+                {
+                    Id = id,
+                    ImportadoEm = existente?.ImportadoEm ?? DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                    ClienteId = l.ClienteId ?? "",
+                    Nome = l.Nome ?? "",
+                    Cns = l.Cns_Cnpj ?? "",
+                    Competencia = l.Competencia ?? "",
+                    SolicitadoEm = l.SolicitadoEm ?? "",
+                    EmitidoEm = l.EmitidoEm ?? "",
+                    ValidoDe = l.ValidoDe ?? "",
+                    Validade = l.Validade ?? "",
+                    PrestadoraNome = l.PrestadoraNome ?? "",
+                    PrestadoraCnpj = l.PrestadoraCnpj ?? "",
+                    PrestadoraResponsavel = l.PrestadoraResponsavel ?? "",
+                    Layouts = l.Layouts?.ToList() ?? new List<string>(),
+                    // Campos opcionais: so aparecem se a licenca (.lic) trouxer essas informacoes.
+                    TipoServico = (PropOpcional(l, "TipoServico") as string ?? "").Trim(),
+                    ValorMensal = DecimalOpcional(PropOpcional(l, "ValorMensal")),
+                    ValorMensalFuturo = DecimalOpcional(PropOpcional(l, "ValorMensalFuturo")),
+                    SituacaoPagamento = (PropOpcional(l, "SituacaoPagamento") as string ?? "").Trim(),
+                    VencimentoPagamento = (PropOpcional(l, "VencimentoPagamento") as string ?? "").Trim(),
+                    PagoEm = (PropOpcional(l, "PagoEm") as string ?? "").Trim(),
+                };
+                if (existente is not null)
+                {
+                    // Mesma licenca reemitida/reimportada: atualiza o registro (ex.: tipo de servico e valores preenchidos depois).
+                    if (Newtonsoft.Json.JsonConvert.SerializeObject(existente) == Newtonsoft.Json.JsonConvert.SerializeObject(item)) return;
+                    lista[lista.IndexOf(existente)] = item;
+                }
+                else
+                {
+                    lista.Add(item);
+                }
+                JsonHelper.GravarArquivo(CaminhoHistoricoLicencas(), lista, out _);
+            }
+            catch
+            {
+            }
+        }
+
+        private object ListarHistoricoLicencas(ReferenciaFactory.Layouts.LicenseStatus st)
+        {
+            var hoje = DateTime.Today;
+            var atualId = st.Valid ? IdDaLicenca(st) : null;
+
+            static DateTime? Data(string? s) =>
+                DateTime.TryParseExact(s, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+
+            return LerHistoricoLicencas()
+                .OrderByDescending(x => x.ValidoDe, StringComparer.Ordinal)
+                .ThenByDescending(x => x.ImportadoEm, StringComparer.Ordinal)
+                .Select(x =>
+                {
+                    var de = Data(x.ValidoDe);
+                    var ate = Data(x.Validade);
+                    var status = x.Id == atualId ? "ativa"
+                        : ate is not null && ate < hoje ? "expirada"
+                        : de is not null && de > hoje ? "futura"
+                        : "substituida";
+                    var tipo = (x.TipoServico ?? "").Trim();
+                    string pagamento;
+                    if (tipo.Equals("Gratuito", StringComparison.OrdinalIgnoreCase) || (tipo.Length > 0 && (x.ValorMensal ?? 0m) == 0m))
+                        pagamento = "isento";
+                    else if (string.Equals(x.SituacaoPagamento, "pago", StringComparison.OrdinalIgnoreCase))
+                        pagamento = "pago";
+                    else if (string.Equals(x.SituacaoPagamento, "pendente", StringComparison.OrdinalIgnoreCase))
+                        pagamento = Data(x.VencimentoPagamento) is { } venc && venc < hoje ? "atraso" : "pendente";
+                    else
+                        pagamento = "";
+                    return new
+                    {
+                        id = x.Id,
+                        importadoEm = x.ImportadoEm,
+                        clienteId = x.ClienteId,
+                        nome = x.Nome,
+                        cns = x.Cns,
+                        competencia = x.Competencia,
+                        solicitadoEm = x.SolicitadoEm,
+                        emitidoEm = x.EmitidoEm,
+                        validoDe = x.ValidoDe,
+                        validade = x.Validade,
+                        dias = de is not null && ate is not null ? (int?)((ate.Value - de.Value).Days + 1) : null,
+                        prestadora = new { nome = x.PrestadoraNome, cnpj = x.PrestadoraCnpj, responsavel = x.PrestadoraResponsavel },
+                        layouts = x.Layouts,
+                        tipoServico = x.TipoServico,
+                        valorMensal = x.ValorMensal,
+                        valorMensalFuturo = x.ValorMensalFuturo,
+                        pagamento,
+                        vencimentoPagamento = x.VencimentoPagamento,
+                        pagoEm = x.PagoEm,
+                        status
+                    };
+                })
+                .ToList();
+        }
 
         private string CaminhoPerfil() => Path.Combine(_exec.PastaDados, "perfil.json");
 

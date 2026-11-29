@@ -53,6 +53,7 @@ const ICONS = {
     code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
     save: '<path d="M5 3h11l4 4v14H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',
     star: '<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
 };
 
@@ -1626,6 +1627,7 @@ function renderConnDialog() {
     const off = prov.enabled === false;
     const cat = catOf(prov);
     const cats = [...new Set(S.providers.map(catOf))];
+    const modoDev = !!(S.info && S.info.devMode);
     const canRaw = prov.supportsRaw !== false;
     const nameInp = h('input', {
         type: 'text',
@@ -1643,16 +1645,25 @@ function renderConnDialog() {
         h('div', {
             class: 'seg block',
             style: 'margin-bottom:10px'
-        }, ...cats.map(c =>
-            h('button', {
+        }, ...cats.map(c => {
+            const dev = !modoDev && c !== 'Banco de dados' && c !== cat;
+            return h('button', {
                 type: 'button',
-                class: c === cat ? 'on' : '',
-                text: c,
+                class: (c === cat ? 'on' : '') + (dev ? ' dev' : ''),
+                disabled: dev,
+                title: dev ? 'Em desenvolvimento — ainda não disponível' : null,
                 onclick: () => {
+                    if (dev) return;
                     if (c !== cat) switchProvider(S.providers.find(p => catOf(p) === c).key);
                 }
-            }))) :
+            }, h('span', { text: c }), dev ? h('em', { class: 'dev-tag', text: 'Em breve' }) : null);
+        })) :
         null;
+    const devNote = !modoDev && cats.some(c => c !== 'Banco de dados' && c !== cat) ?
+        h('div', {
+            class: 'dev-note',
+            text: 'Excel, CSV e TXT estão em desenvolvimento e ainda não estão disponíveis. Por enquanto, use Banco de dados.'
+        }) : null;
 
     const provBtns = h('div', {
         class: 'providers'
@@ -1744,7 +1755,7 @@ function renderConnDialog() {
                 class: 'lbl',
                 style: 'margin-bottom:8px',
                 text: 'Tipo de origem'
-            }), catSeg,
+            }), catSeg, devNote,
             h('div', {
                 class: 'lbl',
                 style: 'margin-bottom:8px',
@@ -2848,7 +2859,7 @@ function renderConta() {
     cabecalho.hidden = !cabecalho.children.length;
     const paineis = {
         cadastro: h('div', { class: 'lv ct-panel' }, formulario),
-        licenca: h('div', { class: 'lv ct-panel' }, lic.detalhe),
+        licenca: h('div', { class: 'lv ct-panel' }, lic.detalhe, contaHistoricoPainel()),
         aplicativo: h('div', { class: 'lv ct-panel' }, execucao, aparencia)
     };
     CT.pontoAba = h('span', { class: 'badge warn', text: '!', hidden: true, title: 'Alterações não salvas' });
@@ -2864,6 +2875,7 @@ function renderConta() {
             painel.hidden = id !== k;
             botoes[id].classList.toggle('on', id === k);
         }
+        if (k === 'licenca') contaHistoricoCarregar();
     };
     const barra = h('div', { class: 'tabs' }, ...abas.map(([k, titulo, ico]) => {
         botoes[k] = h('button', { class: 'tab', type: 'button', onclick: () => mostrar(k) },
@@ -2873,6 +2885,144 @@ function renderConta() {
     $('#view-conta').replaceChildren(h('div', { class: 'ct' }, cabecalho, barra, ...Object.values(paineis)));
     mostrar(contaAba);
     contaAtualizar();
+}
+
+const CH = { itens: null, busca: '', painel: null };
+
+const dataBr = d => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
+const moedaBr = v => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+const licHistStatus = s => ({
+    ativa: ['ok', 'Ativa'],
+    expirada: ['err', 'Expirada'],
+    futura: ['warn', 'Futura'],
+    substituida: ['', 'Substituída']
+}[s] || ['', s || '—']);
+
+const licHistPagamento = x => ({
+    isento: ['', 'Isento'],
+    pago: ['ok', 'Pago'],
+    pendente: ['warn', 'Pendente'],
+    atraso: ['err', 'Em atraso']
+}[x.pagamento] || null);
+
+function licHistDescricao(x) {
+    const comp = x.competencia ? ` · competência ${x.competencia.split('-').reverse().join('/')}` : '';
+    return (x.tipoServico || 'Licença de uso') + comp;
+}
+
+function licHistVigencia(x) {
+    const ini = dataBr(x.validoDe || x.emitidoEm);
+    const fim = dataBr(x.validade);
+    if (!ini && !fim) return 'Sem vigência definida';
+    return `${ini || '—'} a ${fim || '—'}` + (x.dias ? ` · ${x.dias} dia(s)` : '');
+}
+
+function contaHistoricoPainel() {
+    CH.painel = h('div', { class: 'hl' });
+    return CH.painel;
+}
+
+async function contaHistoricoCarregar() {
+    if (!CH.painel) return;
+    try {
+        CH.itens = await call('license.history');
+    } catch (err) {
+        CH.itens = [];
+        toast(err.message, 'err');
+    }
+    contaHistoricoDesenhar();
+}
+
+function contaHistoricoDesenhar() {
+    const box = CH.painel;
+    if (!box) return;
+    const itens = CH.itens || [];
+    if (!itens.length) {
+        box.replaceChildren(h('div', { class: 'empty card' }, icon('history', 'lg'),
+            h('h2', { text: 'Nenhuma licença registrada' }),
+            h('p', { text: 'Cada licença (.lic) importada passa a aparecer aqui, com vigência, valor e situação.' })));
+        return;
+    }
+    const corpo = h('tbody');
+    const contagem = h('span', { class: 'muted' });
+    const pintar = () => {
+        const q = CH.busca.trim().toLowerCase();
+        const lista = !q ? itens : itens.filter(x => [
+            licHistDescricao(x), licHistVigencia(x), x.nome, x.cns, x.tipoServico, licHistStatus(x.status)[1], (licHistPagamento(x) || [])[1],
+            dataBr(x.emitidoEm), moedaBr(x.valorMensal), (x.prestadora || {}).nome
+        ].join(' ').toLowerCase().includes(q));
+        contagem.textContent = q ? `${lista.length} de ${itens.length}` : `${itens.length} registro(s)`;
+        if (!lista.length) {
+            corpo.replaceChildren(h('tr', {}, h('td', { colspan: 5, class: 'hl-vazio', text: 'Nenhum contrato encontrado para essa busca.' })));
+            return;
+        }
+        corpo.replaceChildren(...lista.map(x => {
+            const [cls, rotulo] = licHistStatus(x.status);
+            const pg = licHistPagamento(x);
+            return h('tr', {},
+                h('td', { class: 'mono', text: dataBr(x.emitidoEm || x.importadoEm) }),
+                h('td', { class: 'hl-desc' }, h('b', { text: licHistDescricao(x) }), h('small', { class: 'muted', text: licHistVigencia(x) })),
+                h('td', { class: 'hl-val' }, h('span', { text: moedaBr(x.valorMensal) }),
+                    x.valorMensalFuturo != null ? h('small', { class: 'muted', text: `futuro ${moedaBr(x.valorMensalFuturo)}` }) : null),
+                h('td', { class: 'hl-st' }, h('span', { class: 'badge ' + (pg ? pg[0] : cls), text: pg ? pg[1] : rotulo }),
+                    pg ? h('small', { class: 'muted', text: 'Licença ' + rotulo.toLowerCase() }) : null),
+                h('td', { class: 'hl-doc' }, h('button', {
+                    class: 'btn ghost icon', type: 'button', title: 'Ver detalhes do contrato',
+                    onclick: () => contaHistoricoDetalhe(x)
+                }, icon('file', 'sm'))));
+        }));
+    };
+    const busca = h('input', {
+        type: 'text', placeholder: 'Buscar…', 'aria-label': 'Buscar no histórico', value: CH.busca,
+        oninput: () => { CH.busca = busca.value; pintar(); }
+    });
+    pintar();
+    box.replaceChildren(h('div', { class: 'card hl-card' },
+        h('div', { class: 'hl-top' },
+            h('h3', {}, icon('history', 'sm'), 'Histórico de contratos de licença'),
+            h('div', { class: 'hl-tools' }, contagem,
+                h('label', { class: 'hl-search' }, icon('search', 'sm'), busca))),
+        h('div', { class: 'table-wrap', style: 'max-height:none' }, h('table', { class: 't' },
+            h('thead', {}, h('tr', {}, ...['Data', 'Descrição', 'Valor', 'Status', ''].map(x => h('th', { text: x })))),
+            corpo))));
+}
+
+function contaHistoricoDetalhe(x) {
+    const dlg = $('#dlgLic');
+    const val = v => (v ? h('span', { text: v }) : h('span', { class: 'muted', text: '—' }));
+    const row = (k, v, mono) => h('div', { class: 'lv-row' }, h('span', { class: 'k', text: k }),
+        h('span', { class: 'v' + (mono ? ' mono' : '') }, val(v)));
+    const [cls, rotulo] = licHistStatus(x.status);
+    const pg = licHistPagamento(x);
+    const prest = x.prestadora || {};
+    const ids = x.layouts || [];
+    dlg.replaceChildren(
+        h('div', { class: 'dlg-head' }, h('h2', { text: 'Contrato de licença' }),
+            h('button', { class: 'btn ghost icon', type: 'button', onclick: () => dlg.close() }, icon('x'))),
+        h('div', { class: 'dlg-body' },
+            h('div', { class: 'hl-det-top' }, h('b', { text: licHistDescricao(x) }), h('span', { class: 'badge ' + (pg ? pg[0] : cls), text: pg ? pg[1] : rotulo })),
+            row('Cliente', x.nome), row('CNS / CNPJ', x.cns, true),
+            row('Tipo de serviço', x.tipoServico),
+            row('Valor mensal', x.valorMensal != null ? moedaBr(x.valorMensal) : ''),
+            row('Valor mensal futuro', x.valorMensalFuturo != null ? moedaBr(x.valorMensalFuturo) : ''),
+            row('Situação do pagamento', pg ? pg[1] : ''), row('Vencimento', dataBr(x.vencimentoPagamento)), row('Pago em', dataBr(x.pagoEm)),
+            row('Situação da licença', rotulo),
+            row('Solicitada em', dataBr(x.solicitadoEm)), row('Emitida em', dataBr(x.emitidoEm)),
+            row('Vigência', licHistVigencia(x)),
+            row('Competência', x.competencia ? x.competencia.split('-').reverse().join('/') : ''),
+            row('Prestadora', prest.nome), row('CNPJ da prestadora', prest.cnpj, true), row('Responsável', prest.responsavel),
+            row('Registrada neste computador em', dataBr(x.importadoEm)),
+            h('div', { class: 'lbl', style: 'margin:12px 0 6px', text: `Modelos contratados (${ids.length})` }),
+            ids.length
+                ? h('div', { class: 'lv-models' }, ...ids.map(id => {
+                    const lay = layoutById(id);
+                    return h('div', { class: 'lv-model' }, h('div', { class: 'ic' }, icon(lay ? 'check' : 'alert', 'sm')),
+                        h('div', {}, h('b', { text: lay ? lay.name : id }), h('div', { class: 'mono muted', text: id })));
+                }))
+                : h('div', { class: 'muted', text: 'Nenhum modelo liberado por esta licença.' })),
+        h('div', { class: 'dlg-foot' }, h('div', { class: 'spacer' }),
+            h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Fechar')));
+    dlg.showModal();
 }
 
 function licenseView() {
@@ -2922,7 +3072,8 @@ function licenseView() {
         card('Datas', 'history', row('Solicitada em', br(L.solicitadoEm)), row('Emitida em', br(L.emitidoEm)),
             row('Válida de', br(L.validoDe)), row('Válida até', br(L.validade)),
             row('Competência', L.competencia ? L.competencia.split('-').reverse().join('/') : '')),
-        card('Emitida por', 'star', row('Prestadora', prest.nome), row('CNPJ', prest.cnpj, true), row('Responsável', prest.responsavel)));
+        card('Emitida por', 'star', row('Prestadora', prest.nome), row('CNPJ', prest.cnpj, true), row('Responsável', prest.responsavel),
+            row('Tipo de serviço', L.tipoServico)));
 
     const ids = L.layouts || [];
     const modelos = h('div', { class: 'card lv-card' },

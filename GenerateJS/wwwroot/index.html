@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GeneratorJS — Integrador</title>
     <script>
-                try { var t = JSON.parse(localStorage.getItem('gjs.prefs') || '{}').theme; if (t) document.documentElement.dataset.theme = t; } catch (e) { }
+                        try { var t = JSON.parse(localStorage.getItem('gjs.prefs') || '{}').theme; if (t) document.documentElement.dataset.theme = t; } catch (e) { }
     </script>
     <link rel="stylesheet" href="app.css">
 </head>
@@ -15,7 +15,7 @@
         <aside class="sidebar">
             <div class="brand">
                 <div class="logo">{ }</div>
-                <div><b>GeneratorJS</b><span>Integrador · DOI</span></div>
+                <div><b>GeneratorJS</b><span>Integrador · JSON</span></div>
             </div>
             <div class="nav-label">Trabalho</div>
             <button class="nav active" data-view="gerar"></button>
@@ -45,6 +45,7 @@
     </div>
 
     <dialog id="dlgConn"></dialog>
+    <dialog id="dlgLic"></dialog>
     <div class="toasts" id="toasts"></div>
     <script src="app.js"></script>
 </body>

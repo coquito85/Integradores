@@ -726,7 +726,7 @@
                 switch (cmd) {
                     case 'app.info':
                         return {
-                            version: '2.0.0', arquitetura: 'x86', sistema64: true, dataFolder: 'C:\\Users\\voce\\AppData\\Roaming\\OrionAutomator\\GeneratorJS', userLayouts: '', defaultOutput: 'C:\\Users\\voce\\Documents\\GeneratorJS', layoutErrors: []
+                            version: '2.0.0', arquitetura: 'x86', devMode: /[?&]dev=1\b/.test(location.search), sistema64: true, dataFolder: 'C:\\Users\\voce\\AppData\\Roaming\\OrionAutomator\\GeneratorJS', userLayouts: '', defaultOutput: 'C:\\Users\\voce\\Documents\\GeneratorJS', layoutErrors: []
                         };
                     case 'ui.theme':
                         return null;
@@ -811,6 +811,13 @@
                     }
                     case 'license.request':
                         return { code: 'GJS1-eyJub21lIjoiQ2FydMOzcmlvIGRlIEV4ZW1wbG8ifQ', maquina: 'ABCD-1234-EF56-7890-ABCD' };
+                    case 'license.history':
+                        return [
+                            { id: 'a1', importadoEm: '2026-11-29 09:12', clienteId: 'SATUBA', nome: 'Cliente de Satuba', cns: '00.000-0', competencia: '2026-11', solicitadoEm: '2026-11-29', emitidoEm: '2026-11-29', validoDe: '2026-11-28', validade: '2026-11-30', dias: 3, prestadora: { nome: 'BETA ANALYTICS', cnpj: '61.646.453/0001-84', responsavel: 'Melqui Serrano Arimuya' }, layouts: ['NOV2025009'], tipoServico: 'Mensal', valorMensal: 150, valorMensalFuturo: 180, pagamento: 'pago', vencimentoPagamento: '2026-11-30', pagoEm: '2026-11-29', status: 'ativa' },
+                            { id: 'a2', importadoEm: '2026-10-28 14:40', clienteId: 'SATUBA', nome: 'Cliente de Satuba', cns: '00.000-0', competencia: '2026-10', solicitadoEm: '2026-10-27', emitidoEm: '2026-10-28', validoDe: '2026-10-28', validade: '2026-11-27', dias: 31, prestadora: { nome: 'BETA ANALYTICS', cnpj: '61.646.453/0001-84', responsavel: 'Melqui Serrano Arimuya' }, layouts: ['NOV2025009'], tipoServico: 'Teste', valorMensal: 0, valorMensalFuturo: 150, pagamento: 'isento', status: 'expirada' },
+                            { id: 'a3', importadoEm: '2026-09-20 10:05', clienteId: 'SATUBA', nome: 'Cliente de Satuba', cns: '00.000-0', competencia: '2026-09', solicitadoEm: '2026-09-19', emitidoEm: '2026-09-20', validoDe: '2026-09-20', validade: '2026-10-19', dias: 30, prestadora: { nome: 'BETA ANALYTICS', cnpj: '61.646.453/0001-84', responsavel: 'Melqui Serrano Arimuya' }, layouts: ['NOV2025009'], tipoServico: 'Gratuito', valorMensal: 0, valorMensalFuturo: null, pagamento: 'isento', status: 'expirada' },
+                            { id: 'a4', importadoEm: '2026-07-20 10:05', clienteId: 'SATUBA', nome: 'Cliente de Satuba', cns: '00.000-0', competencia: '2026-07', solicitadoEm: '2026-07-19', emitidoEm: '2026-07-20', validoDe: '2026-07-20', validade: '2026-08-19', dias: 31, prestadora: { nome: 'BETA ANALYTICS', cnpj: '61.646.453/0001-84', responsavel: 'Melqui Serrano Arimuya' }, layouts: ['NOV2025009'], tipoServico: 'Mensal', valorMensal: 150, valorMensalFuturo: 150, pagamento: 'atraso', vencimentoPagamento: '2026-08-10', pagoEm: '', status: 'expirada' }
+                        ];
                     case 'license.get':
                         if (/lock/.test(location.search))
                             return { valid: false, bypass: false, message: 'Nenhuma licença do cliente importada.', layouts: [] };
@@ -818,7 +825,7 @@
                         return {
                             valid: true, bypass: false, message: 'Licença válida.', clienteId: 'SATUBA', nome: 'Cliente de Satuba',
                             cns: '00.000-0', codigoIbge: '2704302', responsavel: { nome: 'Fulano de Tal', cargo: 'Tabelião', email: 'fulano@cliente.com' },
-                            emitidoEm: '2026-11-27', validoDe: '2026-11-27', validade: '2027-11-27', layouts: ['NOV2025009']
+                            emitidoEm: '2026-11-27', validoDe: '2026-11-27', validade: '2027-11-27', tipoServico: 'Gratuito', layouts: ['NOV2025009']
                         };
                     case 'layouts.list':
                     case 'layouts.reload':
