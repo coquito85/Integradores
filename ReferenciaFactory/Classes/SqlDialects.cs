@@ -1,15 +1,12 @@
- 
 using System.Text;
 using System.Text.RegularExpressions;
-
- 
 
 namespace ReferenciaFactory.Classes
 {
 
     /// <summary>
     /// Tudo que muda de um banco para outro na geracao de SQL fica aqui: aspas de identificador,
-    /// marcador de parametro, limite de linhas e catalogo (tabelas/colunas).
+    /// marcador de parametro, limite de linhas, DISTINCT/GROUP BY e catalogo (tabelas/colunas).
     /// Para suportar um banco novo: crie uma classe aqui e registre-a em ProviderCatalog.
     /// </summary>
     public interface ISqlDialect
@@ -23,7 +20,19 @@ namespace ReferenciaFactory.Classes
         string QuoteQualified(string name, bool loose);
         bool PositionalParameters { get; }
         string ParameterMarker(int index);
-        string BuildSelect(string columns, string from, string? where, string? orderBy, int? limit);
+
+        /// <summary>
+        /// Monta o SELECT. "distinct" e "groupBy" sao opcionais (chamadas antigas continuam validas).
+        /// "groupBy" e a lista de colunas ja com aspas, separadas por virgula.
+        /// </summary>
+        string BuildSelect(string columns, string from, string? where, string? orderBy, int? limit,
+            bool distinct = false, string? groupBy = null);
+
+        /// <summary>
+        /// Coluna fora do GROUP BY: devolve uma expressao que escolhe um valor do grupo (MIN, ou First no Access).
+        /// Use ao montar a lista de colunas quando houver GROUP BY.
+        /// </summary>
+        string AnyValue(string quotedColumn);
 
         /// <summary>SQL do catalogo: devolve (schema, nome) ou so (nome). Vazio quando usa GetSchema (Access).</summary>
         string? ListTablesSql { get; }
@@ -55,18 +64,25 @@ namespace ReferenciaFactory.Classes
         public virtual bool PositionalParameters => false;
         public virtual string ParameterMarker(int index) => "@p" + index;
 
-        public abstract string BuildSelect(string columns, string from, string? where, string? orderBy, int? limit);
+        public abstract string BuildSelect(string columns, string from, string? where, string? orderBy, int? limit,
+            bool distinct = false, string? groupBy = null);
+
+        public virtual string AnyValue(string quotedColumn) => $"MIN({quotedColumn})";
 
         public virtual string? ListTablesSql => null;
         public virtual bool TablesHaveSchema => false;
         public virtual string? ListColumnsSql => null;
         public virtual bool UsesGetSchema => false;
 
-        protected static string Compose(string head, string columns, string from, string? where, string? orderBy, string? tail = null)
+        protected static string Distinct(bool distinct) => distinct ? "DISTINCT " : "";
+
+        protected static string Compose(string head, string columns, string from, string? where, string? orderBy,
+            string? tail = null, string? groupBy = null)
         {
             var sb = new StringBuilder();
             sb.Append("SELECT ").Append(head).Append(columns).Append(" FROM ").Append(from);
             if (!string.IsNullOrWhiteSpace(where)) sb.Append(" WHERE ").Append(where);
+            if (!string.IsNullOrWhiteSpace(groupBy)) sb.Append(" GROUP BY ").Append(groupBy);
             if (!string.IsNullOrWhiteSpace(orderBy)) sb.Append(" ORDER BY ").Append(orderBy);
             if (tail is not null) sb.Append(' ').Append(tail);
             return sb.ToString();
@@ -78,8 +94,9 @@ namespace ReferenciaFactory.Classes
         public override string Key => "sqlserver";
         protected override string OpenQuote => "[";
         protected override string CloseQuote => "]";
-        public override string BuildSelect(string c, string f, string? w, string? o, int? limit) =>
-            Compose(limit is null ? "" : $"TOP ({limit}) ", c, f, w, o);
+        public override string BuildSelect(string c, string f, string? w, string? o, int? limit,
+            bool distinct = false, string? groupBy = null) =>
+            Compose(Distinct(distinct) + (limit is null ? "" : $"TOP ({limit}) "), c, f, w, o, null, groupBy);
 
         public override string? ListTablesSql =>
             "SELECT TABLE_SCHEMA, TABLE_NAME FROM INFORMATION_SCHEMA.TABLES ORDER BY TABLE_SCHEMA, TABLE_NAME";
@@ -92,8 +109,9 @@ namespace ReferenciaFactory.Classes
     {
         public override string Key => "postgres";
         protected override bool FoldsCase => true;
-        public override string BuildSelect(string c, string f, string? w, string? o, int? limit) =>
-            Compose("", c, f, w, o, limit is null ? null : $"LIMIT {limit}");
+        public override string BuildSelect(string c, string f, string? w, string? o, int? limit,
+            bool distinct = false, string? groupBy = null) =>
+            Compose(Distinct(distinct), c, f, w, o, limit is null ? null : $"LIMIT {limit}", groupBy);
 
         public override string? ListTablesSql =>
             "SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema') ORDER BY table_schema, table_name";
@@ -107,8 +125,9 @@ namespace ReferenciaFactory.Classes
         public override string Key => "mysql";
         protected override string OpenQuote => "`";
         protected override string CloseQuote => "`";
-        public override string BuildSelect(string c, string f, string? w, string? o, int? limit) =>
-            Compose("", c, f, w, o, limit is null ? null : $"LIMIT {limit}");
+        public override string BuildSelect(string c, string f, string? w, string? o, int? limit,
+            bool distinct = false, string? groupBy = null) =>
+            Compose(Distinct(distinct), c, f, w, o, limit is null ? null : $"LIMIT {limit}", groupBy);
 
         public override string? ListTablesSql =>
             "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME";
@@ -119,8 +138,9 @@ namespace ReferenciaFactory.Classes
     public sealed class SqliteDialect : SqlDialectBase
     {
         public override string Key => "sqlite";
-        public override string BuildSelect(string c, string f, string? w, string? o, int? limit) =>
-            Compose("", c, f, w, o, limit is null ? null : $"LIMIT {limit}");
+        public override string BuildSelect(string c, string f, string? w, string? o, int? limit,
+            bool distinct = false, string? groupBy = null) =>
+            Compose(Distinct(distinct), c, f, w, o, limit is null ? null : $"LIMIT {limit}", groupBy);
 
         public override string? ListTablesSql =>
             "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name";
@@ -134,8 +154,9 @@ namespace ReferenciaFactory.Classes
         protected override bool FoldsCase => true;
         public override string ParameterMarker(int index) => ":p" + index;
         // FETCH FIRST exige Oracle 12c ou superior.
-        public override string BuildSelect(string c, string f, string? w, string? o, int? limit) =>
-            Compose("", c, f, w, o, limit is null ? null : $"FETCH FIRST {limit} ROWS ONLY");
+        public override string BuildSelect(string c, string f, string? w, string? o, int? limit,
+            bool distinct = false, string? groupBy = null) =>
+            Compose(Distinct(distinct), c, f, w, o, limit is null ? null : $"FETCH FIRST {limit} ROWS ONLY", groupBy);
 
         public override string? ListTablesSql =>
             "SELECT table_name FROM user_tables UNION SELECT view_name FROM user_views ORDER BY 1";
@@ -147,8 +168,9 @@ namespace ReferenciaFactory.Classes
     {
         public override string Key => "firebird";
         protected override bool FoldsCase => true;
-        public override string BuildSelect(string c, string f, string? w, string? o, int? limit) =>
-            Compose(limit is null ? "" : $"FIRST {limit} ", c, f, w, o);
+        public override string BuildSelect(string c, string f, string? w, string? o, int? limit,
+            bool distinct = false, string? groupBy = null) =>
+            Compose((limit is null ? "" : $"FIRST {limit} ") + Distinct(distinct), c, f, w, o, null, groupBy);
 
         public override string? ListTablesSql =>
             "SELECT TRIM(RDB$RELATION_NAME) FROM RDB$RELATIONS WHERE COALESCE(RDB$SYSTEM_FLAG, 0) = 0 ORDER BY 1";
@@ -163,8 +185,11 @@ namespace ReferenciaFactory.Classes
         protected override string CloseQuote => "]";
         public override bool PositionalParameters => true;
         public override string ParameterMarker(int index) => "?";
-        public override string BuildSelect(string c, string f, string? w, string? o, int? limit) =>
-            Compose(limit is null ? "" : $"TOP {limit} ", c, f, w, o);
+        public override string BuildSelect(string c, string f, string? w, string? o, int? limit,
+            bool distinct = false, string? groupBy = null) =>
+            Compose(Distinct(distinct) + (limit is null ? "" : $"TOP {limit} "), c, f, w, o, null, groupBy);
+
+        public override string AnyValue(string quotedColumn) => $"First({quotedColumn})";
         public override bool UsesGetSchema => true;
     }
 
