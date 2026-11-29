@@ -10,7 +10,7 @@ namespace ReferenciaFactory.Layouts
 
         public string ClienteId { get; set; } = "";
         public string Nome { get; set; } = "";
-        public string NumeroCns_Cnpj { get; set; } = "";
+        public string Cns_Cnpj { get; set; } = "";
         public string CodigoIbge { get; set; } = "";
 
         public string ResponsavelNome { get; set; } = "";
@@ -50,7 +50,7 @@ namespace ReferenciaFactory.Layouts
             var texto = string.Join("\n", new[]
             {
             "GJS-LIC-v" + Versao,
-            ClienteId.Trim(), Nome.Trim(), NumeroCns_Cnpj.Trim(), CodigoIbge.Trim(),
+            ClienteId.Trim(), Nome.Trim(), Cns_Cnpj.Trim(), CodigoIbge.Trim(),
             ResponsavelNome.Trim(), ResponsavelCargo.Trim(), ResponsavelEmail.Trim(),
             EmitidoEm.Trim(), Validade.Trim(),
             string.Join(",", layouts),

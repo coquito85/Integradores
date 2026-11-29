@@ -1630,7 +1630,7 @@ function renderConnDialog() {
     const nameInp = h('input', {
         type: 'text',
         value: D.name,
-        placeholder: 'Ex.: Cartório — produção',
+        placeholder: 'Ex.: Cliente — produção',
         'data-role': 'connName',
         oninput: () => {
             D.name = nameInp.value;
@@ -2112,7 +2112,7 @@ async function renderLayouts() {
         }),
             h('p', {
                 text: semLicenca
-                    ? 'Importe a licença do cartório (.lic) enviada pelo fornecedor para liberar os modelos contratados.'
+                    ? 'Importe a licença do cliente (.lic) enviada pelo fornecedor para liberar os modelos contratados.'
                     : 'Coloque um XML na pasta Layouts ou use “Importar XML”.'
             })));
         return;
@@ -2667,7 +2667,7 @@ function lockMostrar(el, tela, codigo) {
                 h('button', {
                     class: 'btn',
                     onclick: async () => {
-                        const nome = 'solicitacao-' + ((perfil.nome || 'cartorio').replace(/[^\w\-]+/g, '_').slice(0, 40)) + '.req';
+                        const nome = 'solicitacao-' + ((perfil.nome || 'cliente').replace(/[^\w\-]+/g, '_').slice(0, 40)) + '.req';
                         try {
                             const p = await call('license.saveRequest', { name: nome, content: codigo });
                             if (p) toast('Solicitação salva. Envie o arquivo ao fornecedor.', 'ok');
@@ -2685,8 +2685,8 @@ function lockMostrar(el, tela, codigo) {
 
     el.replaceChildren(h('div', { class: 'lock-card' },
         h('div', { class: 'lock-ico' }, icon('shield', 'lg')),
-        h('h2', { text: 'Licença do cartório necessária' }),
-        h('p', { text: (L && L.message) || 'Nenhuma licença do cartório importada.' }),
+        h('h2', { text: 'Licença do cliente necessária' }),
+        h('p', { text: (L && L.message) || 'Nenhuma licença do cliente importada.' }),
         h('p', { class: 'muted', text: 'Importe o arquivo .lic enviado pelo fornecedor ou gere um código de solicitação para pedir uma nova licença. Até lá, nenhuma tela pode ser usada ou editada.' }),
         h('div', { class: 'lock-actions' },
             h('button', { class: 'btn primary', onclick: importLicense }, icon('save', 'sm'), 'Importar licença'),

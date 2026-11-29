@@ -73,7 +73,7 @@ namespace GenerateJS.Classes
         private async Task<object?> DispatchAsync(string cmd, JObject a)
         {
             if (!LivreSemLicenca(cmd) && !_exec.Licenca().Valid)
-                throw new GeneratorException("Aplicativo bloqueado: importe a licenca do cartorio (.lic) para continuar.");
+                throw new GeneratorException("Aplicativo bloqueado: importe a licenca do cliente (.lic) para continuar.");
 
             switch (cmd)
             {
@@ -205,7 +205,7 @@ namespace GenerateJS.Classes
                             Contato = Str(a, "contato").Trim(),
                             AtualizadoEm = DateTime.Now.ToString("yyyy-MM-dd"),
                         };
-                        if (p.Nome.Length == 0) throw new GeneratorException("Informe o nome do cartorio.");
+                        if (p.Nome.Length == 0) throw new GeneratorException("Informe o nome do cliente.");
                         if (!JsonHelper.GravarArquivo(CaminhoPerfil(), p, out var erro))
                             throw new GeneratorException("Nao foi possivel salvar o perfil: " + erro);
                         return PerfilInfo(p);
@@ -219,14 +219,14 @@ namespace GenerateJS.Classes
                         var req = new ReferenciaFactory.Layouts.LicenseRequest
                         {
                             Nome = (Str(a, "nome") ?? "").Trim(),
-                            Cns = (Str(a, "cns") ?? "").Trim(),
+                            Cns_cnpj = (Str(a, "cns") ?? "").Trim(),
                             Responsavel = (Str(a, "responsavel") ?? "").Trim(),
                             Email = (Str(a, "email") ?? "").Trim(),
                             Maquina = ReferenciaFactory.Layouts.LicenseRequest.MachineId(),
                             Versao = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "",
                             GeradoEm = DateTime.Now.ToString("yyyy-MM-dd"),
                         };
-                        if (req.Nome.Length == 0) throw new GeneratorException("Informe o nome do cartorio.");
+                        if (req.Nome.Length == 0) throw new GeneratorException("Informe o nome do cliente.");
                         var code = req.Encode();
                         ReferenciaFactory.Layouts.RequestLog.Register(code);
                         return new { code, maquina = req.Maquina };
@@ -242,7 +242,7 @@ namespace GenerateJS.Classes
 
                 case "license.import":
                     {
-                        using var dlg = new OpenFileDialog { Title = "Importar licenca do cartorio", Filter = "Licenca (*.lic)|*.lic|Todos os arquivos (*.*)|*.*", CheckFileExists = true };
+                        using var dlg = new OpenFileDialog { Title = "Importar licenca do cliente", Filter = "Licenca (*.lic)|*.lic|Todos os arquivos (*.*)|*.*", CheckFileExists = true };
                         if (dlg.ShowDialog(_ui) != DialogResult.OK) return null;
                         return LicenseInfo(_exec.ImportarLicenca(dlg.FileName));
                     }
@@ -365,9 +365,9 @@ namespace GenerateJS.Classes
             valid = st.Valid,
             bypass = st.Bypass,
             message = st.Message,
-            cartorioId = st.License?.ClienteId,
+            clienteId = st.License?.ClienteId,
             nome = st.License?.Nome,
-            cns = st.License?.NumeroCns_Cnpj,
+            cns = st.License?.Cns_Cnpj,
             codigoIbge = st.License?.CodigoIbge,
             responsavel = st.License is null ? null : new { nome = st.License.ResponsavelNome, cargo = st.License.ResponsavelCargo, email = st.License.ResponsavelEmail },
             emitidoEm = st.License?.EmitidoEm,

@@ -646,7 +646,7 @@
     }));
     let profiles = [{
         id: 'p1',
-        name: 'Cartorio - producao',
+        name: 'Cliente - producao',
         providerKey: 'sqlserver',
         mode: 'fields',
         fields: {
@@ -665,11 +665,11 @@
         providerKey: 'access',
         mode: 'fields',
         fields: {
-            file: 'C:\\dados\\cartorio.accdb'
+            file: 'C:\\dados\\cliente.accdb'
         },
         hasSecret: false,
         hasRaw: false,
-        summary: 'cartorio.accdb'
+        summary: 'cliente.accdb'
     }
     ];
     const summary = {
@@ -689,7 +689,7 @@
         startedAt: new Date(Date.now() - 3600e3).toISOString(),
         layoutId: 'NOV2025009',
         layoutName: 'CART. SATUBA',
-        profileName: 'Cartorio - producao',
+        profileName: 'Cliente - producao',
         mode: 'files',
         status: 'ok',
         rows: 1284,
@@ -803,7 +803,7 @@
                         let p = {};
                         try { p = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { p = {}; }
                         if (cmd === 'profile.save') {
-                            if (!(a.nome || '').trim()) throw new Error('Informe o nome do cartorio.');
+                            if (!(a.nome || '').trim()) throw new Error('Informe o nome do cliente.');
                             p = { nome: a.nome.trim(), cns: (a.cns || '').trim(), responsavel: (a.responsavel || '').trim(), cargo: (a.cargo || '').trim(), contato: (a.contato || '').trim(), atualizadoEm: new Date().toISOString().slice(0, 10) };
                             localStorage.setItem(KEY, JSON.stringify(p));
                         }
@@ -813,11 +813,11 @@
                         return { code: 'GJS1-eyJub21lIjoiQ2FydMOzcmlvIGRlIEV4ZW1wbG8ifQ', maquina: 'ABCD-1234-EF56-7890-ABCD' };
                     case 'license.get':
                         if (/lock/.test(location.search))
-                            return { valid: false, bypass: false, message: 'Nenhuma licença do cartório importada.', layouts: [] };
+                            return { valid: false, bypass: false, message: 'Nenhuma licença do cliente importada.', layouts: [] };
                     case 'license.import':
                         return {
-                            valid: true, bypass: false, message: 'Licença válida.', cartorioId: 'SATUBA', nome: 'Cartório de Satuba',
-                            cns: '00.000-0', codigoIbge: '2704302', responsavel: { nome: 'Fulano de Tal', cargo: 'Tabelião', email: 'fulano@cartorio.com' },
+                            valid: true, bypass: false, message: 'Licença válida.', clienteId: 'SATUBA', nome: 'Cliente de Satuba',
+                            cns: '00.000-0', codigoIbge: '2704302', responsavel: { nome: 'Fulano de Tal', cargo: 'Tabelião', email: 'fulano@cliente.com' },
                             emitidoEm: '2026-11-27', validoDe: '2026-11-27', validade: '2027-11-27', layouts: ['NOV2025009']
                         };
                     case 'layouts.list':
@@ -849,7 +849,7 @@
                         (async () => {
                             L('info', 'Layout: CART. SATUBA (NOV2025009)');
                             await sleep(300);
-                            L('info', 'Conectando em Cartorio - producao (SQL Server)...');
+                            L('info', 'Conectando em Cliente - producao (SQL Server)...');
                             await sleep(400);
                             L('ok', 'Conectado.');
                             await sleep(300);
