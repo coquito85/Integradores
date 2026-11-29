@@ -726,7 +726,7 @@
                 switch (cmd) {
                     case 'app.info':
                         return {
-                            version: '2.0.0', dataFolder: 'C:\\Users\\voce\\AppData\\Roaming\\OrionAutomator\\GeneratorJS', userLayouts: '', defaultOutput: 'C:\\Users\\voce\\Documents\\GeneratorJS', layoutErrors: []
+                            version: '2.0.0', arquitetura: 'x86', sistema64: true, dataFolder: 'C:\\Users\\voce\\AppData\\Roaming\\OrionAutomator\\GeneratorJS', userLayouts: '', defaultOutput: 'C:\\Users\\voce\\Documents\\GeneratorJS', layoutErrors: []
                         };
                     case 'ui.theme':
                         return null;

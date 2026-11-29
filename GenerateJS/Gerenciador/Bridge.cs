@@ -80,6 +80,8 @@ namespace GenerateJS.Gerenciador
                     return new
                     {
                         version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "2.0.0",
+                        arquitetura = Environment.Is64BitProcess ? "x64" : "x86",
+                        sistema64 = Environment.Is64BitOperatingSystem,
                         dataFolder = _exec.PastaDados,
                         userLayouts = _exec.PastaLayoutsUsuario,
                         defaultOutput = _exec.PastaSaidaPadrao,
@@ -317,7 +319,10 @@ namespace GenerateJS.Gerenciador
             }
         }
 
-        private static readonly HashSet<string> ProvidersDesativados = new(StringComparer.OrdinalIgnoreCase) { "access" };
+        private static readonly HashSet<string> ProvidersDesativados =
+            Environment.Is64BitProcess
+                ? new(StringComparer.OrdinalIgnoreCase) { "access" }
+                : new(StringComparer.OrdinalIgnoreCase);
 
         private ConnectionProfile? FindStored(string id)
         {

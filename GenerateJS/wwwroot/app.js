@@ -486,22 +486,7 @@ function buildGerar() {
                 class: 'field'
             }, h('label', {
                 text: 'Layout'
-            }), e.layout),
-            h('div', {
-                class: 'field'
-            }, h('label', {
-                text: 'Tabela / planilha de origem'
-            }),
-                h('div', {
-                    class: 'row'
-                }, h('div', {
-                    class: 'grow'
-                }, e.table), e.btnTables), e.tableList,
-                h('span', {
-                    class: 'hint',
-                    text: 'Em branco usa a tabela definida no layout.'
-                })),
-            e.meta),
+            }), e.layout)),
         h('div', {
             class: 'card'
         },
@@ -580,7 +565,7 @@ function buildGerar() {
     e.maxPer.value = prefs.maxPer || '';
     e.folder.value = prefs.folder || S.info.defaultOutput || '';
     e.emptyNull.checked = prefs.emptyNull !== false;
-    e.table.value = prefs.table || '';
+    e.table.value = '';
     setMode(prefs.mode || 'files');
     renderGerarTabs();
 }
@@ -2608,6 +2593,16 @@ function renderConta() {
     const seletorTema = h('select', { id: 'theme', onchange: e => applyTheme(e.target.value) },
         ...temas.map(([v, t]) => h('option', { value: v, text: t })));
     seletorTema.value = document.documentElement.dataset.theme || 'matrix';
+    const info = S.info || {};
+    const linhaInfo = (k, v) => h('div', { class: 'lv-row' }, h('span', { class: 'k', text: k }),
+        h('span', { class: 'v mono', text: v || '—' }));
+    const archTxt = info.arquitetura === 'x86' ? 'x86 (32 bits)' : info.arquitetura === 'x64' ? 'x64 (64 bits)' : '';
+    const acesso = (S.providers || []).find(x => x.key === 'access');
+    const execucao = card('Execução', 'info',
+        linhaInfo('Arquitetura do aplicativo', archTxt),
+        linhaInfo('Sistema operacional', info.sistema64 === undefined ? '' : info.sistema64 ? '64 bits' : '32 bits'),
+        linhaInfo('Microsoft Access', acesso ? (acesso.enabled === false ? 'Indisponível (requer x86)' : 'Disponível') : ''));
+
     const aparencia = card('Aparência', 'star',
         h('div', { class: 'field', style: 'margin:0;max-width:320px' }, h('label', { for: 'theme', text: 'Tema' }), seletorTema));
 
@@ -2617,7 +2612,7 @@ function renderConta() {
     const paineis = {
         cadastro: h('div', { class: 'lv ct-panel' }, formulario),
         licenca: h('div', { class: 'lv ct-panel' }, lic.detalhe),
-        aplicativo: h('div', { class: 'lv ct-panel' }, aparencia)
+        aplicativo: h('div', { class: 'lv ct-panel' }, execucao, aparencia)
     };
     CT.pontoAba = h('span', { class: 'badge warn', text: '!', hidden: true, title: 'Alterações não salvas' });
     const abas = [

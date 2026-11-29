@@ -18,7 +18,7 @@
 	  <!-- Saída direta em bin\Debug / bin\Release -->
 	  <OutputPath>bin\$(Configuration)\</OutputPath>
 	  <!-- <OutputPath>bin\$(Configuration)\$(Platform)\</OutputPath>-->
-	  <Platforms>AnyCPU;x86;x64</Platforms>
+	  <Platforms>x86;x64</Platforms>
 	  <AssemblyVersion>1.0.0.0</AssemblyVersion>
    <Version>1.0.0.0</Version>
   </PropertyGroup>
