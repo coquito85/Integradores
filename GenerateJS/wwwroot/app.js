@@ -1,7 +1,5 @@
 'use strict';
-/* GeneratorJS — interface. Sem dependências: DOM puro, sem innerHTML com dados vindos do banco/XML. */
 
-// ============================================================ utilidades
 const $ = (s, r = document) => r.querySelector(s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -24,7 +22,6 @@ function h(tag, attrs, ...kids) {
     return el;
 }
 
-// append/prepend/replaceChildren ignoram null/false/undefined e aceitam listas (evita o texto "null" na tela)
 for (const m of ['append', 'prepend', 'replaceChildren']) {
     const orig = Element.prototype[m];
     Element.prototype[m] = function (...a) {
@@ -56,6 +53,7 @@ const ICONS = {
     code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
     save: '<path d="M5 3h11l4 4v14H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',
     star: '<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
 };
 
 function icon(name, cls = '') {
@@ -124,7 +122,6 @@ const nf = n => Number(n).toLocaleString('pt-BR');
 
 function toast(msg, kind = '') {
     const box = $('#toasts');
-    // não empilha avisos idênticos (ex.: clicar várias vezes em Salvar)
     if ([...box.children].some(c => c.dataset.msg === msg)) return;
     const t = h('div', {
         'data-msg': msg,
@@ -133,15 +130,13 @@ function toast(msg, kind = '') {
         text: msg
     }));
     box.appendChild(t);
-    // <dialog> modal fica na camada superior e cobre o resto da página: o contêiner de avisos
-    // também vai para a camada superior (popover) para aparecer por cima do diálogo.
     try {
         if (box.showPopover) {
             if (!box.hasAttribute('popover')) box.setAttribute('popover', 'manual');
             if (box.matches(':popover-open')) box.hidePopover();
             box.showPopover();
         }
-    } catch (e) { /* sem suporte: segue como estava */ }
+    } catch (e) { }
     setTimeout(() => t.remove(), kind === 'err' ? 8000 : 4200);
 }
 
@@ -185,7 +180,6 @@ function askConfirm(title, message, okLabel = 'Confirmar') {
     });
 }
 
-// ============================================================ ponte com o C#
 const listeners = {};
 const on = (ev, fn) => (listeners[ev] = listeners[ev] || []).push(fn);
 const emit = (ev, data) => (listeners[ev] || []).forEach(f => f(data));
@@ -221,7 +215,6 @@ function realBridge() {
 let bridge;
 const call = (cmd, args) => bridge.call(cmd, args);
 
-// ============================================================ estado
 const prefs = (() => {
     let p = {};
     try {
@@ -245,13 +238,14 @@ const S = {
     profiles: [],
     layouts: [],
     history: [],
-    status: {}, // id da conexão -> {state, text}
+    perfil: { nome: '', cns: '', responsavel: '', contato: '', atualizadoEm: '', completo: false, maquina: '' },
+    status: {},
     layoutId: null,
     layoutDetail: null,
     layoutTab: 'colunas',
 };
 
-const G = { // tela Gerar
+const G = {
     filters: [],
     tables: [],
     tab: 'consulta',
@@ -267,7 +261,7 @@ const VIEWS = {
     conexoes: ['Conexões', 'Fontes de dados cadastradas: bancos, CSV, TXT e Excel. As senhas ficam criptografadas neste computador.', 'plug'],
     layouts: ['Layouts', 'Mapeamentos XML que definem as colunas lidas e a estrutura do JSON.', 'layout'],
     historico: ['Histórico', 'Últimas execuções.', 'history'],
-    licenca: ['Licença', 'Licença do cartório: vigência, uso e modelos contratados.', 'shield'],
+    conta: ['Conta', 'Dados do cartório, licença, vigência e modelos contratados.', 'user'],
 };
 
 const PROV_ABBR = {
@@ -289,7 +283,6 @@ const provName = k => (providerByKey(k) || {}).name || k;
 const profileById = id => S.profiles.find(p => p.id === id);
 const layoutById = id => S.layouts.find(l => l.id === id);
 
-// ============================================================ shell
 function buildNav() {
     document.querySelectorAll('.nav').forEach(b => {
         const v = b.dataset.view;
@@ -333,10 +326,12 @@ function go(view) {
         class: 'btn danger',
         onclick: clearHistory
     }, icon('trash'), 'Limpar'));
-    if (view === 'licenca') ta.append(h('button', {
+    if (view === 'conta') ta.append(h('button', {
         class: 'btn primary',
         onclick: importLicense
     }, icon('save'), 'Importar licença'));
+    renderAccountChip();
+    if (view === 'conta') renderConta();
     if (view === 'historico') loadHistory();
 }
 
@@ -352,14 +347,11 @@ function applyTheme(name) {
     }).catch(() => { });
 }
 
-// ============================================================ GERAR
 function buildGerar() {
     const root = $('#view-gerar');
     G.el = {};
     const e = G.el;
 
-    // A conexão é definida em "Conexões" (padrão). O select fica oculto só para guardar o valor
-    // que o restante da tela já lê; o que o usuário vê é a caixa somente leitura (e.profileBox).
     e.profile = h('select', {
         id: 'selProfile',
         hidden: true,
@@ -547,7 +539,6 @@ function buildGerar() {
                     text: 'Igual ao Extractor original. Desmarque para gravar [].'
                 })))));
 
-    // painel direito
     e.tabs = h('div', {
         class: 'tabs'
     });
@@ -622,7 +613,6 @@ function refreshGerarSelects() {
             value: l.id,
             text: `${l.name} (${l.id})`
         })));
-    // quem define a conexão é a tela Conexões: padrão (flag) ou, se houver só uma, ela mesma
     const padrao = S.profiles.find(p => p.isDefault);
     if (padrao) e.profile.value = padrao.id;
     else if (S.profiles.length === 1) e.profile.value = S.profiles[0].id;
@@ -744,7 +734,6 @@ async function pickFolder() {
     }
 }
 
-// ---- filtros
 const OPS = [
     ['eq', '='],
     ['ne', '≠'],
@@ -832,7 +821,6 @@ function renderFilters() {
     });
 }
 
-// ---- abas
 function renderGerarTabs() {
     const e = G.el;
     const tabs = [
@@ -957,7 +945,7 @@ function codeBlock(html, wrap) {
     const pre = h('pre', {
         class: 'code' + (wrap ? ' wrap' : '')
     });
-    pre.innerHTML = html; // html já escapado por highlightJson/highlightSql
+    pre.innerHTML = html;
     return pre;
 }
 
@@ -982,7 +970,6 @@ async function saveJson(content) {
     }
 }
 
-// ---- execução
 function renderRun(p) {
     const r = G.lastResult;
     p.append(
@@ -1226,7 +1213,6 @@ on('done', d => {
     if (d.runId === G.runId) finishRun(d.result);
 });
 
-// ============================================================ CONEXÕES
 function renderConexoes() {
     const root = $('#view-conexoes');
     if (!S.profiles.length) {
@@ -1354,7 +1340,7 @@ async function setDefaultProfile(p) {
         id: tornar ? p.id : ''
     });
     await loadProfiles();
-    if (tornar && G.el.profile) {   // a tela Gerar já passa a usar a conexão escolhida
+    if (tornar && G.el.profile) {
         G.el.profile.value = p.id;
         G.el.profile.onchange();
     }
@@ -1370,8 +1356,7 @@ async function delProfile(p) {
     toast('Conexão excluída.', 'ok');
 }
 
-// ---- diálogo de conexão: o PROVIDER define os campos (como o [ProviderSpecific] do DatabasePropertyConfiguration)
-let D = null; // estado do diálogo
+let D = null;
 
 async function openConnDialog(existing) {
     D = existing ?
@@ -1400,7 +1385,6 @@ async function openConnDialog(existing) {
             test: null
         };
     if (!existing) applyDefaults();
-    // modo "string completa": traz a string salva (descriptografada pelo app) para aparecer ao editar
     if (existing && existing.mode === 'raw' && existing.hasRaw) {
         try {
             D.raw = (await call('profiles.getRaw', { id: existing.id })) || '';
@@ -1434,7 +1418,7 @@ function switchProvider(key) {
 function renderConnDialog() {
     const dlg = $('#dlgConn');
     const prov = providerByKey(D.providerKey);
-    const off = prov.enabled === false;   // provider desativado: sem string completa, teste ou salvar
+    const off = prov.enabled === false;
     const cat = catOf(prov);
     const cats = [...new Set(S.providers.map(catOf))];
     const canRaw = prov.supportsRaw !== false;
@@ -1450,7 +1434,6 @@ function renderConnDialog() {
         }
     });
 
-    // 1) categoria (Banco de dados / Arquivo texto / Planilha...) — só aparece se houver mais de uma
     const catSeg = cats.length > 1 ?
         h('div', {
             class: 'seg block',
@@ -1466,7 +1449,6 @@ function renderConnDialog() {
             }))) :
         null;
 
-    // 2) provider dentro da categoria
     const provBtns = h('div', {
         class: 'providers'
     }, ...S.providers.filter(p => catOf(p) === cat).map(p =>
@@ -1484,7 +1466,6 @@ function renderConnDialog() {
             text: p.name
         }))));
 
-    // 3) campos do provider (ou string completa, quando o provider aceita)
     let rawSwitch = null;
     if (canRaw) rawSwitch = h('input', {
         type: 'checkbox',
@@ -1494,14 +1475,13 @@ function renderConnDialog() {
             const toRaw = rawSwitch.checked;
             rawSwitch.disabled = true;
             try {
-                // converte o preenchimento atual para o outro formato antes de trocar a tela
                 if (toRaw) await convertFieldsToRaw();
                 else await convertRawToFields();
                 D.mode = toRaw ? 'raw' : 'fields';
                 D.test = null;
                 renderConnDialog();
             } catch (err) {
-                rawSwitch.checked = !toRaw; // não conseguiu converter: continua no modo atual
+                rawSwitch.checked = !toRaw;
                 rawSwitch.disabled = false;
                 toast(err.message, 'err');
             }
@@ -1579,7 +1559,7 @@ function renderConnDialog() {
                 text: 'Este provider está desativado: não é possível usar string completa, testar nem salvar.'
             }) : null,
             D.testBox),
-        D.errBox,   // erro de validação/salvar: fica fixo acima do rodapé, sempre visível
+        D.errBox,
         h('div', {
             class: 'dlg-foot'
         },
@@ -1605,8 +1585,6 @@ function renderConnDialog() {
             }, icon('check'), 'Salvar')));
 }
 
-// Agrupa os campos do provider (group nulo = principal; "Avançado" começa recolhido)
-// Campos -> string de conexão. Se o formulário ainda está vazio, mantém o que já havia.
 async function convertFieldsToRaw() {
     const raw = await call('profiles.toRaw', {
         profile: {
@@ -1621,10 +1599,9 @@ async function convertFieldsToRaw() {
     }
 }
 
-// String de conexão -> campos. Preserva o que não faz parte da string (ex.: timeout de comando).
 async function convertRawToFields() {
     const raw = (D.raw || '').trim();
-    if (!raw && !D.hasRaw) return; // nada para converter
+    if (!raw && !D.hasRaw) return;
     const parsed = await call('profiles.fromRaw', {
         providerKey: D.providerKey,
         profileId: D.id,
@@ -1633,7 +1610,7 @@ async function convertRawToFields() {
     const keep = D.fields.commandTimeout ? {
         commandTimeout: D.fields.commandTimeout
     } : {};
-    applyDefaults(); // volta aos padrões do provider e aplica por cima o que veio da string
+    applyDefaults();
     Object.assign(D.fields, keep, parsed);
     D.raw = '';
     D.hasRaw = false;
@@ -1691,7 +1668,7 @@ function connField(f) {
             text: f.label
         })));
     }
-    if (f.kind === 'tribool') { // IsBooleanType: Undefined (não grava a chave) / True / False
+    if (f.kind === 'tribool') {
         const sel = h('select', {
             onchange: () => {
                 if (sel.value) D.fields[f.id] = sel.value;
@@ -1723,7 +1700,7 @@ function connField(f) {
                 text: o.label
             })));
         sel.value = D.fields[f.id] ?? f.default ?? (opts[0] ? opts[0].value : '');
-        if (D.fields[f.id] === undefined && sel.value) D.fields[f.id] = sel.value; // grava o valor exibido
+        if (D.fields[f.id] === undefined && sel.value) D.fields[f.id] = sel.value;
         return fieldWrap(f, sel);
     }
     if (f.kind === 'file' || f.kind === 'folder') {
@@ -1775,7 +1752,6 @@ function connField(f) {
     return fieldWrap(f, inp);
 }
 
-// Campo livre + sugestões clicáveis (ex.: Provider OLE DB, aba do Excel). O valor digitado nunca é limitado à lista.
 function comboField(f) {
     const opts = f.options || [];
     const status = h('span', {
@@ -1874,7 +1850,6 @@ async function testDraft() {
     paintTest();
 }
 
-// Erro mostrado dentro do diálogo (o toast da página fica atrás do fundo escuro do <dialog>)
 function setFormError(msg) {
     D.formError = msg || null;
     paintFormError();
@@ -1893,7 +1868,6 @@ function paintFormError() {
     }))));
 }
 
-// Leva o usuário ao campo com problema (o diálogo rola; o nome fica no topo)
 function focusConnName() {
     const inp = $('#dlgConn input[data-role="connName"]');
     if (!inp) return;
@@ -1922,7 +1896,6 @@ async function saveDraft() {
     }
 }
 
-// ============================================================ LAYOUTS
 async function renderLayouts() {
     const root = $('#view-layouts');
     if (!S.layouts.length) {
@@ -2124,7 +2097,6 @@ function renderTree(d) {
     }, h('ul', {}, walk(d.tree, '')));
 }
 
-/** Sem licença válida a tela inteira fica inerte (nada clicável/editável) e só resta importar o .lic ou pedir uma licença. */
 function applyLicenseLock() {
     const L = S.license;
     const bloqueado = !L || !L.valid;
@@ -2142,7 +2114,6 @@ function applyLicenseLock() {
     lockMostrar(el, 'inicio');
 }
 
-// ---------------------------------------------------------------- gerador de QR code (modo byte, correção L)
 const QR = (() => {
     const ECC_POR_BLOCO = [0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30];
     const NUM_BLOCOS = [0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25];
@@ -2212,7 +2183,6 @@ const QR = (() => {
             dados.push(v);
         }
 
-        // blocos + correção de erros, intercalados
         const nb = NUM_BLOCOS[ver], eccLen = ECC_POR_BLOCO[ver];
         const raw = Math.floor(rawModulos(ver) / 8);
         const curtos = nb - raw % nb, lenCurto = Math.floor(raw / nb);
@@ -2229,7 +2199,6 @@ const QR = (() => {
         for (let i = 0; i < blocos[0].length; i++)
             blocos.forEach((b, j) => { if (i !== lenCurto - eccLen || j >= curtos) tudo.push(b[i]); });
 
-        // matriz
         const n = ver * 4 + 17;
         const mod = Array.from({ length: n }, () => new Array(n).fill(false));
         const fun = Array.from({ length: n }, () => new Array(n).fill(false));
@@ -2258,7 +2227,7 @@ const QR = (() => {
         }));
 
         const formato = m => {
-            const d = (1 << 3) | m;               // nível L = 01
+            const d = (1 << 3) | m;
             let r = d;
             for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
             const b = ((d << 10) | r) ^ 0x5412;
@@ -2280,7 +2249,6 @@ const QR = (() => {
             }
         }
 
-        // dados em zigue-zague
         let k = 0;
         for (let dir = n - 1; dir >= 1; dir -= 2) {
             if (dir === 6) dir = 5;
@@ -2340,7 +2308,6 @@ const QR = (() => {
     return { codificar };
 })();
 
-// Contato do suporte (WhatsApp). O QR abre a conversa já com cartório, responsável e código escritos.
 const CONTATO = { exibicao: '(31) 99720-0734', numero: '31997200734' };
 
 function qrSvg(rows, px) {
@@ -2375,7 +2342,6 @@ async function copiarTexto(texto) {
     }
 }
 
-/** Mensagem do WhatsApp: da mais completa para a mais curta, até caber no QR. */
 function qrWhats(codigo) {
     const d = lockDados;
     const dados = [];
@@ -2389,12 +2355,11 @@ function qrWhats(codigo) {
     ];
     const base = `https://wa.me/55${CONTATO.numero}?text=`;
     for (const t of tentativas) {
-        try { return { rows: QR.codificar(base + encodeURIComponent(t.texto)), completo: t.completo }; } catch (e) { /* tenta a próxima */ }
+        try { return { rows: QR.codificar(base + encodeURIComponent(t.texto)), completo: t.completo }; } catch (e) { }
     }
     return null;
 }
 
-/** Com `codigo`, mostra o QR com a mensagem pronta; sem ele, só o número. */
 function contatoBloco(codigo) {
     const q = codigo ? qrWhats(codigo) : null;
     return h('div', { class: 'lock-contato' + (q ? ' com-qr' : '') },
@@ -2421,8 +2386,11 @@ function lockMostrar(el, tela, codigo) {
     if (tela === 'solicitar') {
         const campos = {};
         let gerar;
-        // Já existe licença (vencida, de outro computador…)? Os dados dela entram e ficam bloqueados.
-        // Sem licença, tudo fica liberado para digitar. Campo que a licença não tem continua editável.
+        const perfil = S.perfil || {};
+        if (!lockDados.nome && perfil.nome) lockDados.nome = perfil.nome;
+        if (!lockDados.cns && perfil.cns) lockDados.cns = perfil.cns;
+        if (!lockDados.responsavel && perfil.responsavel) lockDados.responsavel = perfil.responsavel;
+        if (!lockDados.email && perfil.contato) lockDados.email = perfil.contato;
         const atual = L && L.nome ? L : null;
         if (atual) {
             const r = atual.responsavel || {};
@@ -2456,6 +2424,7 @@ function lockMostrar(el, tela, codigo) {
                         nome: lockDados.nome, cns: lockDados.cns,
                         responsavel: lockDados.responsavel, email: lockDados.email
                     });
+                    guardarPerfil(lockDados);
                     lockMostrar(el, 'codigo', r.code);
                 } catch (err) {
                     toast(err.message, 'err');
@@ -2525,9 +2494,167 @@ function lockMostrar(el, tela, codigo) {
         contatoBloco()));
 }
 
-// ============================================================ LICENÇA
-function renderLicenca() {
-    $('#view-licenca').replaceChildren(licenseView());
+const CONTA_CAMPOS = ['nome', 'cns', 'responsavel', 'contato'];
+let CT = null;
+
+const brData = d => (d ? d.split('-').reverse().join('/') : '');
+
+function iniciais(nome) {
+    const w = String(nome || '').split(/\s+/).filter(x => /[\p{L}\p{N}]/u.test(x));
+    if (!w.length) return '';
+    return (w.length === 1 ? w[0].slice(0, 2) : w[0][0] + w[w.length - 1][0]).toUpperCase();
+}
+
+async function carregarPerfil() {
+    try {
+        return await call('profile.get');
+    } catch {
+        return S.perfil;
+    }
+}
+
+async function guardarPerfil(d) {
+    try {
+        S.perfil = await call('profile.save', {
+            nome: d.nome, cns: d.cns, responsavel: d.responsavel, contato: d.email
+        });
+        renderAccountChip();
+    } catch { }
+}
+
+function renderAccountChip() {
+    const p = S.perfil;
+    const chip = $('#accountChip');
+    chip.classList.toggle('active', S.view === 'conta');
+    chip.replaceChildren(
+        h('span', { class: 'avatar' }, iniciais(p.nome) || icon('user', 'sm')),
+        h('span', { class: 'acc-txt' },
+            h('b', { text: p.nome || 'Minha conta' }),
+            h('small', { text: p.completo ? (p.cns ? `CNS ${p.cns}` : 'Conta cadastrada') : 'Complete o cadastro' })));
+    chip.onclick = () => go('conta');
+}
+
+const contaSujo = () => CONTA_CAMPOS.some(k => (CT.draft[k] || '').trim() !== (S.perfil[k] || '').trim());
+
+function contaAtualizar() {
+    const sujo = contaSujo();
+    CT.aviso.hidden = !sujo;
+    CT.desfazer.disabled = !sujo;
+    CT.salvar.disabled = !sujo;
+}
+
+function contaUsarLicenca() {
+    const L = S.license || {};
+    const r = L.responsavel || {};
+    const dados = { nome: L.nome, cns: L.cns, responsavel: r.nome, contato: r.email };
+    for (const [k, v] of Object.entries(dados)) {
+        if (!v) continue;
+        CT.draft[k] = v;
+        CT.inputs[k].value = v;
+    }
+    contaAtualizar();
+}
+
+async function salvarConta() {
+    if (!CT || !contaSujo()) return;
+    const d = CT.draft;
+    if (!d.nome.trim()) {
+        toast('Informe o nome do cartório.', 'err');
+        CT.inputs.nome.focus();
+        return;
+    }
+    try {
+        S.perfil = await call('profile.save', {
+            nome: d.nome, cns: d.cns, responsavel: d.responsavel, contato: d.contato
+        });
+        renderAccountChip();
+        renderConta();
+        toast('Conta salva.', 'ok');
+    } catch (err) {
+        toast(err.message, 'err');
+    }
+}
+
+function renderConta() {
+    const p = S.perfil;
+    const L = S.license || {};
+    const draft = {};
+    CONTA_CAMPOS.forEach(k => { draft[k] = p[k] || ''; });
+    CT = { draft, inputs: {} };
+
+    const val = v => (v || v === 0 ? h('span', { text: String(v) }) : h('span', { class: 'muted', text: '—' }));
+    const linha = (k, v, mono) => h('div', { class: 'lv-row' }, h('span', { class: 'k', text: k }),
+        h('span', { class: 'v' + (mono ? ' mono' : '') }, v instanceof Node ? v : val(v)));
+    const card = (titulo, ico, ...filhos) => h('div', { class: 'card lv-card' }, h('h3', {}, icon(ico, 'sm'), titulo), ...filhos);
+
+    const campo = (id, rotulo, classe) => {
+        const inp = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false' });
+        inp.value = draft[id];
+        inp.oninput = () => { draft[id] = inp.value; contaAtualizar(); };
+        inp.onkeydown = e => { if (e.key === 'Enter') salvarConta(); };
+        CT.inputs[id] = inp;
+        return h('div', { class: 'field ' + (classe || '') }, h('label', { text: rotulo }), inp);
+    };
+
+    const completo = !!p.completo;
+    const resumo = [p.cns && `CNS ${p.cns}`, p.responsavel].filter(Boolean).join('  ·  ');
+    const hero = h('div', { class: 'card ct-hero' + (completo ? '' : ' warn') },
+        h('div', { class: 'ct-avatar' }, iniciais(p.nome) || icon('user', 'lg')),
+        h('div', { class: 'lv-id' },
+            h('span', { class: 'badge ' + (completo ? 'ok' : 'warn'), text: completo ? 'Conta cadastrada' : 'Conta incompleta' }),
+            h('h2', { text: p.nome || 'Informe os dados do cartório' }),
+            resumo ? h('div', { class: 'lv-sub mono', text: resumo }) : null,
+            p.atualizadoEm ? h('div', { class: 'lv-sub', text: 'Atualizada em ' + brData(p.atualizadoEm) }) : null));
+
+    CT.aviso = h('span', { class: 'badge warn', text: 'alterações não salvas', hidden: true });
+    CT.desfazer = h('button', { class: 'btn', onclick: renderConta }, 'Desfazer');
+    CT.salvar = h('button', { class: 'btn primary', onclick: salvarConta }, icon('save', 'sm'), 'Salvar');
+
+    const formulario = card('Dados do cartório', 'user',
+        h('div', { class: 'ct-grid' },
+            campo('nome', 'Nome do cartório *', 'wide'),
+            campo('cns', 'CNS'),
+            campo('responsavel', 'Responsável'),
+            campo('contato', 'E-mail ou telefone de contato', 'wide')),
+        h('p', { class: 'hint', text: 'Ficam salvos neste computador e preenchem o pedido de licença.' }),
+        h('div', { class: 'ct-actions' },
+            L.nome ? h('button', { class: 'btn', onclick: contaUsarLicenca }, icon('shield', 'sm'), 'Usar dados da licença') : null,
+            h('span', { class: 'spacer' }),
+            CT.desfazer,
+            CT.salvar));
+    formulario.querySelector('h3').append(CT.aviso);
+
+    const copiar = h('button', {
+        class: 'btn sm',
+        disabled: !p.maquina,
+        onclick: async () => { await copiarTexto(p.maquina); toast('Identificador copiado.', 'ok'); }
+    }, icon('copy', 'sm'), 'Copiar');
+    const computador = card('Este computador', 'info',
+        linha('Identificador', h('span', { class: 'ct-copy' }, val(p.maquina), copiar), true),
+        linha('Versão', S.info.version));
+
+    const pastasInfo = [
+        ['Dados do aplicativo', S.info.dataFolder],
+        ['Layouts importados', S.info.userLayouts],
+        ['Saída padrão', S.info.defaultOutput]
+    ].filter(([, caminho]) => caminho);
+    const pastas = pastasInfo.length
+        ? card('Pastas', 'folder', ...pastasInfo.map(([nome, caminho]) => h('div', { class: 'ct-path' },
+            h('div', {}, h('b', { text: nome }), h('span', { class: 'mono', text: caminho })),
+            h('button', {
+                class: 'btn sm',
+                onclick: () => call('shell.open', { path: caminho }).catch(e => toast(e.message, 'err'))
+            }, icon('folder', 'sm'), 'Abrir'))))
+        : null;
+
+    $('#view-conta').replaceChildren(h('div', { class: 'lv' },
+        hero,
+        formulario,
+        h('div', { class: 'ct-sep' }, icon('shield', 'sm'), 'Licença'),
+        licenseView(),
+        h('div', { class: 'ct-sep' }, icon('info', 'sm'), 'Aplicativo'),
+        h('div', { class: 'lv-grid' }, computador, pastas)));
+    contaAtualizar();
 }
 
 function licenseView() {
@@ -2547,13 +2674,12 @@ function licenseView() {
     const tom = L.bypass ? 'warn' : !ok ? 'err' : vencendo ? 'warn' : 'ok';
     const estado = L.bypass ? 'Modo desenvolvimento' : !ok ? 'Sem licença válida' : vencendo ? 'Licença válida · vence em breve' : 'Licença válida';
 
-    // ---------- cabeçalho
     const linhaId = [L.cns && `CNS ${L.cns}`, L.codigoIbge && `IBGE ${L.codigoIbge}`, L.cartorioId && `ID ${L.cartorioId}`].filter(Boolean).join('  ·  ');
     const hero = h('div', { class: 'card lv-hero ' + tom },
         h('div', { class: 'lv-ico' }, icon('shield', 'lg')),
         h('div', { class: 'lv-id' },
             h('span', { class: 'badge ' + tom, text: estado }),
-            h('h2', { text: L.nome || 'Licença do cartório' }),
+            h('h2', { text: 'Licença do cartório' }),
             linhaId ? h('div', { class: 'lv-sub mono', text: linhaId }) : null,
             L.validade || L.validoDe
                 ? h('div', {
@@ -2562,13 +2688,11 @@ function licenseView() {
                 })
                 : (L.nome ? h('div', { class: 'lv-sub', text: 'Sem prazo de validade' }) : null)));
 
-    // ---------- aviso
     let aviso = null;
     if (!ok || L.bypass) aviso = h('div', { class: 'lv-alert ' + tom }, icon(L.bypass ? 'info' : 'alert'), h('span', { text: L.message }));
     else if (vencendo) aviso = h('div', { class: 'lv-alert warn' }, icon('alert'),
         h('span', { text: restantes === 0 ? 'A licença vence hoje. Solicite a renovação ao fornecedor.' : `A licença vence em ${restantes} dia(s). Solicite a renovação ao fornecedor.` }));
 
-    // ---------- indicadores
     const stat = (rotulo, valor, nota, cls) => h('div', { class: 'lv-stat card' },
         h('span', { class: 'n ' + (cls || ''), text: valor }), h('span', { class: 'r', text: rotulo }), nota ? h('span', { class: 'nt', text: nota }) : null);
     const stats = h('div', { class: 'lv-stats' },
@@ -2577,7 +2701,6 @@ function licenseView() {
         stat('Dias de uso', String(L.diasDeUso || 0), L.primeiroAcesso ? `desde ${br(L.primeiroAcesso)}` : ''),
         stat('Último acesso', L.ultimoAcesso ? br(L.ultimoAcesso) : '—', ''));
 
-    // ---------- barra de vigência
     let barra = null;
     if (contratados > 0 && restantes != null) {
         const pct = Math.max(0, Math.min(100, Math.round(restantes / contratados * 100)));
@@ -2590,7 +2713,6 @@ function licenseView() {
             h('div', { class: 'lv-prog-ends' }, h('span', { text: br(L.validoDe || L.emitidoEm) }), h('span', { text: br(L.validade) })));
     }
 
-    // ---------- detalhes
     const resp = L.responsavel || {};
     const prest = L.prestadora || {};
     const detalhes = h('div', { class: 'lv-grid' },
@@ -2601,7 +2723,6 @@ function licenseView() {
             row('Competência', L.competencia ? L.competencia.split('-').reverse().join('/') : '')),
         card('Emitida por', 'star', row('Prestadora', prest.nome), row('CNPJ', prest.cnpj, true), row('Responsável', prest.responsavel)));
 
-    // ---------- modelos contratados
     const ids = L.layouts || [];
     const modelos = h('div', { class: 'card lv-card' },
         h('h3', {}, icon('layout', 'sm'), `Modelos contratados (${ids.length})`),
@@ -2633,7 +2754,7 @@ async function importLicense() {
         refreshGerarSelects();
         renderConexoes();
         renderLayouts();
-        renderLicenca();
+        if (S.view === 'conta') renderConta();
         if (r.valid && veioDoBloqueio) go('gerar');
         toast(`Licença de “${r.nome}” importada: ${S.layouts.length} modelo(s) liberado(s).`, 'ok');
     } catch (err) {
@@ -2666,7 +2787,6 @@ async function importLayout() {
     }
 }
 
-// ============================================================ HISTÓRICO
 async function loadHistory() {
     try {
         S.history = await call('history.list');
@@ -2731,7 +2851,6 @@ async function clearHistory() {
     loadHistory();
 }
 
-// ============================================================ carga inicial
 async function loadProfiles() {
     S.profiles = await call('profiles.list');
     buildNav();
@@ -2754,6 +2873,7 @@ async function init() {
     $('#ver').textContent = S.info.version;
     S.providers = await call('providers.list');
     S.license = await call('license.get');
+    S.perfil = await carregarPerfil();
     const liberado = !!(S.license && S.license.valid);
     S.layouts = liberado ? await call('layouts.list') : [];
     S.profiles = liberado ? await call('profiles.list') : [];
@@ -2764,7 +2884,6 @@ async function init() {
     refreshGerarSelects();
     renderConexoes();
     renderLayouts();
-    renderLicenca();
     go(prefs.view && VIEWS[prefs.view] ? prefs.view : 'gerar');
     applyLicenseLock();
     if (liberado && G.el.layout.value) refreshFilterColumns();

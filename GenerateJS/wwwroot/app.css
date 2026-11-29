@@ -1,8 +1,3 @@
-/* ==========================================================================
-   GeneratorJS — tela moderna
-   Temas = as mesmas paletas do Integrador (Tema_Matrix / Tema_Grafite / Tema_Classico)
-   ========================================================================== */
-
 :root,
 [data-theme="matrix"] {
     --bg: #000000;
@@ -115,7 +110,6 @@ svg.i {
     color: var(--on-primary);
 }
 
-/* scrollbars */
 * {
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
@@ -139,7 +133,6 @@ svg.i {
         border: 2px solid transparent;
     }
 
-/* ---------------------------------------------------------------- shell */
 .app {
     display: grid;
     grid-template-columns: 236px minmax(0, 1fr);
@@ -314,7 +307,6 @@ svg.i {
     }
 }
 
-/* ---------------------------------------------------------------- primitives */
 .card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -765,7 +757,6 @@ input:disabled, select:disabled {
     }
 }
 
-/* ---------------------------------------------------------------- gerar */
 .split {
     display: grid;
     grid-template-columns: minmax(340px, 410px) minmax(0, 1fr);
@@ -1136,7 +1127,6 @@ table.t {
             white-space: nowrap;
         }
 
-/* ---------------------------------------------------------------- conexoes */
 .cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -1334,7 +1324,6 @@ dialog {
             color: var(--danger);
         }
 
-/* ---------------------------------------------------------------- layouts */
 .lay {
     display: grid;
     grid-template-columns: 320px minmax(0, 1fr);
@@ -1483,7 +1472,6 @@ dialog {
     color: var(--text-2);
 }
 
-/* ---------------------------------------------------------------- toasts */
 .toasts {
     position: fixed;
     right: 20px;
@@ -1537,7 +1525,6 @@ dialog {
     }
 }
 
-/* Campo combo (ex.: Provider OLE DB): sugestões clicáveis (classes próprias; .chip é o status da conexão) */
 .opt-chips {
     display: flex;
     flex-wrap: wrap;
@@ -1576,7 +1563,6 @@ dialog {
     color: var(--warn);
 }
 
-/* Status no card de conexão: mensagem longa quebra em retângulo (não vira oval) e nunca estoura o card */
 .conn {
     grid-template-columns: minmax(0, 1fr);
 }
@@ -1624,7 +1610,6 @@ dialog {
                 overflow: visible;
             }
 
-/* Provider desativado na tela de conexão */
 .pbtn:disabled {
     opacity: .4;
     cursor: not-allowed;
@@ -1640,7 +1625,6 @@ dialog {
     color: var(--primary);
 }
 
-/* Erro dentro do diálogo de conexão (fixo acima do rodapé) e campo inválido */
 .dlg-error {
     padding: 0 22px;
 }
@@ -1654,7 +1638,6 @@ input[type="text"].invalid {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent);
 }
 
-/* Avisos (toast) na camada superior, acima de <dialog> modal */
 .toasts[popover] {
     inset: auto;
     right: 20px;
@@ -1669,8 +1652,6 @@ input[type="text"].invalid {
     height: auto;
 }
 
-
-/* Conexão padrão: estrela no topo do card */
 .star-btn {
     flex: none;
     width: 30px;
@@ -1705,7 +1686,6 @@ input[type="text"].invalid {
     border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
 }
 
-/* Gerar JSON: conexão vem da tela Conexões (somente leitura). Responsivo: o botão desce quando falta espaço. */
 .conn-pick {
     display: flex;
     flex-wrap: wrap;
@@ -1753,7 +1733,6 @@ input[type="text"].invalid {
         margin-left: auto;
     }
 
-    /* sem conexão: texto pode quebrar em várias linhas e o aviso é discreto */
     .conn-pick.warn {
         background: color-mix(in srgb, var(--warn) 8%, var(--surface-alt));
         border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
@@ -1765,7 +1744,6 @@ input[type="text"].invalid {
             overflow: visible;
         }
 
-/* espaço estreito: botão ocupa a linha de baixo inteira */
 @media (max-width: 520px) {
     .conn-pick > .btn {
         flex: 1 1 100%;
@@ -1777,7 +1755,6 @@ input[type="text"].invalid {
     display: none;
 }
 
-/* Licença do cartório (tela Layouts) */
 .lic {
     display: flex;
     flex-wrap: wrap;
@@ -1810,7 +1787,6 @@ input[type="text"].invalid {
         margin-left: auto;
     }
 
-/* Bloqueio por falta de licença: cobre o aplicativo inteiro e ROLA quando a janela/escala é pequena */
 .lock {
     position: fixed;
     inset: 0;
@@ -1927,13 +1903,11 @@ input[type="text"].invalid {
         font-size: 12px;
     }
 
-
     .lock-form input[readonly] {
         opacity: .75;
         cursor: not-allowed;
     }
 
-/* Contato do suporte na tela de bloqueio */
 .lock-contato {
     width: 100%;
     display: flex;
@@ -1990,7 +1964,6 @@ input[type="text"].invalid {
     }
 }
 
-/* QR com a mensagem pronta: grande, acima do texto */
 .lock-contato.com-qr {
     flex-direction: column;
     text-align: center;
@@ -2017,10 +1990,6 @@ input[type="text"].invalid {
     }
 }
 
-
-/* ==========================================================================
-   Tela Licença
-   ========================================================================== */
 .lv {
     display: grid;
     gap: 14px;
@@ -2261,3 +2230,177 @@ input[type="text"].invalid {
         align-items: flex-start;
     }
 }
+
+.account {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-alt);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+}
+
+    .account:hover {
+        border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+    }
+
+    .account.active {
+        background: var(--primary-soft);
+        border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+    }
+
+    .account .avatar {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--primary-soft);
+        color: var(--primary);
+        border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border));
+        font: 700 13px var(--mono);
+    }
+
+    .account .acc-txt {
+        display: grid;
+        min-width: 0;
+        line-height: 1.25;
+    }
+
+        .account .acc-txt b,
+        .account .acc-txt small {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .account .acc-txt b {
+            font-size: 13px;
+        }
+
+        .account .acc-txt small {
+            font-size: 11.5px;
+            color: var(--text-dis);
+        }
+
+.ct-hero {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 20px 22px;
+    --tone: var(--success);
+    background: linear-gradient(120deg, color-mix(in srgb, var(--tone) 12%, var(--surface)), var(--surface) 65%);
+    border-color: color-mix(in srgb, var(--tone) 35%, var(--border));
+}
+
+    .ct-hero.warn {
+        --tone: var(--warn);
+    }
+
+.ct-avatar {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 14%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--border));
+    font: 700 22px var(--mono);
+}
+
+    .ct-avatar .i {
+        width: 32px;
+        height: 32px;
+    }
+
+.ct-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 14px;
+}
+
+    .ct-grid .wide {
+        grid-column: 1 / -1;
+    }
+
+.ct-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.lv-card h3 .badge {
+    margin-left: auto;
+}
+
+.ct-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ct-path {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 0;
+    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    font-size: 13px;
+}
+
+    .ct-path:first-of-type {
+        border-top: 0;
+    }
+
+    .ct-path > div {
+        flex: 1;
+        min-width: 0;
+        display: grid;
+        gap: 2px;
+    }
+
+    .ct-path .mono {
+        font-size: 12px;
+        color: var(--text-2);
+        overflow-wrap: anywhere;
+    }
+
+@media (max-width: 640px) {
+    .ct-hero {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .ct-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.ct-sep {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-2);
+}
+
+    .ct-sep .i {
+        color: var(--primary);
+    }

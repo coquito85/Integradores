@@ -1,6 +1,4 @@
 'use strict';
-/* Ponte simulada: permite abrir index.html num navegador comum para ver/ajustar a tela sem o WebView2.
-   No aplicativo real este arquivo nunca e carregado (a tela detecta window.chrome.webview). */
 (function () {
     const DATA = {
         "cols": [{
@@ -814,10 +812,8 @@
                     case 'license.request':
                         return { code: 'GJS1-eyJub21lIjoiQ2FydMOzcmlvIGRlIEV4ZW1wbG8ifQ', maquina: 'ABCD-1234-EF56-7890-ABCD' };
                     case 'license.get':
-                        // abra o index.html com ?lock para ver a tela de bloqueio no navegador
                         if (/lock/.test(location.search))
                             return { valid: false, bypass: false, message: 'Nenhuma licença do cartório importada.', layouts: [] };
-                    // eslint-disable-next-line no-fallthrough
                     case 'license.import':
                         return {
                             valid: true, bypass: false, message: 'Licença válida.', cartorioId: 'SATUBA', nome: 'Cartório de Satuba',

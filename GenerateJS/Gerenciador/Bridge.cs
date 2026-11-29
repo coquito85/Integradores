@@ -7,17 +7,9 @@ using System.Diagnostics;
 using System.Reflection;
 using Newtonsoft.Json.Linq;
 using ReferenciaFactory.Classes;
- 
 
 namespace GenerateJS.Gerenciador
 {
-
-    /// <summary>
-    /// Ponte JS &lt;-&gt; C#. A tela envia {id, cmd, args}; recebe {id, ok, data|error}.
-    /// Eventos do servidor (log, fim de execucao) chegam como {event, data}.
-    /// Esta classe so traduz mensagens da tela em chamadas ao <see cref="GeneratorJsExecutor"/> (ExecutorService)
-    /// e formata a resposta; nao acessa banco, layout nem disco por conta propria.
-    /// </summary>
     internal sealed class Bridge
     {
         private readonly CoreWebView2 _core;
@@ -31,7 +23,6 @@ namespace GenerateJS.Gerenciador
             _exec = exec;
         }
 
-        // ------------------------------------------------------------------ transporte
         public async Task HandleAsync(string message)
         {
             int id = 0;
@@ -52,7 +43,7 @@ namespace GenerateJS.Gerenciador
 
         private void Send(object payload)
         {
-            var text = JsonHelper.SerializarTela(payload);   // serializacao central: ReferenciaStandard.Helpers.JsonHelper
+            var text = JsonHelper.SerializarTela(payload);
             if (_ui.InvokeRequired) _ui.BeginInvoke(new Action(() => _core.PostWebMessageAsJson(text)));
             else _core.PostWebMessageAsJson(text);
         }
@@ -74,15 +65,12 @@ namespace GenerateJS.Gerenciador
             return v != null && v.Type == JTokenType.String ? (string?)v ?? def : def;
         }
 
-        // ------------------------------------------------------------------ comandos
-        /// <summary>Comandos liberados mesmo sem licença válida (para mostrar o bloqueio e permitir importar a licença).</summary>
         private static bool LivreSemLicenca(string cmd) =>
             cmd is "app.info" or "providers.list" or "license.get" or "license.import" or "license.request" or "license.saveRequest"
                 or "profile.get" or "profile.save";
 
         private async Task<object?> DispatchAsync(string cmd, JObject a)
         {
-            // Sem licença válida do cartório o aplicativo fica bloqueado: nada é lido, editado ou gerado.
             if (!LivreSemLicenca(cmd) && !_exec.Licenca().Valid)
                 throw new GeneratorException("Aplicativo bloqueado: importe a licenca do cartorio (.lic) para continuar.");
 
@@ -118,16 +106,16 @@ namespace GenerateJS.Gerenciador
                         if (start.Length > 0 && File.Exists(start)) dlg.FileName = start;
                         return dlg.ShowDialog(_ui) == DialogResult.OK ? dlg.FileName : null;
                     }
-                // ---- bancos
+
                 case "providers.list":
                     return _exec.Provedores.Select(p => new
                     {
                         key = p.Key,
                         name = p.DisplayName,
                         category = p.Category,
-                        abbr = p.Abbr,                    // "CSV", "TXT", "XLS"...
-                        supportsRaw = p.SupportsRaw,      // false para arquivos
-                        enabled = !ProvidersDesativados.Contains(p.Key),   // false = botao desativado na tela
+                        abbr = p.Abbr,
+                        supportsRaw = p.SupportsRaw,
+                        enabled = !ProvidersDesativados.Contains(p.Key),
                         fields = p.Fields.Select(f => new
                         {
                             id = f.Id,
@@ -136,8 +124,8 @@ namespace GenerateJS.Gerenciador
                             required = f.Required,
                             placeholder = f.Placeholder,
                             @default = f.Default,
-                            group = f.Group,              // null = grupo principal; "Avançado" = recolhido
-                            filter = f.Filter,            // filtro do OpenFileDialog (kind = "file")
+                            group = f.Group,
+                            filter = f.Filter,
                             hint = f.HintSource?.Invoke() ?? f.Hint,
                             options = f.OptionsSource?.Invoke().Select(o => new { value = o.Value, label = o.Label, installed = o.Installed }),
                             secret = _exec.EhCampoSecreto(f.Id)
@@ -154,7 +142,6 @@ namespace GenerateJS.Gerenciador
                     _exec.ExcluirConexao(Str(a, "id"));
                     return null;
 
-                // Marca a conexao padrao (id vazio = remove a marcacao).
                 case "profiles.setDefault":
                     _exec.DefinirConexaoPadrao(Str(a, "id"));
                     return null;
@@ -162,8 +149,6 @@ namespace GenerateJS.Gerenciador
                 case "profiles.test":
                     return await _exec.TestarConexaoAsync(Arg<ConnectionProfile>(a, "profile"));
 
-                // Campos -> string de conexao (ao marcar "Usar string de conexao completa").
-                // Segredos em branco no formulario (ja salvos) sao completados a partir do perfil gravado.
                 case "profiles.toRaw":
                     {
                         var prof = Arg<ConnectionProfile>(a, "profile");
@@ -175,7 +160,6 @@ namespace GenerateJS.Gerenciador
                         return ProviderCatalog.ToConnectionString(prof);
                     }
 
-                // String de conexao -> campos (ao desmarcar). String em branco = usa a string ja salva do perfil.
                 case "profiles.fromRaw":
                     {
                         var key = Str(a, "providerKey");
@@ -189,7 +173,6 @@ namespace GenerateJS.Gerenciador
                         return ProviderCatalog.ParseConnectionString(key, raw);
                     }
 
-                // Devolve a string de conexao salva (descriptografada) para exibir ao editar.
                 case "profiles.getRaw":
                     {
                         var stored = FindStored(Str(a, "id"));
@@ -205,7 +188,6 @@ namespace GenerateJS.Gerenciador
                         return cols.Select(c => new { name = c.Name, type = c.Type }).ToList();
                     }
 
-                // ---- perfil do usuario/cartorio (cadastro que alimenta o codigo de solicitacao; funciona mesmo bloqueado)
                 case "profile.get":
                     return PerfilInfo(LerPerfil());
 
@@ -225,11 +207,9 @@ namespace GenerateJS.Gerenciador
                         return PerfilInfo(p);
                     }
 
-                // ---- licenca do cartorio
                 case "license.get":
                     return LicenseInfo(_exec.Licenca());
 
-                // Código para o cartório pedir uma licença ao fornecedor (funciona mesmo bloqueado).
                 case "license.request":
                     {
                         var req = new ReferenciaFactory.Layouts.LicenseRequest
@@ -244,11 +224,10 @@ namespace GenerateJS.Gerenciador
                         };
                         if (req.Nome.Length == 0) throw new GeneratorException("Informe o nome do cartorio.");
                         var code = req.Encode();
-                        ReferenciaFactory.Layouts.RequestLog.Register(code);   // a importação confere se a licença é desta solicitação
+                        ReferenciaFactory.Layouts.RequestLog.Register(code);
                         return new { code, maquina = req.Maquina };
                     }
 
-                // Salva o código de solicitação num arquivo .req para enviar ao fornecedor (funciona mesmo bloqueado).
                 case "license.saveRequest":
                     {
                         using var dlg = new SaveFileDialog { Title = "Salvar solicitacao de licenca", Filter = "Solicitacao de licenca (*.req)|*.req", FileName = Str(a, "name", "solicitacao-licenca.req") };
@@ -264,7 +243,6 @@ namespace GenerateJS.Gerenciador
                         return LicenseInfo(_exec.ImportarLicenca(dlg.FileName));
                     }
 
-                // ---- layouts
                 case "layouts.list":
                     return _exec.ListarLayouts().Select(LayoutSummary).ToList();
 
@@ -281,13 +259,11 @@ namespace GenerateJS.Gerenciador
                         return LayoutSummary(_exec.ImportarLayout(dlg.FileName));
                     }
 
-                // ---- geracao
                 case "generate.preview":
                     return await _exec.PreviaAsync(Arg<GenerateRequest>(a, "request"));
 
                 case "generate.start":
                     {
-                        // O ExecutorService cria o Progress<T> aqui, na thread da tela: os callbacks voltam para ela.
                         var runId = _exec.Iniciar(Arg<GenerateRequest>(a, "request"),
                             (id, entry) => Emit("log", new { runId = id, entry }),
                             (id, result) => Emit("done", new { runId = id, result }));
@@ -298,7 +274,6 @@ namespace GenerateJS.Gerenciador
                     _exec.Cancelar(Str(a, "runId"));
                     return null;
 
-                // ---- historico
                 case "history.list":
                     return _exec.Historico();
 
@@ -306,17 +281,14 @@ namespace GenerateJS.Gerenciador
                     _exec.LimparHistorico();
                     return null;
 
-                // ---- sistema de arquivos
                 case "dialog.folder":
                     {
                         var start = Str(a, "path");
-                        // Usa o FolderBrowserDialog do Windows Forms
                         using var dlg = new FolderBrowserDialog { Description = "Pasta de destino" };
 
                         if (start.Length > 0 && Directory.Exists(start))
-                            dlg.SelectedPath = start; // No FolderBrowserDialog, a propriedade é SelectedPath
+                            dlg.SelectedPath = start;
 
-                        // ShowDialog retorna DialogResult (e não bool? como no WPF)
                         return dlg.ShowDialog(_ui) == DialogResult.OK ? dlg.SelectedPath : null;
                     }
 
@@ -344,8 +316,6 @@ namespace GenerateJS.Gerenciador
             }
         }
 
-        /// <summary>Perfil gravado (segredos ja descriptografados) ou null se ainda nao foi salvo.</summary>
-        /// <summary>Providers que aparecem desativados na tela de conexao (para reativar, remova a chave daqui).</summary>
         private static readonly HashSet<string> ProvidersDesativados = new(StringComparer.OrdinalIgnoreCase) { "access" };
 
         private ConnectionProfile? FindStored(string id)
@@ -355,8 +325,6 @@ namespace GenerateJS.Gerenciador
             return p is null ? null : ProfileStore.Decrypt(p);
         }
 
-        // ------------------------------------------------------------------ DTOs
-        /// <summary>Nunca envia senha/string de conexao para a tela.</summary>
         private object MaskProfile(ConnectionProfile p)
         {
             var fields = p.Fields.ToDictionary(kv => kv.Key, kv => _exec.EhCampoSecreto(kv.Key) ? "" : kv.Value);
@@ -409,7 +377,6 @@ namespace GenerateJS.Gerenciador
             layouts = st.License?.Layouts ?? new List<string>()
         };
 
-        // ------------------------------------------------------------------ perfil do usuario
         private string CaminhoPerfil() => Path.Combine(_exec.PastaDados, "perfil.json");
 
         private PerfilUsuario LerPerfil() => JsonHelper.LerArquivo(CaminhoPerfil(), new PerfilUsuario());
@@ -464,5 +431,4 @@ namespace GenerateJS.Gerenciador
             children = f.Children.Select(FieldDto).ToList()
         };
     }
-
 }
