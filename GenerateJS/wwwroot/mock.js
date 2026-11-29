@@ -804,10 +804,10 @@
                         try { p = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { p = {}; }
                         if (cmd === 'profile.save') {
                             if (!(a.nome || '').trim()) throw new Error('Informe o nome do cartorio.');
-                            p = { nome: a.nome.trim(), cns: (a.cns || '').trim(), responsavel: (a.responsavel || '').trim(), contato: (a.contato || '').trim(), atualizadoEm: new Date().toISOString().slice(0, 10) };
+                            p = { nome: a.nome.trim(), cns: (a.cns || '').trim(), responsavel: (a.responsavel || '').trim(), cargo: (a.cargo || '').trim(), contato: (a.contato || '').trim(), atualizadoEm: new Date().toISOString().slice(0, 10) };
                             localStorage.setItem(KEY, JSON.stringify(p));
                         }
-                        return { nome: p.nome || '', cns: p.cns || '', responsavel: p.responsavel || '', contato: p.contato || '', atualizadoEm: p.atualizadoEm || '', completo: !!p.nome, maquina: 'ABCD-1234-EF56-7890-ABCD' };
+                        return { nome: p.nome || '', cns: p.cns || '', responsavel: p.responsavel || '', cargo: p.cargo || '', contato: p.contato || '', atualizadoEm: p.atualizadoEm || '', completo: !!p.nome, maquina: 'ABCD-1234-EF56-7890-ABCD' };
                     }
                     case 'license.request':
                         return { code: 'GJS1-eyJub21lIjoiQ2FydMOzcmlvIGRlIEV4ZW1wbG8ifQ', maquina: 'ABCD-1234-EF56-7890-ABCD' };

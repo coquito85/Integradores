@@ -238,7 +238,7 @@ const S = {
     profiles: [],
     layouts: [],
     history: [],
-    perfil: { nome: '', cns: '', responsavel: '', contato: '', atualizadoEm: '', completo: false, maquina: '' },
+    perfil: { nome: '', cns: '', responsavel: '', cargo: '', contato: '', atualizadoEm: '', completo: false, maquina: '' },
     status: {},
     layoutId: null,
     layoutDetail: null,
@@ -338,7 +338,8 @@ function go(view) {
 function applyTheme(name) {
     document.documentElement.dataset.theme = name;
     prefs.theme = name;
-    $('#theme').value = name;
+    const selTema = $('#theme');
+    if (selTema) selTema.value = name;
     const cs = getComputedStyle(document.documentElement);
     const caption = cs.getPropertyValue('--header').trim();
     call('ui.theme', {
@@ -2343,7 +2344,8 @@ async function copiarTexto(texto) {
 }
 
 function qrWhats(codigo) {
-    const d = lockDados;
+    const p = S.perfil || {};
+    const d = { nome: p.nome, responsavel: p.responsavel, email: p.contato };
     const dados = [];
     if (d.nome) dados.push(`Cartório: ${d.nome}`);
     if (d.responsavel) dados.push(`Responsável: ${d.responsavel}`);
@@ -2378,40 +2380,18 @@ function contatoBloco(codigo) {
             }) : null));
 }
 
-const lockDados = { nome: '', cns: '', responsavel: '', email: '' };
-
 function lockMostrar(el, tela, codigo) {
     const L = S.license;
+    const perfil = S.perfil || {};
 
     if (tela === 'solicitar') {
+        const rascunho = { nome: perfil.nome || '', cns: perfil.cns || '', responsavel: perfil.responsavel || '', contato: perfil.contato || '' };
         const campos = {};
         let gerar;
-        const perfil = S.perfil || {};
-        if (!lockDados.nome && perfil.nome) lockDados.nome = perfil.nome;
-        if (!lockDados.cns && perfil.cns) lockDados.cns = perfil.cns;
-        if (!lockDados.responsavel && perfil.responsavel) lockDados.responsavel = perfil.responsavel;
-        if (!lockDados.email && perfil.contato) lockDados.email = perfil.contato;
-        const atual = L && L.nome ? L : null;
-        if (atual) {
-            const r = atual.responsavel || {};
-            if (atual.nome) lockDados.nome = atual.nome;
-            if (atual.cns) lockDados.cns = atual.cns;
-            if (r.nome) lockDados.responsavel = r.nome;
-            if (r.email) lockDados.email = r.email;
-        }
-        const daLicenca = {
-            nome: atual && atual.nome, cns: atual && atual.cns,
-            responsavel: atual && atual.responsavel && atual.responsavel.nome,
-            email: atual && atual.responsavel && atual.responsavel.email
-        };
         const campo = (id, rotulo) => {
-            const inp = h('input', { type: 'text' });
-            inp.value = lockDados[id] || '';
-            if (daLicenca[id]) {
-                inp.readOnly = true;
-                inp.title = 'Dado da licença atual';
-            }
-            inp.oninput = () => { lockDados[id] = inp.value; };
+            const inp = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false' });
+            inp.value = rascunho[id];
+            inp.oninput = () => { rascunho[id] = inp.value; };
             inp.onkeydown = e => { if (e.key === 'Enter' && gerar) gerar.click(); };
             campos[id] = inp;
             return h('div', { class: 'field' }, h('label', { text: rotulo }), inp);
@@ -2419,31 +2399,47 @@ function lockMostrar(el, tela, codigo) {
         gerar = h('button', {
             class: 'btn primary',
             onclick: async () => {
+                if (!rascunho.nome.trim()) {
+                    toast('Informe o nome do cartório.', 'err');
+                    campos.nome.focus();
+                    return;
+                }
                 try {
+                    S.perfil = await call('profile.save', rascunho);
+                    renderAccountChip();
                     const r = await call('license.request', {
-                        nome: lockDados.nome, cns: lockDados.cns,
-                        responsavel: lockDados.responsavel, email: lockDados.email
+                        nome: S.perfil.nome, cns: S.perfil.cns,
+                        responsavel: S.perfil.responsavel, email: S.perfil.contato
                     });
-                    guardarPerfil(lockDados);
                     lockMostrar(el, 'codigo', r.code);
                 } catch (err) {
                     toast(err.message, 'err');
                 }
             }
         }, icon('shield', 'sm'), 'Gerar código');
+        const daLicenca = L && L.nome ? h('button', {
+            class: 'btn',
+            onclick: () => {
+                const r = L.responsavel || {};
+                const dados = { nome: L.nome, cns: L.cns, responsavel: r.nome, contato: r.email };
+                for (const [k, v] of Object.entries(dados)) {
+                    if (!v) continue;
+                    rascunho[k] = v;
+                    campos[k].value = v;
+                }
+            }
+        }, 'Usar dados da licença') : null;
         el.replaceChildren(h('div', { class: 'lock-card lock-form' },
             h('h2', { text: 'Solicitar licença' }),
-            h('p', {
-                text: atual
-                    ? 'Os dados abaixo vêm da licença atual e não podem ser alterados. O código gerado identifica este computador e deve ser enviado ao fornecedor.'
-                    : 'Informe os dados do cartório. O código gerado identifica este computador e deve ser enviado ao fornecedor.'
-            }),
+            h('p', { text: 'Confira os dados do cartório. Eles ficam salvos na tela Conta e são usados no pedido. O código gerado identifica este computador e deve ser enviado ao fornecedor.' }),
             campo('nome', 'Nome do cartório *'),
             h('div', { class: 'lock-grid' }, campo('cns', 'CNS'), campo('responsavel', 'Responsável')),
-            campo('email', 'E-mail ou telefone de contato'),
+            campo('contato', 'E-mail ou telefone de contato'),
             h('div', { class: 'lock-actions' },
-                h('button', { class: 'btn', onclick: () => lockMostrar(el, 'inicio') }, 'Voltar'), gerar)));
-        (daLicenca.nome ? campos.email : campos.nome).focus();
+                h('button', { class: 'btn', onclick: () => lockMostrar(el, 'inicio') }, 'Voltar'),
+                daLicenca,
+                gerar)));
+        (rascunho.nome ? gerar : campos.nome).focus();
         return;
     }
 
@@ -2467,7 +2463,7 @@ function lockMostrar(el, tela, codigo) {
                 h('button', {
                     class: 'btn',
                     onclick: async () => {
-                        const nome = 'solicitacao-' + ((lockDados.nome || 'cartorio').replace(/[^\w\-]+/g, '_').slice(0, 40)) + '.req';
+                        const nome = 'solicitacao-' + ((perfil.nome || 'cartorio').replace(/[^\w\-]+/g, '_').slice(0, 40)) + '.req';
                         try {
                             const p = await call('license.saveRequest', { name: nome, content: codigo });
                             if (p) toast('Solicitação salva. Envie o arquivo ao fornecedor.', 'ok');
@@ -2494,8 +2490,9 @@ function lockMostrar(el, tela, codigo) {
         contatoBloco()));
 }
 
-const CONTA_CAMPOS = ['nome', 'cns', 'responsavel', 'contato'];
+const CONTA_CAMPOS = ['nome', 'cns', 'responsavel', 'cargo', 'contato'];
 let CT = null;
+let contaAba = 'cadastro';
 
 const brData = d => (d ? d.split('-').reverse().join('/') : '');
 
@@ -2513,15 +2510,6 @@ async function carregarPerfil() {
     }
 }
 
-async function guardarPerfil(d) {
-    try {
-        S.perfil = await call('profile.save', {
-            nome: d.nome, cns: d.cns, responsavel: d.responsavel, contato: d.email
-        });
-        renderAccountChip();
-    } catch { }
-}
-
 function renderAccountChip() {
     const p = S.perfil;
     const chip = $('#accountChip');
@@ -2529,8 +2517,8 @@ function renderAccountChip() {
     chip.replaceChildren(
         h('span', { class: 'avatar' }, iniciais(p.nome) || icon('user', 'sm')),
         h('span', { class: 'acc-txt' },
-            h('b', { text: p.nome || 'Minha conta' }),
-            h('small', { text: p.completo ? (p.cns ? `CNS ${p.cns}` : 'Conta cadastrada') : 'Complete o cadastro' })));
+            h('b', { text: 'Minha conta' }),
+            h('small', { text: p.nome || 'Complete o cadastro' })));
     chip.onclick = () => go('conta');
 }
 
@@ -2539,6 +2527,7 @@ const contaSujo = () => CONTA_CAMPOS.some(k => (CT.draft[k] || '').trim() !== (S
 function contaAtualizar() {
     const sujo = contaSujo();
     CT.aviso.hidden = !sujo;
+    CT.pontoAba.hidden = !sujo;
     CT.desfazer.disabled = !sujo;
     CT.salvar.disabled = !sujo;
 }
@@ -2546,7 +2535,7 @@ function contaAtualizar() {
 function contaUsarLicenca() {
     const L = S.license || {};
     const r = L.responsavel || {};
-    const dados = { nome: L.nome, cns: L.cns, responsavel: r.nome, contato: r.email };
+    const dados = { nome: L.nome, cns: L.cns, responsavel: r.nome, cargo: r.cargo, contato: r.email };
     for (const [k, v] of Object.entries(dados)) {
         if (!v) continue;
         CT.draft[k] = v;
@@ -2565,7 +2554,7 @@ async function salvarConta() {
     }
     try {
         S.perfil = await call('profile.save', {
-            nome: d.nome, cns: d.cns, responsavel: d.responsavel, contato: d.contato
+            nome: d.nome, cns: d.cns, responsavel: d.responsavel, cargo: d.cargo, contato: d.contato
         });
         renderAccountChip();
         renderConta();
@@ -2596,16 +2585,6 @@ function renderConta() {
         return h('div', { class: 'field ' + (classe || '') }, h('label', { text: rotulo }), inp);
     };
 
-    const completo = !!p.completo;
-    const resumo = [p.cns && `CNS ${p.cns}`, p.responsavel].filter(Boolean).join('  ·  ');
-    const hero = h('div', { class: 'card ct-hero' + (completo ? '' : ' warn') },
-        h('div', { class: 'ct-avatar' }, iniciais(p.nome) || icon('user', 'lg')),
-        h('div', { class: 'lv-id' },
-            h('span', { class: 'badge ' + (completo ? 'ok' : 'warn'), text: completo ? 'Conta cadastrada' : 'Conta incompleta' }),
-            h('h2', { text: p.nome || 'Informe os dados do cartório' }),
-            resumo ? h('div', { class: 'lv-sub mono', text: resumo }) : null,
-            p.atualizadoEm ? h('div', { class: 'lv-sub', text: 'Atualizada em ' + brData(p.atualizadoEm) }) : null));
-
     CT.aviso = h('span', { class: 'badge warn', text: 'alterações não salvas', hidden: true });
     CT.desfazer = h('button', { class: 'btn', onclick: renderConta }, 'Desfazer');
     CT.salvar = h('button', { class: 'btn primary', onclick: salvarConta }, icon('save', 'sm'), 'Salvar');
@@ -2615,7 +2594,8 @@ function renderConta() {
             campo('nome', 'Nome do cartório *', 'wide'),
             campo('cns', 'CNS'),
             campo('responsavel', 'Responsável'),
-            campo('contato', 'E-mail ou telefone de contato', 'wide')),
+            campo('cargo', 'Cargo'),
+            campo('contato', 'E-mail ou telefone de contato')),
         h('p', { class: 'hint', text: 'Ficam salvos neste computador e preenchem o pedido de licença.' }),
         h('div', { class: 'ct-actions' },
             L.nome ? h('button', { class: 'btn', onclick: contaUsarLicenca }, icon('shield', 'sm'), 'Usar dados da licença') : null,
@@ -2624,42 +2604,48 @@ function renderConta() {
             CT.salvar));
     formulario.querySelector('h3').append(CT.aviso);
 
-    const copiar = h('button', {
-        class: 'btn sm',
-        disabled: !p.maquina,
-        onclick: async () => { await copiarTexto(p.maquina); toast('Identificador copiado.', 'ok'); }
-    }, icon('copy', 'sm'), 'Copiar');
-    const computador = card('Este computador', 'info',
-        linha('Identificador', h('span', { class: 'ct-copy' }, val(p.maquina), copiar), true),
-        linha('Versão', S.info.version));
+    const temas = [['matrix', 'Matrix (verde)'], ['grafite', 'Grafite'], ['classico', 'Clássico']];
+    const seletorTema = h('select', { id: 'theme', onchange: e => applyTheme(e.target.value) },
+        ...temas.map(([v, t]) => h('option', { value: v, text: t })));
+    seletorTema.value = document.documentElement.dataset.theme || 'matrix';
+    const aparencia = card('Aparência', 'star',
+        h('div', { class: 'field', style: 'margin:0;max-width:320px' }, h('label', { for: 'theme', text: 'Tema' }), seletorTema));
 
-    const pastasInfo = [
-        ['Dados do aplicativo', S.info.dataFolder],
-        ['Layouts importados', S.info.userLayouts],
-        ['Saída padrão', S.info.defaultOutput]
-    ].filter(([, caminho]) => caminho);
-    const pastas = pastasInfo.length
-        ? card('Pastas', 'folder', ...pastasInfo.map(([nome, caminho]) => h('div', { class: 'ct-path' },
-            h('div', {}, h('b', { text: nome }), h('span', { class: 'mono', text: caminho })),
-            h('button', {
-                class: 'btn sm',
-                onclick: () => call('shell.open', { path: caminho }).catch(e => toast(e.message, 'err'))
-            }, icon('folder', 'sm'), 'Abrir'))))
-        : null;
-
-    $('#view-conta').replaceChildren(h('div', { class: 'lv' },
-        hero,
-        formulario,
-        h('div', { class: 'ct-sep' }, icon('shield', 'sm'), 'Licença'),
-        licenseView(),
-        h('div', { class: 'ct-sep' }, icon('info', 'sm'), 'Aplicativo'),
-        h('div', { class: 'lv-grid' }, computador, pastas)));
+    const lic = licenseView();
+    const cabecalho = h('div', { class: 'lv ct-head' }, ...lic.resumo.filter(Boolean));
+    cabecalho.hidden = !cabecalho.children.length;
+    const paineis = {
+        cadastro: h('div', { class: 'lv ct-panel' }, formulario),
+        licenca: h('div', { class: 'lv ct-panel' }, lic.detalhe),
+        aplicativo: h('div', { class: 'lv ct-panel' }, aparencia)
+    };
+    CT.pontoAba = h('span', { class: 'badge warn', text: '!', hidden: true, title: 'Alterações não salvas' });
+    const abas = [
+        ['cadastro', 'Cadastro', 'user'],
+        ['licenca', 'Licença', 'shield'],
+        ['aplicativo', 'Aplicativo', 'info']
+    ];
+    const botoes = {};
+    const mostrar = k => {
+        contaAba = k;
+        for (const [id, painel] of Object.entries(paineis)) {
+            painel.hidden = id !== k;
+            botoes[id].classList.toggle('on', id === k);
+        }
+    };
+    const barra = h('div', { class: 'tabs' }, ...abas.map(([k, titulo, ico]) => {
+        botoes[k] = h('button', { class: 'tab', type: 'button', onclick: () => mostrar(k) },
+            icon(ico, 'sm'), titulo, k === 'cadastro' ? CT.pontoAba : null);
+        return botoes[k];
+    }));
+    $('#view-conta').replaceChildren(h('div', { class: 'ct' }, cabecalho, barra, ...Object.values(paineis)));
+    mostrar(contaAba);
     contaAtualizar();
 }
 
 function licenseView() {
     const L = S.license;
-    if (!L) return h('div');
+    if (!L) return { resumo: [], detalhe: [] };
     const br = d => (d ? d.split('-').reverse().join('/') : '');
     const val = v => (v ? h('span', { text: v }) : h('span', { class: 'muted', text: '—' }));
     const row = (k, v, mono) => h('div', { class: 'lv-row' }, h('span', { class: 'k', text: k }),
@@ -2673,20 +2659,6 @@ function licenseView() {
     const vencendo = ok && !L.bypass && restantes != null && restantes <= 30;
     const tom = L.bypass ? 'warn' : !ok ? 'err' : vencendo ? 'warn' : 'ok';
     const estado = L.bypass ? 'Modo desenvolvimento' : !ok ? 'Sem licença válida' : vencendo ? 'Licença válida · vence em breve' : 'Licença válida';
-
-    const linhaId = [L.cns && `CNS ${L.cns}`, L.codigoIbge && `IBGE ${L.codigoIbge}`, L.cartorioId && `ID ${L.cartorioId}`].filter(Boolean).join('  ·  ');
-    const hero = h('div', { class: 'card lv-hero ' + tom },
-        h('div', { class: 'lv-ico' }, icon('shield', 'lg')),
-        h('div', { class: 'lv-id' },
-            h('span', { class: 'badge ' + tom, text: estado }),
-            h('h2', { text: 'Licença do cartório' }),
-            linhaId ? h('div', { class: 'lv-sub mono', text: linhaId }) : null,
-            L.validade || L.validoDe
-                ? h('div', {
-                    class: 'lv-sub', text: L.validoDe && L.validade ? `Vigência de ${br(L.validoDe)} até ${br(L.validade)}`
-                        : L.validade ? `Válida até ${br(L.validade)}` : `Válida a partir de ${br(L.validoDe)}`
-                })
-                : (L.nome ? h('div', { class: 'lv-sub', text: 'Sem prazo de validade' }) : null)));
 
     let aviso = null;
     if (!ok || L.bypass) aviso = h('div', { class: 'lv-alert ' + tom }, icon(L.bypass ? 'info' : 'alert'), h('span', { text: L.message }));
@@ -2713,11 +2685,8 @@ function licenseView() {
             h('div', { class: 'lv-prog-ends' }, h('span', { text: br(L.validoDe || L.emitidoEm) }), h('span', { text: br(L.validade) })));
     }
 
-    const resp = L.responsavel || {};
     const prest = L.prestadora || {};
     const detalhes = h('div', { class: 'lv-grid' },
-        card('Cartório', 'file', row('Nome', L.nome), row('CNS', L.cns, true), row('Código IBGE', L.codigoIbge, true), row('Identificador', L.cartorioId, true)),
-        card('Responsável', 'edit', row('Nome', resp.nome), row('Cargo', resp.cargo), row('E-mail', resp.email)),
         card('Datas', 'history', row('Solicitada em', br(L.solicitadoEm)), row('Emitida em', br(L.emitidoEm)),
             row('Válida de', br(L.validoDe)), row('Válida até', br(L.validade)),
             row('Competência', L.competencia ? L.competencia.split('-').reverse().join('/') : '')),
@@ -2736,7 +2705,7 @@ function licenseView() {
             }))
             : h('div', { class: 'muted', text: 'Nenhum modelo liberado por esta licença.' }));
 
-    return h('div', { class: 'lv' }, hero, aviso, stats, barra, detalhes, modelos);
+    return { resumo: [aviso, stats, barra], detalhe: [detalhes, modelos] };
 }
 
 async function importLicense() {
@@ -2877,7 +2846,6 @@ async function init() {
     const liberado = !!(S.license && S.license.valid);
     S.layouts = liberado ? await call('layouts.list') : [];
     S.profiles = liberado ? await call('profiles.list') : [];
-    $('#theme').onchange = e => applyTheme(e.target.value);
     applyTheme(prefs.theme || 'matrix');
     buildNav();
     buildGerar();

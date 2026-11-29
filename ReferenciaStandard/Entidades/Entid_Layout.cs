@@ -53,6 +53,7 @@ namespace ReferenciaStandard.Entidades
         public string Cns { get; set; } = "";
         public string Responsavel { get; set; } = "";
         public string Contato { get; set; } = "";
+        public string Cargo { get; set; } = "";
         public string AtualizadoEm { get; set; } = "";
     }
 

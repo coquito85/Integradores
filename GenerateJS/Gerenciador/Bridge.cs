@@ -198,6 +198,7 @@ namespace GenerateJS.Gerenciador
                             Nome = Str(a, "nome").Trim(),
                             Cns = Str(a, "cns").Trim(),
                             Responsavel = Str(a, "responsavel").Trim(),
+                            Cargo = (Str(a, "cargo") ?? "").Trim(),
                             Contato = Str(a, "contato").Trim(),
                             AtualizadoEm = DateTime.Now.ToString("yyyy-MM-dd"),
                         };
@@ -386,6 +387,7 @@ namespace GenerateJS.Gerenciador
             nome = p.Nome,
             cns = p.Cns,
             responsavel = p.Responsavel,
+            cargo = p.Cargo,
             contato = p.Contato,
             atualizadoEm = p.AtualizadoEm,
             completo = !string.IsNullOrWhiteSpace(p.Nome),
