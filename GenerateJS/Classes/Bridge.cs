@@ -199,6 +199,7 @@ namespace GenerateJS.Classes
                     {
                         var p = new PerfilUsuario
                         {
+                            ClienteId = LerPerfil().ClienteId ?? "",   // preserva o identificador do cliente
                             Nome = Str(a, "nome").Trim(),
                             Cns_cnpj = Str(a, "cns").Trim(),
                             Responsavel = Str(a, "responsavel").Trim(),
@@ -228,8 +229,18 @@ namespace GenerateJS.Classes
 
                 case "license.request":
                     {
+                        // O identificador do cliente nasce aqui, na primeira solicitacao, e nunca mais muda.
+                        var perfil = LerPerfil();
+                        if (string.IsNullOrWhiteSpace(perfil.ClienteId))
+                        {
+                            perfil.ClienteId = NovoClienteId();
+                            if (!JsonHelper.GravarArquivo(CaminhoPerfil(), perfil, out var erroPerfil))
+                                throw new GeneratorException("Nao foi possivel gravar o identificador do cliente: " + erroPerfil);
+                        }
+
                         var req = new ReferenciaFactory.Layouts.LicenseRequest
                         {
+                            ClienteId = perfil.ClienteId,
                             Nome = (Str(a, "nome") ?? "").Trim(),
                             Cns_cnpj = (Str(a, "cns") ?? "").Trim(),
                             Responsavel = (Str(a, "responsavel") ?? "").Trim(),
@@ -241,7 +252,7 @@ namespace GenerateJS.Classes
                         if (req.Nome.Length == 0) throw new GeneratorException("Informe o nome do cliente.");
                         var code = req.Encode();
                         ReferenciaFactory.Layouts.RequestLog.Register(code);
-                        return new { code, maquina = req.Maquina };
+                        return new { code, maquina = req.Maquina, clienteId = perfil.ClienteId };
                     }
 
                 case "license.saveRequest":
@@ -256,7 +267,7 @@ namespace GenerateJS.Classes
                     {
                         using var dlg = new OpenFileDialog { Title = "Importar licenca do cliente", Filter = "Licenca (*.lic)|*.lic|Todos os arquivos (*.*)|*.*", CheckFileExists = true };
                         if (dlg.ShowDialog(_ui) != DialogResult.OK) return null;
-                        var importada = _exec.ImportarLicenca(dlg.FileName);
+                        var importada = _exec.ImportarLicenca(dlg.FileName, LerPerfil().ClienteId);   // confere o identificador
                         RegistrarLicencaNoHistorico(importada);
                         return LicenseInfo(importada);
                     }
@@ -560,10 +571,18 @@ namespace GenerateJS.Classes
 
         private string CaminhoPerfil() => Path.Combine(_exec.PastaDados, "perfil.json");
 
+        // Identificador unico do cadastro (64 bits aleatorios), ex.: CLI-7F3A-91C2-B8D4-0E55
+        private static string NovoClienteId()
+        {
+            var hex = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
+            return "CLI-" + string.Join("-", Enumerable.Range(0, 4).Select(i => hex.Substring(i * 4, 4)));
+        }
+
         private PerfilUsuario LerPerfil() => JsonHelper.LerArquivo(CaminhoPerfil(), new PerfilUsuario());
 
         private static object PerfilInfo(PerfilUsuario p) => new
         {
+            clienteId = p.ClienteId,
             nome = p.Nome,
             cns = p.Cns_cnpj,
             responsavel = p.Responsavel,

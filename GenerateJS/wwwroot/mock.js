@@ -804,13 +804,22 @@
                         try { p = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { p = {}; }
                         if (cmd === 'profile.save') {
                             if (!(a.nome || '').trim()) throw new Error('Informe o nome do cliente.');
-                            p = { nome: a.nome.trim(), cns: (a.cns || '').trim(), responsavel: (a.responsavel || '').trim(), cargo: (a.cargo || '').trim(), contato: (a.contato || '').trim(), atualizadoEm: new Date().toISOString().slice(0, 10) };
+                            p = { clienteId: p.clienteId || '', nome: a.nome.trim(), cns: (a.cns || '').trim(), responsavel: (a.responsavel || '').trim(), cargo: (a.cargo || '').trim(), contato: (a.contato || '').trim(), atualizadoEm: new Date().toISOString().slice(0, 10) };
                             localStorage.setItem(KEY, JSON.stringify(p));
                         }
-                        return { nome: p.nome || '', cns: p.cns || '', responsavel: p.responsavel || '', cargo: p.cargo || '', contato: p.contato || '', atualizadoEm: p.atualizadoEm || '', completo: !!p.nome, maquina: 'ABCD-1234-EF56-7890-ABCD' };
+                        return { clienteId: p.clienteId || '', nome: p.nome || '', cns: p.cns || '', responsavel: p.responsavel || '', cargo: p.cargo || '', contato: p.contato || '', atualizadoEm: p.atualizadoEm || '', completo: !!p.nome, maquina: 'ABCD-1234-EF56-7890-ABCD' };
                     }
-                    case 'license.request':
-                        return { code: 'GJS1-eyJub21lIjoiQ2FydMOzcmlvIGRlIEV4ZW1wbG8ifQ', maquina: 'ABCD-1234-EF56-7890-ABCD' };
+                    case 'license.request': {
+                        const KEYP = 'gjs.mock.perfil';
+                        let pf = {};
+                        try { pf = JSON.parse(localStorage.getItem(KEYP) || '{}'); } catch (e) { pf = {}; }
+                        if (!pf.clienteId) {
+                            const hex = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+                            pf.clienteId = 'CLI-' + hex.match(/.{4}/g).join('-');
+                            localStorage.setItem(KEYP, JSON.stringify(pf));
+                        }
+                        return { clienteId: pf.clienteId, code: 'GJS1-eyJub21lIjoiQ2FydMOzcmlvIGRlIEV4ZW1wbG8ifQ', maquina: 'ABCD-1234-EF56-7890-ABCD' };
+                    }
                     case 'license.history':
                         return [
                             { id: 'a1', importadoEm: '2026-11-29 09:12', clienteId: 'SATUBA', nome: 'Cliente de Satuba', cns: '00.000-0', competencia: '2026-11', solicitadoEm: '2026-11-29', emitidoEm: '2026-11-29', validoDe: '2026-11-28', validade: '2026-11-30', dias: 3, prestadora: { nome: 'BETA ANALYTICS', cnpj: '61.646.453/0001-84', responsavel: 'Melqui Serrano Arimuya' }, layouts: ['NOV2025009'], tipoServico: 'Mensal', valorMensal: 150, valorMensalFuturo: 180, pagamento: 'pago', vencimentoPagamento: '2026-11-30', pagoEm: '2026-11-29', status: 'ativa' },

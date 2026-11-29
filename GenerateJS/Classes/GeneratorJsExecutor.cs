@@ -94,8 +94,9 @@ namespace GenerateJS.Classes
         public LicenseStatus Licenca() => _cartorio.Status;
 
         /// <summary>Confere a assinatura e, se valida, passa a usar esta licenca (define quais layouts aparecem).</summary>
-        public LicenseStatus ImportarLicenca(string arquivo) => _cartorio.Import(arquivo);
-
+  
+        public LicenseStatus ImportarLicenca(string arquivo, string? clienteIdEsperado = null) =>
+    _cartorio.Import(arquivo, clienteIdEsperado);
         // ------------------------------------------------------------------ layouts (XML vem do ReferenciaStandard)
         public IReadOnlyList<LayoutDefinition> ListarLayouts() => _layouts.All;
 

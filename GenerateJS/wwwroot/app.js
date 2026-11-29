@@ -42,6 +42,7 @@ const ICONS = {
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+    key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M16 7l3 3M14 9l2 2"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
     db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
     file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
@@ -307,7 +308,7 @@ const G = {
 };
 
 const VIEWS = {
-    gerar: ['Gerar JSON', 'Leia a fonte de dados, aplique o layout XML e gere o arquivo do JSON.', 'play'],
+    gerar: ['Gerar JSON', 'Leia a fonte de dados, aplique o layout XML e gere o arquivo do DOI.', 'play'],
     conexoes: ['Conexões', 'Fontes de dados cadastradas: bancos, CSV, TXT e Excel. As senhas ficam criptografadas neste computador.', 'plug'],
     layouts: ['Layouts', 'Mapeamentos XML que definem as colunas lidas e a estrutura do JSON.', 'layout'],
     historico: ['Histórico', 'Últimas execuções.', 'history'],
@@ -2819,8 +2820,19 @@ function renderConta() {
     CT.desfazer = h('button', { class: 'btn', onclick: renderConta }, 'Desfazer');
     CT.salvar = h('button', { class: 'btn primary', onclick: salvarConta }, icon('save', 'sm'), 'Salvar');
 
+    // Identificador do cliente: gerado ao solicitar a licenca, unico e imutavel (somente leitura).
+    const idCliente = p.clienteId || '';
+    const inpId = h('input', { type: 'text', readonly: true, spellcheck: 'false', class: 'mono', placeholder: 'Gerado na 1ª solicitação de licença', title: 'Chave única do cadastro: não se repete e não muda ao editar os dados.' });
+    inpId.value = idCliente;
+    inpId.onfocus = () => inpId.select();
+    const campoId = h('div', { class: 'field wide' },
+        h('label', { text: 'Identificador do cliente' }),
+        h('div', { class: 'ct-id-row' }, inpId,
+            h('button', { class: 'btn sm', type: 'button', disabled: !idCliente, title: 'Copiar identificador', onclick: () => copy(idCliente) }, icon('copy', 'sm'))));
+
     const formulario = card('Dados do cadastro', 'user',
         h('div', { class: 'ct-grid' },
+            campoId,
             campo('nome', 'Nome do cliente *', 'wide'),
             campo('cns', 'Documento (CNPJ, CNS...)'),
             campo('responsavel', 'Responsável'),

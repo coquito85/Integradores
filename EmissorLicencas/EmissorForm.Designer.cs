@@ -41,6 +41,9 @@
             txtRespCargo = new TextBox();
             lblRespNome = new Label();
             grpDados = new GroupBox();
+            btnCopiarId = new Button();
+            txtClienteId = new TextBox();
+            lblClienteId = new Label();
             txtIbge = new TextBox();
             txtNome = new TextBox();
             lblIbge = new Label();
@@ -98,7 +101,7 @@
             pnlRolagem.Dock = DockStyle.Fill;
             pnlRolagem.Location = new Point(0, 0);
             pnlRolagem.Name = "pnlRolagem";
-            pnlRolagem.Size = new Size(1120, 600);
+            pnlRolagem.Size = new Size(1120, 605);
             pnlRolagem.TabIndex = 0;
             // 
             // tlpRaiz
@@ -114,7 +117,7 @@
             tlpRaiz.RowCount = 2;
             tlpRaiz.RowStyles.Add(new RowStyle());
             tlpRaiz.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            tlpRaiz.Size = new Size(1120, 600);
+            tlpRaiz.Size = new Size(1120, 605);
             tlpRaiz.TabIndex = 0;
             // 
             // grpChave
@@ -197,7 +200,7 @@
             tlpCorpo.Name = "tlpCorpo";
             tlpCorpo.RowCount = 1;
             tlpCorpo.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            tlpCorpo.Size = new Size(1082, 470);
+            tlpCorpo.Size = new Size(1082, 475);
             tlpCorpo.TabIndex = 1;
             // 
             // grpClientes
@@ -212,7 +215,7 @@
             grpClientes.Margin = new Padding(0, 0, 14, 0);
             grpClientes.Name = "grpClientes";
             grpClientes.Padding = new Padding(14, 8, 14, 14);
-            grpClientes.Size = new Size(286, 470);
+            grpClientes.Size = new Size(286, 475);
             grpClientes.TabIndex = 0;
             grpClientes.TabStop = false;
             grpClientes.Text = "Clientes cadastrados";
@@ -265,7 +268,7 @@
             lstClientes.Location = new Point(3, 22);
             lstClientes.Margin = new Padding(3, 4, 3, 10);
             lstClientes.Name = "lstClientes";
-            lstClientes.Size = new Size(276, 353);
+            lstClientes.Size = new Size(276, 358);
             lstClientes.TabIndex = 0;
             lstClientes.SelectedIndexChanged += lstClientes_SelectedIndexChanged;
             // 
@@ -294,7 +297,7 @@
             tabPrincipal.Name = "tabPrincipal";
             tabPrincipal.Padding = new Point(14, 6);
             tabPrincipal.SelectedIndex = 0;
-            tabPrincipal.Size = new Size(782, 470);
+            tabPrincipal.Size = new Size(782, 475);
             tabPrincipal.TabIndex = 1;
             // 
             // tabCliente
@@ -304,7 +307,7 @@
             tabCliente.Location = new Point(4, 32);
             tabCliente.Name = "tabCliente";
             tabCliente.Padding = new Padding(12);
-            tabCliente.Size = new Size(774, 434);
+            tabCliente.Size = new Size(774, 439);
             tabCliente.TabIndex = 0;
             tabCliente.Text = "Cliente";
             tabCliente.UseVisualStyleBackColor = true;
@@ -317,7 +320,7 @@
             grpResp.Controls.Add(lblRespCargo);
             grpResp.Controls.Add(txtRespCargo);
             grpResp.Controls.Add(lblRespNome);
-            grpResp.Location = new Point(12, 140);
+            grpResp.Location = new Point(12, 169);
             grpResp.Margin = new Padding(0, 0, 0, 14);
             grpResp.Name = "grpResp";
             grpResp.Padding = new Padding(14, 8, 14, 14);
@@ -386,6 +389,9 @@
             // 
             // grpDados
             // 
+            grpDados.Controls.Add(btnCopiarId);
+            grpDados.Controls.Add(txtClienteId);
+            grpDados.Controls.Add(lblClienteId);
             grpDados.Controls.Add(txtIbge);
             grpDados.Controls.Add(txtNome);
             grpDados.Controls.Add(lblIbge);
@@ -396,14 +402,49 @@
             grpDados.Margin = new Padding(0, 0, 0, 14);
             grpDados.Name = "grpDados";
             grpDados.Padding = new Padding(14, 8, 14, 14);
-            grpDados.Size = new Size(750, 114);
+            grpDados.Size = new Size(750, 143);
             grpDados.TabIndex = 0;
             grpDados.TabStop = false;
             grpDados.Text = "Dados do cliente";
             // 
+            // btnCopiarId
+            // 
+            btnCopiarId.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnCopiarId.Font = new Font("Segoe UI", 8.5F);
+            btnCopiarId.Location = new Point(364, 32);
+            btnCopiarId.Name = "btnCopiarId";
+            btnCopiarId.Size = new Size(100, 24);
+            btnCopiarId.TabIndex = 12;
+            btnCopiarId.Text = "Copiar";
+            btnCopiarId.UseVisualStyleBackColor = true;
+            btnCopiarId.Click += btnCopiarId_Click;
+            // 
+            // txtClienteId
+            // 
+            txtClienteId.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            txtClienteId.Font = new Font("Consolas", 10.5F, FontStyle.Bold);
+            txtClienteId.Location = new Point(107, 32);
+            txtClienteId.Margin = new Padding(3, 6, 3, 6);
+            txtClienteId.Name = "txtClienteId";
+            txtClienteId.ReadOnly = true;
+            txtClienteId.Size = new Size(251, 24);
+            txtClienteId.TabIndex = 11;
+            txtClienteId.TabStop = false;
+            // 
+            // lblClienteId
+            // 
+            lblClienteId.Anchor = AnchorStyles.Left;
+            lblClienteId.AutoSize = true;
+            lblClienteId.Location = new Point(18, 35);
+            lblClienteId.Margin = new Padding(3, 0, 12, 0);
+            lblClienteId.Name = "lblClienteId";
+            lblClienteId.Size = new Size(85, 19);
+            lblClienteId.TabIndex = 10;
+            lblClienteId.Text = "Identificador";
+            // 
             // txtIbge
             // 
-            txtIbge.Location = new Point(512, 62);
+            txtIbge.Location = new Point(512, 91);
             txtIbge.Margin = new Padding(3, 6, 3, 6);
             txtIbge.Name = "txtIbge";
             txtIbge.Size = new Size(160, 25);
@@ -412,7 +453,7 @@
             // txtNome
             // 
             txtNome.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            txtNome.Location = new Point(107, 32);
+            txtNome.Location = new Point(107, 61);
             txtNome.Margin = new Padding(3, 6, 3, 6);
             txtNome.Name = "txtNome";
             txtNome.Size = new Size(566, 25);
@@ -422,7 +463,7 @@
             // 
             lblIbge.Anchor = AnchorStyles.Left;
             lblIbge.AutoSize = true;
-            lblIbge.Location = new Point(417, 65);
+            lblIbge.Location = new Point(417, 94);
             lblIbge.Margin = new Padding(24, 10, 6, 0);
             lblIbge.Name = "lblIbge";
             lblIbge.Size = new Size(86, 19);
@@ -433,7 +474,7 @@
             // 
             lblNome.Anchor = AnchorStyles.Left;
             lblNome.AutoSize = true;
-            lblNome.Location = new Point(57, 35);
+            lblNome.Location = new Point(57, 64);
             lblNome.Margin = new Padding(3, 0, 12, 0);
             lblNome.Name = "lblNome";
             lblNome.Size = new Size(46, 19);
@@ -442,7 +483,7 @@
             // 
             // txtCns
             // 
-            txtCns.Location = new Point(107, 61);
+            txtCns.Location = new Point(107, 90);
             txtCns.Margin = new Padding(3, 6, 3, 6);
             txtCns.Name = "txtCns";
             txtCns.Size = new Size(180, 25);
@@ -452,7 +493,7 @@
             // 
             lblCns.Anchor = AnchorStyles.Left;
             lblCns.AutoSize = true;
-            lblCns.Location = new Point(24, 65);
+            lblCns.Location = new Point(24, 94);
             lblCns.Margin = new Padding(3, 0, 12, 0);
             lblCns.Name = "lblCns";
             lblCns.Size = new Size(79, 19);
@@ -608,10 +649,10 @@
             // tabLicenca
             // 
             tabLicenca.Controls.Add(grpLicenca);
-            tabLicenca.Location = new Point(4, 32);
+            tabLicenca.Location = new Point(4, 30);
             tabLicenca.Name = "tabLicenca";
             tabLicenca.Padding = new Padding(12);
-            tabLicenca.Size = new Size(774, 434);
+            tabLicenca.Size = new Size(774, 436);
             tabLicenca.TabIndex = 2;
             tabLicenca.Text = "Licença";
             tabLicenca.UseVisualStyleBackColor = true;
@@ -632,7 +673,7 @@
             grpLicenca.Margin = new Padding(0);
             grpLicenca.Name = "grpLicenca";
             grpLicenca.Padding = new Padding(14, 8, 14, 14);
-            grpLicenca.Size = new Size(750, 410);
+            grpLicenca.Size = new Size(750, 412);
             grpLicenca.TabIndex = 0;
             grpLicenca.TabStop = false;
             // 
@@ -662,7 +703,7 @@
             chkVincular.Anchor = AnchorStyles.Left;
             chkVincular.AutoSize = true;
             chkVincular.Enabled = false;
-            chkVincular.Location = new Point(176, 320);
+            chkVincular.Location = new Point(176, 321);
             chkVincular.Margin = new Padding(3, 4, 3, 4);
             chkVincular.Name = "chkVincular";
             chkVincular.Size = new Size(346, 23);
@@ -686,7 +727,7 @@
             // 
             lblCompetencia.Anchor = AnchorStyles.Left;
             lblCompetencia.AutoSize = true;
-            lblCompetencia.Location = new Point(65, 56);
+            lblCompetencia.Location = new Point(65, 57);
             lblCompetencia.Margin = new Padding(24, 10, 6, 0);
             lblCompetencia.Name = "lblCompetencia";
             lblCompetencia.Size = new Size(89, 19);
@@ -708,7 +749,7 @@
             // 
             lblAte.Anchor = AnchorStyles.Left;
             lblAte.AutoSize = true;
-            lblAte.Location = new Point(331, 27);
+            lblAte.Location = new Point(331, 28);
             lblAte.Margin = new Padding(9, 10, 9, 0);
             lblAte.Name = "lblAte";
             lblAte.Size = new Size(28, 19);
@@ -730,7 +771,7 @@
             // 
             lblPeriodo.Anchor = AnchorStyles.Left;
             lblPeriodo.AutoSize = true;
-            lblPeriodo.Location = new Point(26, 27);
+            lblPeriodo.Location = new Point(26, 28);
             lblPeriodo.Margin = new Padding(3, 0, 12, 0);
             lblPeriodo.Name = "lblPeriodo";
             lblPeriodo.Size = new Size(128, 19);
@@ -743,10 +784,10 @@
             pnlRodape.Controls.Add(btnSalvar);
             pnlRodape.Controls.Add(lblStatus);
             pnlRodape.Dock = DockStyle.Bottom;
-            pnlRodape.Location = new Point(0, 600);
+            pnlRodape.Location = new Point(0, 605);
             pnlRodape.Name = "pnlRodape";
             pnlRodape.Padding = new Padding(16, 12, 16, 0);
-            pnlRodape.Size = new Size(1120, 100);
+            pnlRodape.Size = new Size(1120, 71);
             pnlRodape.TabIndex = 1;
             // 
             // btnEmitir
@@ -755,13 +796,13 @@
             btnEmitir.BackColor = Color.FromArgb(21, 101, 192);
             btnEmitir.FlatAppearance.BorderSize = 0;
             btnEmitir.FlatStyle = FlatStyle.Flat;
-            btnEmitir.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            btnEmitir.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnEmitir.ForeColor = Color.White;
-            btnEmitir.Location = new Point(904, 48);
+            btnEmitir.Location = new Point(897, 13);
             btnEmitir.Margin = new Padding(12, 3, 3, 3);
             btnEmitir.Name = "btnEmitir";
             btnEmitir.Padding = new Padding(10, 0, 10, 0);
-            btnEmitir.Size = new Size(200, 40);
+            btnEmitir.Size = new Size(200, 41);
             btnEmitir.TabIndex = 0;
             btnEmitir.Text = "Emitir licença (.lic)…";
             btnEmitir.UseVisualStyleBackColor = false;
@@ -770,12 +811,13 @@
             // btnSalvar
             // 
             btnSalvar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnSalvar.Location = new Point(904, 8);
+            btnSalvar.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            btnSalvar.Location = new Point(805, 12);
             btnSalvar.Name = "btnSalvar";
             btnSalvar.Padding = new Padding(10, 0, 10, 0);
-            btnSalvar.Size = new Size(200, 34);
+            btnSalvar.Size = new Size(89, 42);
             btnSalvar.TabIndex = 1;
-            btnSalvar.Text = "Salvar cadastro";
+            btnSalvar.Text = "Gravar";
             btnSalvar.UseVisualStyleBackColor = true;
             btnSalvar.Click += btnSalvar_Click;
             // 
@@ -785,7 +827,7 @@
             lblStatus.ForeColor = SystemColors.GrayText;
             lblStatus.Location = new Point(12, 12);
             lblStatus.Name = "lblStatus";
-            lblStatus.Size = new Size(860, 42);
+            lblStatus.Size = new Size(787, 42);
             lblStatus.TabIndex = 3;
             lblStatus.TextAlign = ContentAlignment.MiddleLeft;
             // 
@@ -793,7 +835,7 @@
             // 
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(1120, 700);
+            ClientSize = new Size(1120, 676);
             Controls.Add(pnlRolagem);
             Controls.Add(pnlRodape);
             Font = new Font("Segoe UI", 10F);
@@ -848,6 +890,9 @@
         private TextBox txtNome;
         private System.Windows.Forms.Label lblCns;
         private TextBox txtCns;
+        private System.Windows.Forms.Label lblClienteId;
+        private TextBox txtClienteId;
+        private Button btnCopiarId;
         private System.Windows.Forms.Label lblIbge;
         private TextBox txtIbge;
         private GroupBox grpResp;

@@ -159,7 +159,6 @@ namespace ReferenciaFactory.Layouts
             }
         }
 
-        public void Write(string path) =>
-            File.WriteAllText(path, Cifrar(JsonHelper.SerializarTela(this)), new UTF8Encoding(false));
+        public void Write(string path) => File.WriteAllText(path, Cifrar(JsonHelper.SerializarTela(this)), new UTF8Encoding(false));
     }
 }

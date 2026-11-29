@@ -49,6 +49,7 @@ namespace ReferenciaStandard.Entidades
 
     public sealed class PerfilUsuario
     {
+        public string ClienteId { get; set; } = "";
         public string Nome { get; set; } = "";
         public string Cns_cnpj { get; set; } = "";
         public string Responsavel { get; set; } = "";

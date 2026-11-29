@@ -2629,3 +2629,35 @@ input[type="text"].invalid {
         bottom: -26px;
     }
 }
+
+/* ===== Conta > Cadastro ===== */
+/* alinhamento: todos os campos da grade com a mesma margem, sem esticar o conteudo interno */
+.ct-grid .field,
+.ct-grid .field:last-child {
+    margin-bottom: 12px;
+    align-content: start;
+}
+
+/* identificador do cliente (compacto) */
+.ct-id-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 340px;
+}
+
+    .ct-id-row input {
+        flex: 1;
+        min-width: 0;
+        height: 32px;
+        padding-block: 4px;
+        font-size: 12.5px;
+        letter-spacing: .04em;
+        cursor: text;
+    }
+
+    .ct-id-row .btn {
+        flex: none;
+        height: 32px;
+        padding: 0 9px;
+    }

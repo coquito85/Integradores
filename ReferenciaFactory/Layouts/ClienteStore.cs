@@ -66,9 +66,10 @@ public sealed class ClienteStore
         return s;
     }
 
-    public LicenseStatus Import(string sourceFile)
+    /// <param name="clienteIdEsperado">Identificador do cadastro deste computador (perfil.json). Vazio = ainda nao solicitou licenca.</param>
+    public LicenseStatus Import(string sourceFile, string? clienteIdEsperado = null)
     {
-        var s = Evaluate(sourceFile, conferirSolicitacao: true);
+        var s = Evaluate(sourceFile, conferirSolicitacao: true, clienteIdEsperado);
         if (!s.Valid) throw new GeneratorException(s.Message);
         File.Copy(sourceFile, _file, overwrite: true);
         return Reload();
@@ -121,7 +122,7 @@ public sealed class ClienteStore
         return s with { Uso = new LicenseUso(contratados, restantes, uso.DiasDeUso, uso.PrimeiroAcesso, uso.UltimoAcesso) };
     }
 
-    private static LicenseStatus Evaluate(string path, bool conferirSolicitacao = false)
+    private static LicenseStatus Evaluate(string path, bool conferirSolicitacao = false, string? clienteIdEsperado = null)
     {
         if (!File.Exists(path))
             return new(false, false, "Nenhuma licença do cliente importada.", null);
@@ -160,6 +161,12 @@ public sealed class ClienteStore
 
         if (conferirSolicitacao && !string.IsNullOrWhiteSpace(lic.SolicitacaoId) && !RequestLog.Contains(lic.SolicitacaoId.Trim()))
             return new(false, false, "Esta licença foi emitida para uma solicitação que não foi gerada neste computador. Gere um código de solicitação aqui e peça uma nova licença.", lic);
+
+        // A licenca emitida a partir de uma solicitacao precisa carregar o identificador deste cadastro.
+        // So vale quando ja existe ID local (cadastro que ja solicitou) e a licenca veio de uma solicitacao.
+        if (conferirSolicitacao && !string.IsNullOrWhiteSpace(clienteIdEsperado) && !string.IsNullOrWhiteSpace(lic.SolicitacaoId)
+            && !string.Equals(lic.ClienteId?.Trim(), clienteIdEsperado.Trim(), StringComparison.OrdinalIgnoreCase))
+            return new(false, false, $"Esta licença pertence a outro cadastro (ID {lic.ClienteId}); o identificador deste cadastro é {clienteIdEsperado}. Peça uma nova licença.", lic);
 
         var inicio = lic.ValidoDeData();
         if (!string.IsNullOrWhiteSpace(lic.ValidoDe) && inicio is null)

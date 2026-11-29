@@ -33,6 +33,9 @@ public sealed partial class EmissorForm : Form
 
     private string _solicitacaoId = "";
 
+    // Identificador que veio na solicitacao do cliente (cadastro novo ainda nao salvo).
+    private string _idPendente = "";
+
     private const string PrestadoraNome = "BETA ANALYTICS";
     private const string PrestadoraCnpj = "61.646.453/0001-84";
     private const string PrestadoraResponsavel = "Melqui Serrano Arimuya";
@@ -217,6 +220,7 @@ public sealed partial class EmissorForm : Form
         lstClientes.ClearSelected();
         _ocupado = false;
         _idAtual = null;
+        _idPendente = "";
         Preencher(new ClienteLicense());
         txtNome.Focus();
     }
@@ -229,6 +233,7 @@ public sealed partial class EmissorForm : Form
         _solicitadoEm = c.SolicitadoEm ?? "";
         _solicitacaoId = c.SolicitacaoId ?? "";
         AtualizarVinculo();
+        txtClienteId.Text = c.ClienteId ?? "";
         txtNome.Text = c.Nome;
         txtCns.Text = c.Cns_Cnpj;
         txtIbge.Text = c.CodigoIbge;
@@ -294,24 +299,16 @@ public sealed partial class EmissorForm : Form
     private static string DataTexto(DateTimePicker dtp) =>
         dtp.Checked ? dtp.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
 
-    private static string GerarId(string nome)
+    // Identificador unico do cadastro (64 bits aleatorios), mesmo formato gerado pelo aplicativo do cliente.
+    private static string NovoClienteId()
     {
-        var sb = new StringBuilder();
-        foreach (var ch in nome.Normalize(NormalizationForm.FormD))
-        {
-            var cat = CharUnicodeInfo.GetUnicodeCategory(ch);
-            if (cat == UnicodeCategory.NonSpacingMark) continue;
-            if (char.IsLetterOrDigit(ch)) sb.Append(char.ToUpperInvariant(ch));
-            else if (sb.Length > 0 && sb[^1] != '_') sb.Append('_');
-        }
-        var id = sb.ToString().Trim('_');
-        if (id.Length > 40) id = id[..40].Trim('_');
-        return id.Length == 0 ? "CLIENTE" : id;
+        var hex = Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+        return "CLI-" + string.Join("-", Enumerable.Range(0, 4).Select(i => hex.Substring(i * 4, 4)));
     }
 
     private ClienteLicense LerFormulario() => new()
     {
-        ClienteId = _idAtual ?? GerarId(txtNome.Text),
+        ClienteId = _idAtual ?? _idPendente,
         Nome = txtNome.Text.Trim(),
         Cns_Cnpj = txtCns.Text.Trim(),
         CodigoIbge = txtIbge.Text.Trim(),
@@ -354,12 +351,26 @@ public sealed partial class EmissorForm : Form
 
         if (_idAtual is null)
         {
+            bool Existe(string id) => _clientes.Any(x => x.ClienteId.Equals(id, StringComparison.OrdinalIgnoreCase));
 
-            var baseId = c.ClienteId;
-            for (int n = 2; _clientes.Any(x => x.ClienteId.Equals(c.ClienteId, StringComparison.OrdinalIgnoreCase)); n++)
-                c.ClienteId = $"{baseId}_{n}";
+            if (c.ClienteId.Length > 0)
+            {
+                // ID vindo da solicitacao: e a chave do cadastro e nao pode ser trocado nem repetido.
+                if (Existe(c.ClienteId))
+                {
+                    MessageBox.Show(this, $"Já existe um cadastro com o identificador {c.ClienteId}. Selecione-o na lista em vez de criar outro.",
+                        Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return null;
+                }
+            }
+            else
+            {
+                do c.ClienteId = NovoClienteId(); while (Existe(c.ClienteId));
+            }
         }
         _idAtual = c.ClienteId;
+        _idPendente = "";
+        txtClienteId.Text = c.ClienteId;
 
         var i = _clientes.FindIndex(x => x.ClienteId.Equals(c.ClienteId, StringComparison.OrdinalIgnoreCase));
         if (i >= 0)
@@ -541,6 +552,13 @@ public sealed partial class EmissorForm : Form
     private void btnProcurarChave_Click(object? sender, EventArgs e) => EscolherChave();
     private void btnGerarChaves_Click(object? sender, EventArgs e) => GerarChaves();
     private void btnCopiarPublica_Click(object? sender, EventArgs e) => CopiarChavePublica();
+    private void btnCopiarId_Click(object? sender, EventArgs e)
+    {
+        if (txtClienteId.Text.Length == 0) return;
+        try { Clipboard.SetText(txtClienteId.Text); Status("Identificador copiado."); }
+        catch (Exception) { }
+    }
+
     private void btnNovo_Click(object? sender, EventArgs e) => NovoCadastro();
     private void btnSolicitacao_Click(object? sender, EventArgs e) => LerSolicitacao();
     private void btnAbrirReq_Click(object? sender, EventArgs e) => AbrirArquivoSolicitacao();
@@ -586,15 +604,35 @@ public sealed partial class EmissorForm : Form
             return;
         }
 
+        var idSolicitado = (r.ClienteId ?? "").Trim();
+        var solicitadoEm = DateTime.TryParseExact(r.GeradoEm, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var gerado)
+            ? gerado.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
+
+        // Mesmo identificador = mesmo cliente (renovacao): reaproveita o cadastro e so atualiza a solicitacao.
+        var existente = idSolicitado.Length == 0 ? null
+            : _clientes.FirstOrDefault(x => x.ClienteId.Equals(idSolicitado, StringComparison.OrdinalIgnoreCase));
+        if (existente is not null)
+        {
+            AtualizarLista(existente.ClienteId);
+            Preencher(existente);
+            _maquina = r.Maquina;
+            _solicitacaoId = RequestLog.IdOf(codigo);
+            _solicitadoEm = solicitadoEm;
+            AtualizarVinculo();
+            Status($"Solicitação de “{existente.Nome}” ({existente.ClienteId}): cadastro existente carregado. Confira o contrato e emita a nova licença.");
+            return;
+        }
+
         NovoCadastro();
+        _idPendente = idSolicitado;
+        txtClienteId.Text = idSolicitado;
         txtNome.Text = r.Nome;
         txtCns.Text = r.Cns_cnpj;
         txtRespNome.Text = r.Responsavel;
         txtRespEmail.Text = r.Email;
         _maquina = r.Maquina;
         _solicitacaoId = RequestLog.IdOf(codigo);
-        _solicitadoEm = DateTime.TryParseExact(r.GeradoEm, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var gerado)
-            ? gerado.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
+        _solicitadoEm = solicitadoEm;
         AtualizarVinculo();
         Status($"Solicitação de “{r.Nome}” lida. Confira os dados, marque os modelos e emita a licença.");
     }

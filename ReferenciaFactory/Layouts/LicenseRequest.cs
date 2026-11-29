@@ -7,7 +7,7 @@ namespace ReferenciaFactory.Layouts;
 public sealed class LicenseRequest
 {
     public const string Prefix = "GJS1-";
-
+    public string ClienteId { get; set; } = "";
     public string Nome { get; set; } = "";
     public string Cns_cnpj { get; set; } = "";
     public string Responsavel { get; set; } = "";
