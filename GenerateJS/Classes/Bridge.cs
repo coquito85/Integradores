@@ -199,7 +199,7 @@ namespace GenerateJS.Classes
                         var p = new PerfilUsuario
                         {
                             Nome = Str(a, "nome").Trim(),
-                            Cns = Str(a, "cns").Trim(),
+                            Cns_cnpj = Str(a, "cns").Trim(),
                             Responsavel = Str(a, "responsavel").Trim(),
                             Cargo = (Str(a, "cargo") ?? "").Trim(),
                             Contato = Str(a, "contato").Trim(),
@@ -391,7 +391,7 @@ namespace GenerateJS.Classes
         private static object PerfilInfo(PerfilUsuario p) => new
         {
             nome = p.Nome,
-            cns = p.Cns,
+            cns = p.Cns_cnpj,
             responsavel = p.Responsavel,
             cargo = p.Cargo,
             contato = p.Contato,

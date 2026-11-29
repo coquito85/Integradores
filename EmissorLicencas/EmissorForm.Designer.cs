@@ -17,6 +17,8 @@
 
         private void InitializeComponent()
         {
+            pnlRolagem = new Panel();
+            pnlRodape = new Panel();
             tlpRaiz = new TableLayoutPanel();
             grpChave = new GroupBox();
             tlpChave = new TableLayoutPanel();
@@ -37,6 +39,7 @@
             tlpDireita = new TableLayoutPanel();
             grpDados = new GroupBox();
             tlpDados = new TableLayoutPanel();
+            flpDados = new FlowLayoutPanel();
             lblNome = new Label();
             txtNome = new TextBox();
             lblCns = new Label();
@@ -45,12 +48,22 @@
             txtIbge = new TextBox();
             grpResp = new GroupBox();
             tlpResp = new TableLayoutPanel();
+            flpResp = new FlowLayoutPanel();
             lblRespNome = new Label();
             txtRespNome = new TextBox();
             lblRespCargo = new Label();
             txtRespCargo = new TextBox();
             lblRespEmail = new Label();
             txtRespEmail = new TextBox();
+            grpContrato = new GroupBox();
+            tlpContrato = new TableLayoutPanel();
+            lblTipoServico = new Label();
+            cboTipoServico = new ComboBox();
+            lblValorMensal = new Label();
+            flpValores = new FlowLayoutPanel();
+            nudValorMensal = new NumericUpDown();
+            lblValorFuturo = new Label();
+            nudValorFuturo = new NumericUpDown();
             grpLicenca = new GroupBox();
             tlpLicenca = new TableLayoutPanel();
             lblPeriodo = new Label();
@@ -67,6 +80,8 @@
             btnEmitir = new Button();
             btnSalvar = new Button();
             lblStatus = new Label();
+            pnlRolagem.SuspendLayout();
+            pnlRodape.SuspendLayout();
             tlpRaiz.SuspendLayout();
             grpChave.SuspendLayout();
             tlpChave.SuspendLayout();
@@ -78,8 +93,15 @@
             tlpDireita.SuspendLayout();
             grpDados.SuspendLayout();
             tlpDados.SuspendLayout();
+            flpDados.SuspendLayout();
             grpResp.SuspendLayout();
             tlpResp.SuspendLayout();
+            flpResp.SuspendLayout();
+            grpContrato.SuspendLayout();
+            tlpContrato.SuspendLayout();
+            flpValores.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)nudValorMensal).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)nudValorFuturo).BeginInit();
             grpLicenca.SuspendLayout();
             tlpLicenca.SuspendLayout();
             flpPeriodo.SuspendLayout();
@@ -92,17 +114,13 @@
             tlpRaiz.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tlpRaiz.Controls.Add(grpChave, 0, 0);
             tlpRaiz.Controls.Add(tlpCorpo, 0, 1);
-            tlpRaiz.Controls.Add(flpAcoes, 0, 2);
-            tlpRaiz.Controls.Add(lblStatus, 0, 3);
             tlpRaiz.Dock = DockStyle.Fill;
             tlpRaiz.Location = new Point(0, 0);
             tlpRaiz.Name = "tlpRaiz";
             tlpRaiz.Padding = new Padding(16);
-            tlpRaiz.RowCount = 4;
+            tlpRaiz.RowCount = 2;
             tlpRaiz.RowStyles.Add(new RowStyle());
             tlpRaiz.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            tlpRaiz.RowStyles.Add(new RowStyle());
-            tlpRaiz.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
             tlpRaiz.Size = new Size(1103, 780);
             tlpRaiz.TabIndex = 0;
             // 
@@ -141,6 +159,7 @@
             txtChavePrivada.Margin = new Padding(3, 3, 12, 3);
             txtChavePrivada.Name = "txtChavePrivada";
             txtChavePrivada.ReadOnly = true;
+            txtChavePrivada.TabStop = false;
             txtChavePrivada.Size = new Size(555, 25);
             txtChavePrivada.TabIndex = 0;
             // 
@@ -228,7 +247,7 @@
             grpCartorios.Size = new Size(286, 556);
             grpCartorios.TabIndex = 0;
             grpCartorios.TabStop = false;
-            grpCartorios.Text = "Cartórios cadastrados";
+            grpCartorios.Text = "Clientes cadastrados";
             // 
             // tlpLista
             // 
@@ -335,11 +354,13 @@
             tlpDireita.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tlpDireita.Controls.Add(grpDados, 0, 0);
             tlpDireita.Controls.Add(grpResp, 0, 1);
-            tlpDireita.Controls.Add(grpLicenca, 0, 2);
+            tlpDireita.Controls.Add(grpContrato, 0, 2);
+            tlpDireita.Controls.Add(grpLicenca, 0, 3);
             tlpDireita.Dock = DockStyle.Fill;
             tlpDireita.Location = new Point(303, 3);
             tlpDireita.Name = "tlpDireita";
-            tlpDireita.RowCount = 3;
+            tlpDireita.RowCount = 4;
+            tlpDireita.RowStyles.Add(new RowStyle());
             tlpDireita.RowStyles.Add(new RowStyle());
             tlpDireita.RowStyles.Add(new RowStyle());
             tlpDireita.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
@@ -358,7 +379,7 @@
             grpDados.Size = new Size(759, 151);
             grpDados.TabIndex = 0;
             grpDados.TabStop = false;
-            grpDados.Text = "Dados do cartório";
+            grpDados.Text = "Dados do cliente";
             // 
             // tlpDados
             // 
@@ -369,17 +390,14 @@
             tlpDados.Controls.Add(lblNome, 0, 0);
             tlpDados.Controls.Add(txtNome, 1, 0);
             tlpDados.Controls.Add(lblCns, 0, 1);
-            tlpDados.Controls.Add(txtCns, 1, 1);
-            tlpDados.Controls.Add(lblIbge, 0, 2);
-            tlpDados.Controls.Add(txtIbge, 1, 2);
+            tlpDados.Controls.Add(flpDados, 1, 1);
             tlpDados.Dock = DockStyle.Fill;
             tlpDados.Location = new Point(14, 26);
             tlpDados.Name = "tlpDados";
-            tlpDados.RowCount = 3;
+            tlpDados.RowCount = 2;
             tlpDados.RowStyles.Add(new RowStyle());
             tlpDados.RowStyles.Add(new RowStyle());
-            tlpDados.RowStyles.Add(new RowStyle());
-            tlpDados.Size = new Size(731, 111);
+            tlpDados.Size = new Size(731, 74);
             tlpDados.TabIndex = 0;
             // 
             // lblNome
@@ -391,7 +409,7 @@
             lblNome.Name = "lblNome";
             lblNome.Size = new Size(117, 19);
             lblNome.TabIndex = 0;
-            lblNome.Text = "Nome do cartório";
+            lblNome.Text = "Nome do cliente";
             // 
             // txtNome
             // 
@@ -413,33 +431,44 @@
             lblCns.TabIndex = 1;
             lblCns.Text = "Código CNS";
             // 
+            // flpDados
+            // 
+            flpDados.Anchor = AnchorStyles.Left;
+            flpDados.AutoSize = true;
+            flpDados.Controls.Add(txtCns);
+            flpDados.Controls.Add(lblIbge);
+            flpDados.Controls.Add(txtIbge);
+            flpDados.Location = new Point(150, 37);
+            flpDados.Margin = new Padding(0);
+            flpDados.Name = "flpDados";
+            flpDados.Size = new Size(470, 37);
+            flpDados.TabIndex = 1;
+            // 
             // txtCns
             // 
-            txtCns.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            txtCns.Location = new Point(153, 43);
+            txtCns.Location = new Point(3, 6);
             txtCns.Margin = new Padding(3, 6, 3, 6);
             txtCns.Name = "txtCns";
-            txtCns.Size = new Size(575, 25);
-            txtCns.TabIndex = 1;
+            txtCns.Size = new Size(180, 25);
+            txtCns.TabIndex = 0;
             // 
             // lblIbge
             // 
             lblIbge.Anchor = AnchorStyles.Left;
             lblIbge.AutoSize = true;
-            lblIbge.Location = new Point(3, 83);
-            lblIbge.Margin = new Padding(3, 0, 12, 0);
+            lblIbge.Location = new Point(210, 14);
+            lblIbge.Margin = new Padding(24, 10, 6, 0);
             lblIbge.Name = "lblIbge";
             lblIbge.Size = new Size(86, 19);
-            lblIbge.TabIndex = 2;
+            lblIbge.TabIndex = 1;
             lblIbge.Text = "Código IBGE";
             // 
             // txtIbge
             // 
-            txtIbge.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            txtIbge.Location = new Point(153, 80);
+            txtIbge.Location = new Point(305, 6);
             txtIbge.Margin = new Padding(3, 6, 3, 6);
             txtIbge.Name = "txtIbge";
-            txtIbge.Size = new Size(575, 25);
+            txtIbge.Size = new Size(160, 25);
             txtIbge.TabIndex = 2;
             // 
             // grpResp
@@ -465,17 +494,14 @@
             tlpResp.Controls.Add(lblRespNome, 0, 0);
             tlpResp.Controls.Add(txtRespNome, 1, 0);
             tlpResp.Controls.Add(lblRespCargo, 0, 1);
-            tlpResp.Controls.Add(txtRespCargo, 1, 1);
-            tlpResp.Controls.Add(lblRespEmail, 0, 2);
-            tlpResp.Controls.Add(txtRespEmail, 1, 2);
+            tlpResp.Controls.Add(flpResp, 1, 1);
             tlpResp.Dock = DockStyle.Fill;
             tlpResp.Location = new Point(14, 26);
             tlpResp.Name = "tlpResp";
-            tlpResp.RowCount = 3;
+            tlpResp.RowCount = 2;
             tlpResp.RowStyles.Add(new RowStyle());
             tlpResp.RowStyles.Add(new RowStyle());
-            tlpResp.RowStyles.Add(new RowStyle());
-            tlpResp.Size = new Size(731, 111);
+            tlpResp.Size = new Size(731, 74);
             tlpResp.TabIndex = 0;
             // 
             // lblRespNome
@@ -509,45 +535,172 @@
             lblRespCargo.TabIndex = 1;
             lblRespCargo.Text = "Cargo";
             // 
+            // flpResp
+            // 
+            flpResp.Anchor = AnchorStyles.Left;
+            flpResp.AutoSize = true;
+            flpResp.Controls.Add(txtRespCargo);
+            flpResp.Controls.Add(lblRespEmail);
+            flpResp.Controls.Add(txtRespEmail);
+            flpResp.Location = new Point(150, 37);
+            flpResp.Margin = new Padding(0);
+            flpResp.Name = "flpResp";
+            flpResp.Size = new Size(570, 37);
+            flpResp.TabIndex = 1;
+            // 
             // txtRespCargo
             // 
-            txtRespCargo.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            txtRespCargo.Location = new Point(153, 43);
+            txtRespCargo.Location = new Point(3, 6);
             txtRespCargo.Margin = new Padding(3, 6, 3, 6);
             txtRespCargo.Name = "txtRespCargo";
-            txtRespCargo.Size = new Size(575, 25);
-            txtRespCargo.TabIndex = 1;
+            txtRespCargo.Size = new Size(200, 25);
+            txtRespCargo.TabIndex = 0;
             // 
             // lblRespEmail
             // 
             lblRespEmail.Anchor = AnchorStyles.Left;
             lblRespEmail.AutoSize = true;
-            lblRespEmail.Location = new Point(3, 83);
-            lblRespEmail.Margin = new Padding(3, 0, 12, 0);
+            lblRespEmail.Location = new Point(230, 14);
+            lblRespEmail.Margin = new Padding(24, 10, 6, 0);
             lblRespEmail.Name = "lblRespEmail";
             lblRespEmail.Size = new Size(47, 19);
-            lblRespEmail.TabIndex = 2;
+            lblRespEmail.TabIndex = 1;
             lblRespEmail.Text = "E-mail";
             // 
             // txtRespEmail
             // 
-            txtRespEmail.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            txtRespEmail.Location = new Point(153, 80);
+            txtRespEmail.Location = new Point(286, 6);
             txtRespEmail.Margin = new Padding(3, 6, 3, 6);
             txtRespEmail.Name = "txtRespEmail";
-            txtRespEmail.Size = new Size(575, 25);
+            txtRespEmail.Size = new Size(280, 25);
             txtRespEmail.TabIndex = 2;
+            // 
+            // grpContrato
+            // 
+            grpContrato.AutoSize = true;
+            grpContrato.Controls.Add(tlpContrato);
+            grpContrato.Dock = DockStyle.Top;
+            grpContrato.Location = new Point(0, 330);
+            grpContrato.Margin = new Padding(0, 0, 0, 14);
+            grpContrato.Name = "grpContrato";
+            grpContrato.Padding = new Padding(14, 8, 14, 14);
+            grpContrato.Size = new Size(759, 114);
+            grpContrato.TabIndex = 2;
+            grpContrato.TabStop = false;
+            grpContrato.Text = "Contrato";
+            // 
+            // tlpContrato
+            // 
+            tlpContrato.AutoSize = true;
+            tlpContrato.ColumnCount = 2;
+            tlpContrato.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150F));
+            tlpContrato.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpContrato.Controls.Add(lblTipoServico, 0, 0);
+            tlpContrato.Controls.Add(cboTipoServico, 1, 0);
+            tlpContrato.Controls.Add(lblValorMensal, 0, 1);
+            tlpContrato.Controls.Add(flpValores, 1, 1);
+            tlpContrato.Dock = DockStyle.Fill;
+            tlpContrato.Location = new Point(14, 26);
+            tlpContrato.Name = "tlpContrato";
+            tlpContrato.RowCount = 2;
+            tlpContrato.RowStyles.Add(new RowStyle());
+            tlpContrato.RowStyles.Add(new RowStyle());
+            tlpContrato.Size = new Size(731, 74);
+            tlpContrato.TabIndex = 0;
+            // 
+            // lblTipoServico
+            // 
+            lblTipoServico.Anchor = AnchorStyles.Left;
+            lblTipoServico.AutoSize = true;
+            lblTipoServico.Location = new Point(3, 9);
+            lblTipoServico.Margin = new Padding(3, 0, 12, 0);
+            lblTipoServico.Name = "lblTipoServico";
+            lblTipoServico.Size = new Size(100, 19);
+            lblTipoServico.TabIndex = 0;
+            lblTipoServico.Text = "Tipo de serviço";
+            // 
+            // cboTipoServico
+            // 
+            cboTipoServico.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            cboTipoServico.FormattingEnabled = true;
+            cboTipoServico.Location = new Point(153, 6);
+            cboTipoServico.Margin = new Padding(3, 6, 3, 6);
+            cboTipoServico.MaxLength = 80;
+            cboTipoServico.Name = "cboTipoServico";
+            cboTipoServico.Size = new Size(575, 25);
+            cboTipoServico.TabIndex = 0;
+            // 
+            // lblValorMensal
+            // 
+            lblValorMensal.Anchor = AnchorStyles.Left;
+            lblValorMensal.AutoSize = true;
+            lblValorMensal.Location = new Point(3, 46);
+            lblValorMensal.Margin = new Padding(3, 0, 12, 0);
+            lblValorMensal.Name = "lblValorMensal";
+            lblValorMensal.Size = new Size(105, 19);
+            lblValorMensal.TabIndex = 1;
+            lblValorMensal.Text = "Valor mensal (R$)";
+            // 
+            // flpValores
+            // 
+            flpValores.Anchor = AnchorStyles.Left;
+            flpValores.AutoSize = true;
+            flpValores.Controls.Add(nudValorMensal);
+            flpValores.Controls.Add(lblValorFuturo);
+            flpValores.Controls.Add(nudValorFuturo);
+            flpValores.Location = new Point(150, 37);
+            flpValores.Margin = new Padding(0);
+            flpValores.Name = "flpValores";
+            flpValores.Size = new Size(470, 37);
+            flpValores.TabIndex = 1;
+            // 
+            // nudValorMensal
+            // 
+            nudValorMensal.DecimalPlaces = 2;
+            nudValorMensal.Increment = new decimal(new int[] { 10, 0, 0, 0 });
+            nudValorMensal.Location = new Point(3, 6);
+            nudValorMensal.Margin = new Padding(3, 6, 3, 6);
+            nudValorMensal.Maximum = new decimal(new int[] { 100000000, 0, 0, 0 });
+            nudValorMensal.Name = "nudValorMensal";
+            nudValorMensal.Size = new Size(130, 25);
+            nudValorMensal.TabIndex = 0;
+            nudValorMensal.TextAlign = HorizontalAlignment.Right;
+            nudValorMensal.ThousandsSeparator = true;
+            // 
+            // lblValorFuturo
+            // 
+            lblValorFuturo.Anchor = AnchorStyles.Left;
+            lblValorFuturo.AutoSize = true;
+            lblValorFuturo.Location = new Point(160, 14);
+            lblValorFuturo.Margin = new Padding(24, 10, 6, 0);
+            lblValorFuturo.Name = "lblValorFuturo";
+            lblValorFuturo.Size = new Size(150, 19);
+            lblValorFuturo.TabIndex = 1;
+            lblValorFuturo.Text = "Valor mensal futuro (R$)";
+            // 
+            // nudValorFuturo
+            // 
+            nudValorFuturo.DecimalPlaces = 2;
+            nudValorFuturo.Increment = new decimal(new int[] { 10, 0, 0, 0 });
+            nudValorFuturo.Location = new Point(340, 6);
+            nudValorFuturo.Margin = new Padding(3, 6, 3, 6);
+            nudValorFuturo.Maximum = new decimal(new int[] { 100000000, 0, 0, 0 });
+            nudValorFuturo.Name = "nudValorFuturo";
+            nudValorFuturo.Size = new Size(130, 25);
+            nudValorFuturo.TabIndex = 2;
+            nudValorFuturo.TextAlign = HorizontalAlignment.Right;
+            nudValorFuturo.ThousandsSeparator = true;
             // 
             // grpLicenca
             // 
             grpLicenca.Controls.Add(tlpLicenca);
             grpLicenca.Dock = DockStyle.Fill;
-            grpLicenca.Location = new Point(0, 330);
+            grpLicenca.Location = new Point(0, 458);
             grpLicenca.Margin = new Padding(0);
             grpLicenca.Name = "grpLicenca";
             grpLicenca.Padding = new Padding(14, 8, 14, 14);
             grpLicenca.Size = new Size(759, 220);
-            grpLicenca.TabIndex = 2;
+            grpLicenca.TabIndex = 3;
             grpLicenca.TabStop = false;
             grpLicenca.Text = "Licença";
             // 
@@ -693,10 +846,10 @@
             flpAcoes.AutoSize = true;
             flpAcoes.Controls.Add(btnEmitir);
             flpAcoes.Controls.Add(btnSalvar);
-            flpAcoes.Dock = DockStyle.Fill;
+            flpAcoes.Dock = DockStyle.Top;
             flpAcoes.FlowDirection = FlowDirection.RightToLeft;
             flpAcoes.Location = new Point(16, 684);
-            flpAcoes.Margin = new Padding(0, 14, 0, 0);
+            flpAcoes.Margin = new Padding(0);
             flpAcoes.Name = "flpAcoes";
             flpAcoes.Size = new Size(1071, 46);
             flpAcoes.TabIndex = 2;
@@ -746,16 +899,37 @@
             lblStatus.TabIndex = 3;
             lblStatus.TextAlign = ContentAlignment.MiddleLeft;
             // 
+            // pnlRolagem
+            // 
+            pnlRolagem.AutoScroll = true;
+            pnlRolagem.AutoScrollMinSize = new Size(960, 760);
+            pnlRolagem.Controls.Add(tlpRaiz);
+            pnlRolagem.Dock = DockStyle.Fill;
+            pnlRolagem.Location = new Point(0, 0);
+            pnlRolagem.Name = "pnlRolagem";
+            pnlRolagem.Size = new Size(1160, 700);
+            pnlRolagem.TabIndex = 0;
+            // 
+            // pnlRodape
+            // 
+            pnlRodape.Controls.Add(lblStatus);
+            pnlRodape.Controls.Add(flpAcoes);
+            pnlRodape.Dock = DockStyle.Bottom;
+            pnlRodape.Location = new Point(0, 700);
+            pnlRodape.Name = "pnlRodape";
+            pnlRodape.Padding = new Padding(16, 12, 16, 0);
+            pnlRodape.Size = new Size(1160, 100);
+            pnlRodape.TabIndex = 1;
+            // 
             // EmissorForm
             // 
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            AutoScroll = true;
-            AutoScrollMinSize = new Size(960, 780);
-            ClientSize = new Size(1120, 720);
-            Controls.Add(tlpRaiz);
+            ClientSize = new Size(1160, 800);
+            Controls.Add(pnlRolagem);
+            Controls.Add(pnlRodape);
             Font = new Font("Segoe UI", 10F);
-            MinimumSize = new Size(980, 680);
+            MinimumSize = new Size(980, 640);
             Name = "EmissorForm";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Emissor de Licenças — GeneratorJS";
@@ -778,10 +952,22 @@
             grpDados.PerformLayout();
             tlpDados.ResumeLayout(false);
             tlpDados.PerformLayout();
+            flpDados.ResumeLayout(false);
+            flpDados.PerformLayout();
             grpResp.ResumeLayout(false);
             grpResp.PerformLayout();
             tlpResp.ResumeLayout(false);
             tlpResp.PerformLayout();
+            flpResp.ResumeLayout(false);
+            flpResp.PerformLayout();
+            grpContrato.ResumeLayout(false);
+            grpContrato.PerformLayout();
+            tlpContrato.ResumeLayout(false);
+            tlpContrato.PerformLayout();
+            flpValores.ResumeLayout(false);
+            flpValores.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)nudValorMensal).EndInit();
+            ((System.ComponentModel.ISupportInitialize)nudValorFuturo).EndInit();
             grpLicenca.ResumeLayout(false);
             tlpLicenca.ResumeLayout(false);
             tlpLicenca.PerformLayout();
@@ -789,11 +975,16 @@
             flpPeriodo.PerformLayout();
             flpAcoes.ResumeLayout(false);
             flpAcoes.PerformLayout();
+            pnlRolagem.ResumeLayout(false);
+            pnlRodape.ResumeLayout(false);
+            pnlRodape.PerformLayout();
             ResumeLayout(false);
         }
 
         #endregion
 
+        private Panel pnlRolagem;
+        private Panel pnlRodape;
         private TableLayoutPanel tlpRaiz;
         private GroupBox grpChave;
         private TableLayoutPanel tlpChave;
@@ -814,6 +1005,7 @@
         private TableLayoutPanel tlpDireita;
         private GroupBox grpDados;
         private TableLayoutPanel tlpDados;
+        private FlowLayoutPanel flpDados;
         private System.Windows.Forms.Label lblNome;
         private TextBox txtNome;
         private System.Windows.Forms.Label lblCns;
@@ -822,12 +1014,22 @@
         private TextBox txtIbge;
         private GroupBox grpResp;
         private TableLayoutPanel tlpResp;
+        private FlowLayoutPanel flpResp;
         private System.Windows.Forms.Label lblRespNome;
         private TextBox txtRespNome;
         private System.Windows.Forms.Label lblRespCargo;
         private TextBox txtRespCargo;
         private System.Windows.Forms.Label lblRespEmail;
         private TextBox txtRespEmail;
+        private GroupBox grpContrato;
+        private TableLayoutPanel tlpContrato;
+        private System.Windows.Forms.Label lblTipoServico;
+        private ComboBox cboTipoServico;
+        private System.Windows.Forms.Label lblValorMensal;
+        private FlowLayoutPanel flpValores;
+        private NumericUpDown nudValorMensal;
+        private System.Windows.Forms.Label lblValorFuturo;
+        private NumericUpDown nudValorFuturo;
         private GroupBox grpLicenca;
         private TableLayoutPanel tlpLicenca;
         private System.Windows.Forms.Label lblPeriodo;

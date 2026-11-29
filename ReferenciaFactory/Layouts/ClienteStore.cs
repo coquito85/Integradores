@@ -1,7 +1,6 @@
 ﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using ReferenciaStandard.Helpers;
 
 namespace ReferenciaFactory.Layouts;
@@ -83,14 +82,14 @@ public sealed class ClienteStore
         {
             if (!File.Exists(_usageFile)) return null;
             var texto = File.ReadAllText(_usageFile, Encoding.UTF8).Trim();
-            return JsonSerializer.Deserialize<LicenseUsage>(ClienteLicense.Decifrar(texto));
+            return JsonHelper.Desserializar<LicenseUsage>(ClienteLicense.Decifrar(texto));
         }
         catch (Exception) { return null; }
     }
 
     private void GravarUso(LicenseUsage u)
     {
-        try { File.WriteAllText(_usageFile, ClienteLicense.Cifrar(JsonSerializer.Serialize(u)), new UTF8Encoding(false)); }
+        try { File.WriteAllText(_usageFile, ClienteLicense.Cifrar(JsonHelper.Serializar(u)), new UTF8Encoding(false)); }
         catch (Exception) { }
     }
 

@@ -50,7 +50,7 @@ namespace ReferenciaStandard.Entidades
     public sealed class PerfilUsuario
     {
         public string Nome { get; set; } = "";
-        public string Cns { get; set; } = "";
+        public string Cns_cnpj { get; set; } = "";
         public string Responsavel { get; set; } = "";
         public string Contato { get; set; } = "";
         public string Cargo { get; set; } = "";
