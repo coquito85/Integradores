@@ -114,7 +114,16 @@ namespace GenerateJS.Classes
 
         // ------------------------------------------------------------------ geracao
         public Task<PreviewResult> PreviaAsync(GenerateRequest pedido, CancellationToken ct = default) =>
-            _engine.PreviewAsync(pedido, null, ct);
+     _engine.PreviewAsync(pedido, null, ct, ChavesParaIgnorar(pedido));
+
+
+        private HashSet<string>? ChavesParaIgnorar(GenerateRequest pedido)
+        {
+            var a = pedido.After;
+            if (a is null || !string.Equals(a.Source, "mark", StringComparison.OrdinalIgnoreCase)) return null;
+            return LerMarcados(pedido.ProfileId, pedido.LayoutId);
+        }
+
 
         /// <summary>
         /// Inicia a geracao em segundo plano e devolve o id da execucao. <paramref name="aoLogar"/> e
@@ -139,15 +148,26 @@ namespace GenerateJS.Classes
             // Progress<T> criado na thread da tela: os callbacks voltam para ela.
             var progresso = new Progress<LogEntry>(entrada => aoLogar(runId, entrada));
 
+
             _ = Task.Run(async () =>
             {
-                var resultado = await _engine.RunAsync(pedido, progresso, cts.Token);
+                var ignorar = ChavesParaIgnorar(pedido);
+                var novasChaves = ignorar is null ? null : new List<string>();
+
+                var resultado = await _engine.RunAsync(pedido, progresso, cts.Token, ignorar, novasChaves);
                 registro.Status = resultado.Success ? "ok" : resultado.Cancelled ? "cancelled" : "error";
                 registro.Rows = resultado.Rows;
                 registro.ElapsedMs = resultado.ElapsedMs;
                 registro.Message = resultado.Error;
                 registro.Files = resultado.Files;
                 try { _historico.Adicionar(registro); } catch { /* historico e opcional */ }
+
+                // Marca como gerados somente quando os arquivos foram gravados com sucesso (modo Arquivos).
+                if (resultado.Success && pedido.Mode == "files" && novasChaves is { Count: > 0 })
+                {
+                    try { AdicionarMarcados(pedido.ProfileId, pedido.LayoutId, novasChaves); }
+                    catch (Exception ex) { ((IProgress<LogEntry>)progresso).Report(LogEntry.Warn("Nao foi possivel anotar os registros gerados: " + ex.Message)); }
+                }
 
                 if (resultado.Success && pedido.Mode == "files")
                 {

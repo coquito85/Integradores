@@ -307,7 +307,7 @@ const G = {
 };
 
 const VIEWS = {
-    gerar: ['Gerar JSON', 'Leia a fonte de dados, aplique o layout XML e gere o arquivo do DOI.', 'play'],
+    gerar: ['Gerar JSON', 'Leia a fonte de dados, aplique o layout XML e gere o arquivo do JSON.', 'play'],
     conexoes: ['Conexões', 'Fontes de dados cadastradas: bancos, CSV, TXT e Excel. As senhas ficam criptografadas neste computador.', 'plug'],
     layouts: ['Layouts', 'Mapeamentos XML que definem as colunas lidas e a estrutura do JSON.', 'layout'],
     historico: ['Histórico', 'Últimas execuções.', 'history'],

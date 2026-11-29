@@ -2565,3 +2565,67 @@ input[type="text"].invalid {
     margin-top: 2px;
     font-size: 11px;
 }
+
+/* ===== Gerar JSON: cada coluna rola de forma independente ===== */
+.content:has(#view-gerar.active) {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+#view-gerar.active {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+#view-gerar > .split {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+}
+
+    /* esquerda (formulário) e direita (registros/prévia) com rolagem própria */
+    #view-gerar > .split > * {
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-right: 6px;
+        scrollbar-gutter: stable;
+    }
+
+    #view-gerar > .split > .sticky {
+        position: static;
+    }
+
+    /* abas ficam fixas no topo da coluna da direita; só o conteúdo rola */
+    #view-gerar > .split > :last-child .tabs {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        background: var(--bg);
+    }
+
+#view-gerar > .actionbar {
+    position: static;
+    flex: none;
+    margin: 14px -28px -26px;
+}
+
+/* telas estreitas: volta a rolagem única */
+@media (max-width: 1240px) {
+    .content:has(#view-gerar.active) {
+        overflow: auto;
+        display: block;
+    }
+
+    #view-gerar > .split > * {
+        overflow: visible;
+    }
+
+    #view-gerar > .actionbar {
+        position: sticky;
+        bottom: -26px;
+    }
+}
