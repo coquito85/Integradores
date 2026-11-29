@@ -224,7 +224,7 @@
             // 
             btnNovo.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             btnNovo.Font = new Font("Segoe UI", 8.5F);
-            btnNovo.Location = new Point(11, 378);
+            btnNovo.Location = new Point(11, 387);
             btnNovo.Margin = new Padding(3, 3, 9, 3);
             btnNovo.Name = "btnNovo";
             btnNovo.Padding = new Padding(10, 0, 10, 0);
@@ -238,7 +238,7 @@
             // 
             btnSolicitacao.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             btnSolicitacao.Font = new Font("Segoe UI", 8.5F);
-            btnSolicitacao.Location = new Point(10, 418);
+            btnSolicitacao.Location = new Point(10, 427);
             btnSolicitacao.Name = "btnSolicitacao";
             btnSolicitacao.Padding = new Padding(10, 0, 10, 0);
             btnSolicitacao.Size = new Size(135, 44);
@@ -251,7 +251,7 @@
             // 
             btnAbrirReq.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             btnAbrirReq.Font = new Font("Segoe UI", 8.5F);
-            btnAbrirReq.Location = new Point(151, 418);
+            btnAbrirReq.Location = new Point(151, 427);
             btnAbrirReq.Name = "btnAbrirReq";
             btnAbrirReq.Padding = new Padding(10, 0, 10, 0);
             btnAbrirReq.Size = new Size(128, 44);
@@ -276,7 +276,7 @@
             // 
             btnExcluir.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             btnExcluir.Font = new Font("Segoe UI", 8.5F);
-            btnExcluir.Location = new Point(151, 378);
+            btnExcluir.Location = new Point(151, 387);
             btnExcluir.Margin = new Padding(3, 3, 9, 3);
             btnExcluir.Name = "btnExcluir";
             btnExcluir.Padding = new Padding(10, 0, 10, 0);
@@ -517,7 +517,7 @@
             tabContrato.Location = new Point(4, 30);
             tabContrato.Name = "tabContrato";
             tabContrato.Padding = new Padding(12);
-            tabContrato.Size = new Size(774, 436);
+            tabContrato.Size = new Size(774, 441);
             tabContrato.TabIndex = 1;
             tabContrato.Text = "Contrato";
             tabContrato.UseVisualStyleBackColor = true;
@@ -652,7 +652,7 @@
             tabLicenca.Location = new Point(4, 30);
             tabLicenca.Name = "tabLicenca";
             tabLicenca.Padding = new Padding(12);
-            tabLicenca.Size = new Size(774, 436);
+            tabLicenca.Size = new Size(774, 441);
             tabLicenca.TabIndex = 2;
             tabLicenca.Text = "Licença";
             tabLicenca.UseVisualStyleBackColor = true;
@@ -673,7 +673,7 @@
             grpLicenca.Margin = new Padding(0);
             grpLicenca.Name = "grpLicenca";
             grpLicenca.Padding = new Padding(14, 8, 14, 14);
-            grpLicenca.Size = new Size(750, 412);
+            grpLicenca.Size = new Size(750, 417);
             grpLicenca.TabIndex = 0;
             grpLicenca.TabStop = false;
             // 
@@ -703,7 +703,7 @@
             chkVincular.Anchor = AnchorStyles.Left;
             chkVincular.AutoSize = true;
             chkVincular.Enabled = false;
-            chkVincular.Location = new Point(176, 321);
+            chkVincular.Location = new Point(176, 323);
             chkVincular.Margin = new Padding(3, 4, 3, 4);
             chkVincular.Name = "chkVincular";
             chkVincular.Size = new Size(346, 23);
@@ -727,7 +727,7 @@
             // 
             lblCompetencia.Anchor = AnchorStyles.Left;
             lblCompetencia.AutoSize = true;
-            lblCompetencia.Location = new Point(65, 57);
+            lblCompetencia.Location = new Point(65, 59);
             lblCompetencia.Margin = new Padding(24, 10, 6, 0);
             lblCompetencia.Name = "lblCompetencia";
             lblCompetencia.Size = new Size(89, 19);
@@ -749,7 +749,7 @@
             // 
             lblAte.Anchor = AnchorStyles.Left;
             lblAte.AutoSize = true;
-            lblAte.Location = new Point(331, 28);
+            lblAte.Location = new Point(331, 30);
             lblAte.Margin = new Padding(9, 10, 9, 0);
             lblAte.Name = "lblAte";
             lblAte.Size = new Size(28, 19);
@@ -771,7 +771,7 @@
             // 
             lblPeriodo.Anchor = AnchorStyles.Left;
             lblPeriodo.AutoSize = true;
-            lblPeriodo.Location = new Point(26, 28);
+            lblPeriodo.Location = new Point(26, 30);
             lblPeriodo.Margin = new Padding(3, 0, 12, 0);
             lblPeriodo.Name = "lblPeriodo";
             lblPeriodo.Size = new Size(128, 19);

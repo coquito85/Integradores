@@ -68,8 +68,20 @@ public sealed partial class EmissorForm : Form
             || (tipo.Length > 0 && LerMoeda(txtValorMensal.Text) == 0m);
     }
 
+    private bool EhGratuito() => cmbTipoServico.Text.Trim().Equals("Gratuito", StringComparison.OrdinalIgnoreCase);
+
     private void AtualizarPagamento()
     {
+        // Gratuito: valores zerados e bloqueados. Qualquer outro tipo: valores liberados.
+        var gratuito = EhGratuito();
+        if (gratuito)
+        {
+            txtValorMensal.Text = FormatarMoeda(0m);
+            txtValorFuturo.Text = FormatarMoeda(0m);
+        }
+        lblValorMensal.Enabled = txtValorMensal.Enabled = !gratuito;
+        lblValorFuturo.Enabled = txtValorFuturo.Enabled = !gratuito;
+
         var ativo = !EhIsento();
         lblPagamento.Enabled = ativo;
         cmbPagamento.Enabled = ativo;
@@ -160,14 +172,14 @@ public sealed partial class EmissorForm : Form
         }
     }
 
-    private static readonly string[] TiposPadrao = { "Gratuito", "Teste", "Básico", "Mensal", "Profissional" };
+    private static readonly string[] TiposPadrao = { "Gratuito", "Básico", "Mensal", "Profissional" };
 
     private void AtualizarTiposServico()
     {
         var atual = cmbTipoServico.Text;
         var tipos = TiposPadrao
             .Concat(_clientes.Select(c => (c.TipoServico ?? "").Trim()))
-            .Where(t => t.Length > 0)
+            .Where(t => t.Length > 0 && !t.Equals("Teste", StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
             .Cast<object>()
