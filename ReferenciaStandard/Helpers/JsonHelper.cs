@@ -399,6 +399,10 @@ namespace ReferenciaStandard.Helpers
                 raw = field.Value;
             }
 
+            // default="..." : valor usado quando a coluna veio vazia/nula
+            if (field.Default != null && (raw == null || raw is DBNull || (raw is string vazio && vazio.Length == 0)))
+                raw = field.Default;
+
             try
             {
                 return conversor(field.Type, raw, format);

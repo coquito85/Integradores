@@ -5,13 +5,7 @@ using ReferenciaStandard.Repository;
 namespace ReferenciaFactory.Layouts
 {
 
-    /// <summary>
-    /// Catalogo dinamico de layouts. Pede ao ReferenciaStandard (LayoutsRepository) todos os XML que existem
-    /// (embutidos, pasta ao lado do exe e pasta do usuario), interpreta cada um e confere as regras.
-    /// Para adicionar um layout basta colocar o XML numa dessas pastas: nao ha mais switch com codigos fixos.
-    /// Quem pode USAR cada layout e decidido pela licenca do cartorio (CartorioStore): o que nao consta nela
-    /// nao aparece em All, nao e achado por Find/Get e portanto nao roda.
-    /// </summary>
+ 
     public sealed class LayoutCatalog
     {
         private readonly object _lock = new();

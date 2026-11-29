@@ -1,4 +1,3 @@
-
 using ReferenciaStandard.Entidades;
 using System;
 using System.Collections.Generic;
@@ -58,20 +57,38 @@ namespace ReferenciaStandard.Helpers
                 Xml = xml
             };
 
-            foreach (XElement sel in LayoutEls(table, "selection"))
-                foreach (XElement col in LayoutEls(sel, "Column"))
+            // <generate> pode ter VARIAS <table> (ex.: declaracoes, partes, imoveis). Todas entram em layout.Tables.
+            // layout.Columns continua sendo so a tabela PRINCIPAL (a primeira): e ela que o SQL e a tela ja usam.
+            // Quem decide o que cada campo usa e o Jsonfields (atributo source nos <field>), conferido no LayoutValidator.
+            foreach (XElement tabelaEl in LayoutEls(generate, "table"))
+            {
+                var tabela = new LayoutTable
                 {
-                    string name = LayoutAttr(col, "name");
-                    if (string.IsNullOrWhiteSpace(name)) continue;
-                    layout.Columns.Add(new LayoutColumn
+                    Name = (LayoutAttr(tabelaEl, "name") ?? "").Trim(),
+                    Alias = (LayoutAttr(tabelaEl, "alias") ?? "t").Trim()
+                };
+
+                foreach (XElement sel in LayoutEls(tabelaEl, "selection"))
+                    foreach (XElement col in LayoutEls(sel, "Column"))
                     {
-                        Name = name.Trim(),
-                        Type = (LayoutAttr(col, "type") ?? "string").Trim().ToLowerInvariant(),
-                        Format = LayoutAttr(col, "formate") ?? LayoutAttr(col, "format"),
-                        Description = LayoutAttr(col, "description"),
-                        OrderBy = string.Equals(LayoutAttr(col, "orderby"), "true", StringComparison.OrdinalIgnoreCase)
-                    });
-                }
+                        string name = LayoutAttr(col, "name");
+                        if (string.IsNullOrWhiteSpace(name)) continue;
+                        tabela.Columns.Add(new LayoutColumn
+                        {
+                            Name = name.Trim(),
+                            Type = (LayoutAttr(col, "type") ?? "string").Trim().ToLowerInvariant(),
+                            Format = LayoutAttr(col, "formate") ?? LayoutAttr(col, "format"),
+                            Description = LayoutAttr(col, "description"),
+                            OrderBy = string.Equals(LayoutAttr(col, "orderby"), "true", StringComparison.OrdinalIgnoreCase),
+                            TableAlias = tabela.Alias
+                        });
+                    }
+
+                layout.Tables.Add(tabela);
+            }
+
+            if (layout.Tables.Count > 0)
+                layout.Columns.AddRange(layout.Tables[0].Columns);
 
             XElement jsonfields = LayoutEls(root, "Jsonfields").FirstOrDefault();
             if (jsonfields != null)
@@ -97,7 +114,13 @@ namespace ReferenciaStandard.Helpers
                 Type = (LayoutAttr(e, "type") ?? "string").Trim().ToLowerInvariant(),
                 Value = LayoutAttr(e, "value"),
                 ColumnRef = LayoutNullIfEmpty(LayoutAttr(e, "Columnrefe")),
-                Format = LayoutAttr(e, "formate") ?? LayoutAttr(e, "format")
+                Format = LayoutAttr(e, "formate") ?? LayoutAttr(e, "format"),
+                // relacao com outra tabela do <generate> (campos tipo array que vem de outra tabela)
+                Source = LayoutNullIfEmpty(LayoutAttr(e, "source")),
+                Filter = LayoutNullIfEmpty(LayoutAttr(e, "filter")),
+                Fk = LayoutNullIfEmpty(LayoutAttr(e, "fk")),
+                Ref = LayoutNullIfEmpty(LayoutAttr(e, "ref")),
+                Default = LayoutAttr(e, "default")
             };
             foreach (XElement c in LayoutEls(e, "field")) f.Children.Add(LerCampoLayout(c));
             return f;

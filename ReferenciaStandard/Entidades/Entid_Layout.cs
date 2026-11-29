@@ -33,6 +33,8 @@ namespace ReferenciaStandard.Entidades
         public string Format { get; set; }
         public string Description { get; set; }
         public bool OrderBy { get; set; }
+        public string TableAlias { get; set; }
+
     }
 
     /// <summary>No da arvore &lt;field&gt; do bloco Jsonfields (estrutura do JSON de saida).</summary>
@@ -45,9 +47,24 @@ namespace ReferenciaStandard.Entidades
         /// <summary>Coluna de origem (atributo Columnrefe).</summary>
         public string ColumnRef { get; set; }
         public string Format { get; set; }
+
+        public string Source { get; set; }    // alias da <table> de onde o campo (e os filhos) le
+        public string Filter { get; set; }    // ex.: TIPO_PART = 'A'
+        public string Fk { get; set; }        // coluna da tabela do campo que aponta para o pai
+        public string Ref { get; set; }       // coluna da tabela pai referenciada por Fk
+        public string Default { get; set; }   // valor usado quando a coluna vem vazia
         public List<LayoutField> Children { get; } = new List<LayoutField>();
     }
-
+    public sealed class PerfilUsuario
+    {
+        public string Nome { get; set; } = "";
+        public string Cns { get; set; } = "";
+        public string Responsavel { get; set; } = "";
+        /// <summary>E-mail ou telefone de contato.</summary>
+        public string Contato { get; set; } = "";
+        /// <summary>yyyy-MM-dd</summary>
+        public string AtualizadoEm { get; set; } = "";
+    }
     public sealed class LayoutDefinition
     {
         public string Id { get; set; } = "";
@@ -62,6 +79,8 @@ namespace ReferenciaStandard.Entidades
         /// <summary>Campo array de nivel raiz: cada linha do banco vira um item dele (ex.: "declaracoes").</summary>
         public LayoutField RootField { get; set; }
         public List<LayoutFinding> Findings { get; } = new List<LayoutFinding>();
+
+        public List<LayoutTable> Tables { get; } = new List<LayoutTable>();
         public string Xml { get; set; } = "";
 
         public LayoutColumn FindColumn(string name)
@@ -72,6 +91,7 @@ namespace ReferenciaStandard.Entidades
 
         public int ErrorCount { get { return Findings.Count(f => f.Level == IsFindingLevel.Error); } }
         public int WarningCount { get { return Findings.Count(f => f.Level == IsFindingLevel.Warning); } }
+  
     }
 
     /// <summary>Um XML de layout encontrado por LayoutsRepository (ainda sem interpretar).</summary>
@@ -86,4 +106,12 @@ namespace ReferenciaStandard.Entidades
         /// <summary>Preenchido quando o arquivo nao pode ser lido.</summary>
         public string Erro { get; set; }
     }
+
+    public class LayoutTable
+    {
+        public string Name { get; set; } = "";
+        public string Alias { get; set; } = "";
+        public List<LayoutColumn> Columns { get; } = new List<LayoutColumn>();
+    }
+
 }

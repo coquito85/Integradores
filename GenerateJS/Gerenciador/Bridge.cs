@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.Reflection;
 using Newtonsoft.Json.Linq;
 using ReferenciaFactory.Classes;
+ 
 
 namespace GenerateJS.Gerenciador
 {
@@ -76,7 +77,8 @@ namespace GenerateJS.Gerenciador
         // ------------------------------------------------------------------ comandos
         /// <summary>Comandos liberados mesmo sem licença válida (para mostrar o bloqueio e permitir importar a licença).</summary>
         private static bool LivreSemLicenca(string cmd) =>
-            cmd is "app.info" or "providers.list" or "license.get" or "license.import" or "license.request" or "license.saveRequest";
+            cmd is "app.info" or "providers.list" or "license.get" or "license.import" or "license.request" or "license.saveRequest"
+                or "profile.get" or "profile.save";
 
         private async Task<object?> DispatchAsync(string cmd, JObject a)
         {
@@ -201,6 +203,26 @@ namespace GenerateJS.Gerenciador
                     {
                         var cols = await _exec.ListarColunasAsync(Str(a, "profileId"), Str(a, "table"));
                         return cols.Select(c => new { name = c.Name, type = c.Type }).ToList();
+                    }
+
+                // ---- perfil do usuario/cartorio (cadastro que alimenta o codigo de solicitacao; funciona mesmo bloqueado)
+                case "profile.get":
+                    return PerfilInfo(LerPerfil());
+
+                case "profile.save":
+                    {
+                        var p = new PerfilUsuario
+                        {
+                            Nome = Str(a, "nome").Trim(),
+                            Cns = Str(a, "cns").Trim(),
+                            Responsavel = Str(a, "responsavel").Trim(),
+                            Contato = Str(a, "contato").Trim(),
+                            AtualizadoEm = DateTime.Now.ToString("yyyy-MM-dd"),
+                        };
+                        if (p.Nome.Length == 0) throw new GeneratorException("Informe o nome do cartorio.");
+                        if (!JsonHelper.GravarArquivo(CaminhoPerfil(), p, out var erro))
+                            throw new GeneratorException("Nao foi possivel salvar o perfil: " + erro);
+                        return PerfilInfo(p);
                     }
 
                 // ---- licenca do cartorio
@@ -385,6 +407,22 @@ namespace GenerateJS.Gerenciador
             validoDe = st.License?.ValidoDe,
             validade = st.License?.Validade,
             layouts = st.License?.Layouts ?? new List<string>()
+        };
+
+        // ------------------------------------------------------------------ perfil do usuario
+        private string CaminhoPerfil() => Path.Combine(_exec.PastaDados, "perfil.json");
+
+        private PerfilUsuario LerPerfil() => JsonHelper.LerArquivo(CaminhoPerfil(), new PerfilUsuario());
+
+        private static object PerfilInfo(PerfilUsuario p) => new
+        {
+            nome = p.Nome,
+            cns = p.Cns,
+            responsavel = p.Responsavel,
+            contato = p.Contato,
+            atualizadoEm = p.AtualizadoEm,
+            completo = !string.IsNullOrWhiteSpace(p.Nome),
+            maquina = ReferenciaFactory.Layouts.LicenseRequest.MachineId()
         };
 
         private static object LayoutSummary(LayoutDefinition l) => new
