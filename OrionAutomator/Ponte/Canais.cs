@@ -14,6 +14,8 @@ namespace OrionAutomator.Ponte
         public required ServicoFluxos Fluxos { get; init; }
         public required ServicoExecucao Execucao { get; init; }
         public required Action<bool> DefinirSujo { get; init; }
+        public required ServicoCaptura Captura { get; init; }
+        public required Form Janela { get; init; }
     }
 
     /// <summary>
@@ -49,6 +51,15 @@ namespace OrionAutomator.Ponte
             });
 
             p.Sincrono<ArquivoReq>("sistema.escolherArquivo", r => new { caminho = c.Fluxos.EscolherArquivo(r.Titulo, r.Filtro) });
+
+            // "Capturar Posição": minimiza a janela, mostra X/Y em tempo real junto ao cursor e devolve o ponto clicado.
+            p.Registrar("captura.posicao", async () =>
+            {
+                var ponto = await c.Captura.CapturarAsync(c.Janela);
+                return ponto is { } v
+                    ? (object?)new { x = v.X, y = v.Y, cancelado = false }
+                    : new { x = 0, y = 0, cancelado = true };
+            });
 
             // ── Tema ────────────────────────────────────────────────────────
             p.Sincrono("tema.obter", () => c.Tema.Dto());
@@ -98,7 +109,7 @@ namespace OrionAutomator.Ponte
             // ── Execucao ────────────────────────────────────────────────────
             p.Sincrono<ExecucaoReq>("execucao.iniciar", r =>
             {
-                c.Execucao.Iniciar(Conversor.Modelo(r.Fluxo));
+                c.Execucao.Iniciar(Conversor.Modelo(r.Fluxo), r.InicioId);
                 return null;
             });
             p.Sincrono("execucao.pausar", () => { c.Execucao.Pausar(); return null; });

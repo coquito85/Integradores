@@ -63,10 +63,10 @@ export const ehFim = (cat, no) => executor(cat, no) === "fluxo.fim";
 export const inicioDe = (f, cat) => f.nos.find((n) => ehInicio(cat, n)) ?? f.nos[0] ?? null;
 export const totalConexoes = (f) => f.nos.filter((n) => n.proximo && buscar(f, n.proximo)).length;
 
-/** Nos na ordem em que o motor executa (a partir do Inicio; para num ciclo). */
-export function cadeia(f, cat) {
+/** Nos na ordem em que o motor executa (a partir do Inicio ou de "desde"; para num ciclo). */
+export function cadeia(f, cat, desde = null) {
   const out = [], vistos = new Set();
-  let atual = inicioDe(f, cat);
+  let atual = desde ?? inicioDe(f, cat);
   while (atual && !vistos.has(atual.id)) { vistos.add(atual.id); out.push(atual); atual = buscar(f, atual.proximo); }
   return out;
 }
@@ -119,6 +119,27 @@ export function conectar(f, de, para) {
 // ── Texto do cartao ─────────────────────────────────────────────────────────────
 export const tituloNo = (def, no) => valor(no, "titulo").trim() || def?.rotulo || no.acao;
 
+/** Linha de baixo do cartao: a descricao digitada pelo usuario; se vazia, o resumo automatico do catalogo. */
+export const linhaNo = (def, no) => valor(no, "descricao").trim() || resumoNo(def, no);
+
+// ── Marcas do menu de contexto (ficam em valores com "_": o C# grava no XML e repassa sem mudar a ponte) ──
+const K_IGNORADO = "_ignorado", K_PAUSA = "_pausa";
+const ligado = (no, k) => valor(no, k).toLowerCase() === "true";
+export const ehIgnorado = (no) => ligado(no, K_IGNORADO);
+export const temPausa = (no) => ligado(no, K_PAUSA);
+export function alternarMarca(no, chave) {
+  if (ligado(no, chave)) delete no.valores[chave]; else no.valores[chave] = "True";
+}
+export const alternarIgnorado = (no) => alternarMarca(no, K_IGNORADO);
+export const alternarPausa = (no) => alternarMarca(no, K_PAUSA);
+
+/** Pares X/Y que o botao "Capturar posicao" preenche (descobertos pelo nome, igual ao C#: DefinicaoAcao.ParesCaptura). */
+const PARES = [["X", "Y", "Capturar posição"], ["DeX", "DeY", "Capturar origem"], ["ParaX", "ParaY", "Capturar destino"], ["AteX", "AteY", "Capturar fim"]];
+export function paresCaptura(def) {
+  const real = (n) => def?.propriedades.find((p) => p.nome.toLowerCase() === n.toLowerCase())?.nome;
+  return PARES.map(([x, y, rotulo]) => ({ x: real(x), y: real(y), rotulo })).filter((p) => p.x && p.y);
+}
+
 /** Troca {Prop} pelo valor. Bool verdadeiro vira "Rotulo+", falso vira vazio (ex.: Ctrl+Enter). */
 export function resumoNo(def, no) {
   if (!def) return "ação desconhecida";
@@ -160,10 +181,11 @@ export function validar(p, v) {
 }
 
 /** Problemas dos nos que o motor vai executar: [{no, titulo, mensagem}]. Lista vazia = pode rodar. */
-export function problemas(f, cat) {
+export function problemas(f, cat, desde = null) {
   const lista = [];
-  if (!inicioDe(f, cat)) return [{ no: null, titulo: "Fluxo", mensagem: "O fluxo não tem nó de Início." }];
-  for (const no of cadeia(f, cat)) {
+  if (!desde && !inicioDe(f, cat)) return [{ no: null, titulo: "Fluxo", mensagem: "O fluxo não tem nó de Início." }];
+  for (const no of cadeia(f, cat, desde)) {
+    if (ehIgnorado(no)) continue;   // nos ignorados nao executam: nao precisam estar validos
     const def = cat.buscar(no.acao);
     if (!def) { lista.push({ no, titulo: no.acao, mensagem: `Ação '${no.acao}' não existe no catálogo.` }); continue; }
     for (const p of def.propriedades) {

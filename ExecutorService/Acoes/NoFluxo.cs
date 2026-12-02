@@ -25,6 +25,35 @@ namespace ExecutorService.Acoes
 
         public EstadoNo Estado { get; set; }
 
+        // As duas marcas do menu de contexto ficam em Valores ("_ignorado" / "_pausa"): assim o XML (.uax) e o DTO da
+        // ponte JS ja as levam sem mudar mais nada, e o editor (js/editor/modelo.js) usa as mesmas chaves.
+        public const string ChaveIgnorado = "_ignorado", ChavePausa = "_pausa";
+
+        /// <summary>"Ignorar": o motor pula o no e segue para o proximo.</summary>
+        public bool Ignorado
+        {
+            get => Bool(ChaveIgnorado);
+            set { if (value) Valores[ChaveIgnorado] = "True"; else Valores.Remove(ChaveIgnorado); }
+        }
+
+        /// <summary>"Adicionar ponto de pausa (F9)": o motor pausa ANTES de executar este no.</summary>
+        public bool PontoPausa
+        {
+            get => Bool(ChavePausa);
+            set { if (value) Valores[ChavePausa] = "True"; else Valores.Remove(ChavePausa); }
+        }
+
+        /// <summary>O que o cartao faz, em palavras do usuario (ex.: "clicar no botao Enter"). Fica em Valores["descricao"].</summary>
+        public string Descricao => Texto("descricao").Trim();
+
+        /// <summary>Copia o no (novo Id, sem conexao de saida). Usado por Duplicar e Colar.</summary>
+        public NoFluxo Clonar(Point novaPosicao)
+        {
+            var copia = new NoFluxo { AcaoId = AcaoId, Posicao = novaPosicao };
+            foreach (var v in Valores) copia.Valores[v.Key] = v.Value;
+            return copia;
+        }
+
         public static NoFluxo Criar(DefinicaoAcao def, Point posicao)
         {
             var no = new NoFluxo { AcaoId = def.Id, Posicao = posicao };
@@ -52,5 +81,5 @@ namespace ExecutorService.Acoes
     }
 
     /// <summary>Fluxo em memoria: nos + id do no inicial. Salvo como XML (extensao .uax, a mesma do gerenciador).</summary>
-   
+
 }

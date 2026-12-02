@@ -105,13 +105,15 @@ export function instalar(receber) {
     "chat.abrir": () => ({ mensagem: "O assistente de IA ainda não foi conectado nesta versão." }),
     "nuvem.acao": () => ({ mensagem: "Integração de nuvem ainda não configurada neste projeto." }),
     "fluxos.pip": () => ({ mensagem: "Execução em Picture in Picture ainda não foi implementada." }),
+    "captura.posicao": () => ({ x: 200 + Math.round(Math.random() * 800), y: 150 + Math.round(Math.random() * 500) }),
     "execucao.estado": () => ({ emExecucao: !!execTimer, pausado }),
     "execucao.pausar": () => { pausado = true; emitir("execucao.estado", { emExecucao: true, pausado }); return null; },
     "execucao.retomar": () => { pausado = false; emitir("execucao.estado", { emExecucao: true, pausado }); return null; },
     "execucao.parar": () => { fim("⛔ Execução interrompida pelo usuário."); return null; },
-    "execucao.iniciar": ({ fluxo }) => {
+    "execucao.iniciar": ({ fluxo, inicioId }) => {
       const ordem = []; const m = new Map(fluxo.nos.map((n) => [n.id, n]));
-      for (let n = fluxo.nos.find((x) => x.acao === "inicio"); n && !ordem.includes(n); n = m.get(n.proximo)) ordem.push(n);
+      for (let n = inicioId ? m.get(inicioId) : fluxo.nos.find((x) => x.acao === "inicio"); n && !ordem.includes(n); n = m.get(n.proximo))
+        if (!/true/i.test(n.valores?._ignorado ?? "")) ordem.push(n);
       let i = 0; pausado = false;
       const hora = () => new Date().toTimeString().slice(0, 8);
       const log = (mensagem) => emitir("execucao.log", { mensagem, hora: hora() });

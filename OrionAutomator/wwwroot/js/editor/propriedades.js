@@ -2,13 +2,14 @@
 import { h } from "../util.js";
 import { icone } from "../icones.js";
 import { chamar } from "../bridge.js";
-import { falhou } from "../ui.js";
-import { valor, definirValor, validar, tituloNo } from "./modelo.js";
+import { falhou, toast } from "../ui.js";
+import { valor, definirValor, validar, tituloNo, paresCaptura } from "./modelo.js";
 
 export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura }) {
   const corpo = h("div", { class: "ed-painel-corpo" });
+  const acoes = h("div", { class: "prop-acoes oculto" });
   const rodape = h("div", { class: "ed-rodape-prop" }, "Selecione um nó para editar.");
-  const raiz = h("div", { class: "ed-painel" }, h("div", { class: "ed-painel-titulo" }, "Propriedades"), corpo, rodape);
+  const raiz = h("div", { class: "ed-painel" }, h("div", { class: "ed-painel-titulo" }, "Propriedades"), corpo, acoes, rodape);
 
   let no = null;
 
@@ -60,9 +61,32 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura }) {
         erro));
   }
 
+  /** "Capturar posicao": o C# minimiza a janela, espera o clique do usuario e devolve {x,y} (ou {cancelado:true}). */
+  async function capturar(par) {
+    try {
+      const r = await chamar("captura.posicao");
+      if (!r || r.cancelado) return;
+      definirValor(no, par.x, String(r.x));
+      definirValor(no, par.y, String(r.y));
+      aoAlterar(no);
+      mostrar(no);
+      toast(`Posição capturada: X ${r.x}, Y ${r.y}`, "ok", 2600);
+    } catch (e) { falhou(e); }
+  }
+
+  function desenharAcoes(def) {
+    acoes.replaceChildren();
+    const pares = def ? paresCaptura(def) : [];
+    acoes.classList.toggle("oculto", !pares.length);
+    for (const par of pares)
+      acoes.append(h("button", { class: "btn primario", disabled: somenteLeitura(), onclick: () => capturar(par),
+        title: "Minimiza o Orion; clique no ponto desejado da tela (Esc cancela)." }, icone("alvo", 16), par.rotulo));
+  }
+
   function mostrar(n) {
     no = n;
     corpo.replaceChildren();
+    desenharAcoes(null);
     if (!no) {
       corpo.append(h("div", { class: "prop-vazio" }, "Nenhum nó selecionado.\nClique em um nó do fluxo para editar suas propriedades."));
       rodape.textContent = "Selecione um nó para editar.";
@@ -85,9 +109,16 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura }) {
     for (const [nome, props] of grupos)
       corpo.append(h("div", { class: "prop-grupo", style: { "--cor": def.cor } }, h("h3", null, nome), props.map((p) => campo(p, def))));
 
+    desenharAcoes(def);
     rodape.textContent = def.descricao || def.rotulo;
   }
 
+  /** "Propriedades" do menu de contexto: leva o foco ao primeiro campo do painel. */
+  function focar() {
+    corpo.scrollTop = 0;
+    corpo.querySelector("input:not([type=checkbox]), select, textarea")?.focus();
+  }
+
   mostrar(null);
-  return { el: raiz, mostrar };
+  return { el: raiz, mostrar, focar };
 }

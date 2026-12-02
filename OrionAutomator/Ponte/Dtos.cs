@@ -52,5 +52,6 @@ namespace OrionAutomator.Ponte
     public sealed record SujoReq(bool Sujo);
     public sealed record UrlReq(string Url);
     public sealed record ArquivoReq(string? Filtro, string? Titulo);
-    public sealed record ExecucaoReq(FluxoDto Fluxo);
+    /// <summary>InicioId = "Executar a partir daqui" (null = desde o Início).</summary>
+    public sealed record ExecucaoReq(FluxoDto Fluxo, string? InicioId = null);
 }

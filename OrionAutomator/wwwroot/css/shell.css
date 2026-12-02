@@ -127,3 +127,9 @@
 .menu button.perigo { color: var(--perigo); }
 .menu button.perigo:hover:not(:disabled) { background: var(--perigo-suave); color: var(--perigo-hover); }
 .menu hr { border: 0; border-top: 1px solid var(--borda); margin: 5px 4px; }
+
+.menu-cab { padding: 6px 10px 5px; font-size: 12px; font-weight: 700; color: var(--texto-secundario); border-bottom: 1px solid var(--borda); margin-bottom: 4px; }
+.menu-sem-icone { width: 16px; height: 16px; flex: none; }
+.menu-atalho { margin-left: auto; padding-left: 24px; font-size: 12px; color: var(--texto-desabilitado); }
+.menu button:hover:not(:disabled) .menu-atalho { color: inherit; }
+.menu { min-width: 250px; }

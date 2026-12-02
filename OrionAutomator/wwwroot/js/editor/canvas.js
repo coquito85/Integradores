@@ -1,10 +1,15 @@
 // Canvas do editor em SVG: nos, ligacoes, pan/zoom, arrastar, ligar pela porta de saida, soltar acoes do catalogo.
 import { limitar } from "../util.js";
 import { LARGURA as W, ALTURA as H, GRADE, buscar, novoNo, conectarAoFim, excluir, organizarVertical,
-         podeConectar, conectar, tituloNo, resumoNo, ehInicio, ehFim } from "./modelo.js";
+         podeConectar, conectar, tituloNo, linhaNo, ehInicio, ehFim, ehIgnorado, temPausa,
+         alternarIgnorado, alternarPausa } from "./modelo.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const ZMIN = 0.25, ZMAX = 3;
+
+/** Area de transferencia do editor (so em memoria: o WebView2 nega a permissao do clipboard do sistema). */
+let areaTransf = null;
+export const temAreaTransf = () => !!areaTransf;
 
 /** Acao que esta sendo arrastada do catalogo (dragover nao deixa ler dataTransfer). */
 export const arrasto = { id: null };
@@ -36,7 +41,7 @@ function ajustar(txt, fonte, max) {
 export class Canvas {
   /**
    * o = { catalogo(): cat, fluxo(): fluxo|null, somenteLeitura(): bool,
-   *       aoSelecionar(no|null), aoAlterar(), aoAviso(msg), aoVista(zoom) }
+   *       aoSelecionar(no|null), aoAlterar(), aoAviso(msg), aoVista(zoom), aoMenu(no|null, x, y) }
    */
   constructor(host, o) {
     this.host = host; this.o = o;
@@ -71,6 +76,13 @@ export class Canvas {
     this.svg.addEventListener("pointermove", (e) => this.#mover(e));
     this.svg.addEventListener("pointerup", (e) => this.#soltar(e));
     this.svg.addEventListener("pointercancel", (e) => this.#soltar(e, true));
+    this.svg.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      const g = e.target.closest?.(".no");
+      host.focus({ preventScroll: true });
+      if (g) this.selecionar(g.dataset.id);
+      this.o.aoMenu?.(g ? buscar(this.o.fluxo(), g.dataset.id) : null, e.clientX, e.clientY);
+    });
     this.svg.addEventListener("wheel", (e) => this.#roda(e), { passive: false });
     this.svg.addEventListener("dblclick", (e) => { if (e.target === this.svg || e.target === this.fina || e.target === this.forte) this.ajustarVista(); });
     host.addEventListener("keydown", (e) => this.#tecla(e));
@@ -183,6 +195,53 @@ export class Canvas {
     this.selecionar(null); this.render(); this.o.aoAlterar();
   }
 
+  // ── Menu de contexto: duplicar, copiar, colar, ignorar, ponto de pausa ──────────
+  #criarDe(acao, valores, pos) {
+    const f = this.o.fluxo(), cat = this.o.catalogo();
+    const def = cat.buscar(acao);
+    if (!f || !def || this.o.somenteLeitura()) return null;
+    const no = novoNo(def, Math.round(pos.x / GRADE) * GRADE, Math.round(pos.y / GRADE) * GRADE);
+    no.valores = { ...valores };
+    f.nos.push(no);
+    conectarAoFim(f, no, cat);   // como adicionar(): entra no fim da sequencia
+    this.selecionar(no.id);
+    this.render();
+    this.mostrarNo(no);
+    this.o.aoAlterar();
+    return no;
+  }
+
+  duplicar(no) {
+    if (!no || ehInicio(this.o.catalogo(), no)) return null;
+    return this.#criarDe(no.acao, no.valores, { x: no.x + W + GRADE * 2, y: no.y });
+  }
+
+  copiar(no) {
+    no ??= buscar(this.o.fluxo(), this.sel);
+    if (!no || ehInicio(this.o.catalogo(), no)) return false;
+    areaTransf = { acao: no.acao, valores: { ...no.valores } };
+    return true;
+  }
+
+  colar() {
+    if (!areaTransf) return null;
+    const base = buscar(this.o.fluxo(), this.sel);
+    const pos = base ? { x: base.x + W + GRADE * 2, y: base.y } : { x: 40, y: 40 };
+    return this.#criarDe(areaTransf.acao, areaTransf.valores, pos);
+  }
+
+  alternarIgnorado(no) {
+    no ??= buscar(this.o.fluxo(), this.sel);
+    if (!no || this.o.somenteLeitura() || ehInicio(this.o.catalogo(), no)) return;
+    alternarIgnorado(no); this.atualizarNo(no); this.o.aoAlterar();
+  }
+
+  alternarPausa(no) {
+    no ??= buscar(this.o.fluxo(), this.sel);
+    if (!no || this.o.somenteLeitura() || ehInicio(this.o.catalogo(), no)) return;
+    alternarPausa(no); this.atualizarNo(no); this.o.aoAlterar();
+  }
+
   organizar() {
     const f = this.o.fluxo();
     if (!f || this.o.somenteLeitura()) return;
@@ -227,14 +286,16 @@ export class Canvas {
     const inicio = ehInicio(cat, no), fim = ehFim(cat, no);
     const est = this.estado[no.id];
 
-    const g = svg("g", { class: `no ${no.id === this.sel ? "sel" : ""} ${est ? "est-" + est : ""}`, "data-id": no.id, transform: `translate(${no.x} ${no.y})` });
+    const ign = ehIgnorado(no), pausa = temPausa(no);
+    const g = svg("g", { class: `no ${no.id === this.sel ? "sel" : ""} ${est ? "est-" + est : ""} ${ign ? "ignorado" : ""}`, "data-id": no.id, transform: `translate(${no.x} ${no.y})` });
     g.append(
       svg("rect", { class: "corpo", width: W, height: H, rx: 7 }),
       svg("g", { "clip-path": "url(#clip-no)" }, svg("rect", { width: 5, height: H, fill: cor })),
       svg("rect", { x: 14, y: 15, width: 34, height: 34, rx: 8, style: `fill:color-mix(in srgb, ${cor} 20%, var(--fundo))` }),
       svg("text", { class: "emoji", x: 31, y: 33, "text-anchor": "middle", "dominant-baseline": "central" }, def?.icone || "❔"),
-      svg("text", { class: "titulo", x: 58, y: 29 }, ajustar(tituloNo(def, no), "700 13px 'Segoe UI', sans-serif", W - 58 - 12)),
-      svg("text", { class: "resumo", x: 58, y: 47 }, ajustar(resumoNo(def, no), "11px 'Segoe UI', sans-serif", W - 58 - 12)));
+      svg("text", { class: "titulo", x: 58, y: 29 }, ajustar(tituloNo(def, no), "700 13px 'Segoe UI', sans-serif", W - 58 - (pausa ? 26 : 12))),
+      svg("text", { class: "resumo", x: 58, y: 47 }, ajustar((ign ? "⊘ ignorado · " : "") + linhaNo(def, no), "11px 'Segoe UI', sans-serif", W - 58 - 12)));
+    if (pausa) g.append(svg("circle", { class: "marca-pausa", cx: W - 14, cy: 14, r: 5 }, svg("title", {}, "Ponto de pausa (F9)")));
     if (!inicio) g.append(svg("circle", { class: "porta", cx: W / 2, cy: 0, r: 5 }));
     if (!fim) g.append(svg("circle", { class: "porta saida", cx: W / 2, cy: H, r: 5 }), svg("circle", { class: "porta-area saida-hit", cx: W / 2, cy: H, r: 11 }));
     return g;
@@ -363,6 +424,8 @@ export class Canvas {
   #tecla(e) {
     if (e.code === "Space" && !e.repeat) { this.espaco = true; this.host.classList.add("pan-espaco"); e.preventDefault(); }
     else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); this.excluirSelecao(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); this.copiar(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); this.colar(); }
     else if (e.key === "Escape") this.selecionar(null);
   }
 }

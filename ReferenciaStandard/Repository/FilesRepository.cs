@@ -27,7 +27,7 @@ namespace ReferenciaStandard.Repository
 
         /// <summary>Le o XML padrao embutido. Devolve null se nao existir (veja UltimoErro).</summary>
         public static string LerEmbutido(string nome)
-        {
+         {
             try
             {
                 if (!NomeValido(nome)) throw new ArgumentException("Nome de configuracao invalido: " + nome);

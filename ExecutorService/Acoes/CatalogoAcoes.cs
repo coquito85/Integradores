@@ -1,5 +1,3 @@
-
-
 using ExecutorService.Tema;
 using ReferenciaStandard.Entidades;
 using ReferenciaStandard.Helpers;
@@ -74,6 +72,28 @@ namespace ExecutorService.Acoes
         public DefinicaoPropriedade? Propriedade(string nome) =>
             Propriedades.FirstOrDefault(p => string.Equals(p.Nome, nome, StringComparison.OrdinalIgnoreCase));
 
+        /// <summary>
+        /// Pares de campos (X,Y) que o botao "Capturar posicao" sabe preencher. Descoberto pelo NOME das propriedades,
+        /// entao qualquer acao nova do Acoes.xml que use X/Y, DeX/DeY, ParaX/ParaY ou AteX/AteY ganha o botao sozinha.
+        /// </summary>
+        public IReadOnlyList<ParCaptura> ParesCaptura
+        {
+            get
+            {
+                var lista = new List<ParCaptura>();
+                foreach (var (x, y, rotulo) in new[]
+                {
+                    ("X", "Y", "Capturar posição"), ("DeX", "DeY", "Capturar origem"),
+                    ("ParaX", "ParaY", "Capturar destino"), ("AteX", "AteY", "Capturar fim")
+                })
+                    if (Propriedade(x) != null && Propriedade(y) != null) lista.Add(new ParCaptura(x, y, rotulo));
+                return lista;
+            }
+        }
+
+        /// <summary>Linha de baixo do cartao: a descricao digitada pelo usuario; se vazia, o resumo automatico do Acoes.xml.</summary>
+        public string LinhaDescricao(NoFluxo no) => no.Descricao.Length > 0 ? no.Descricao : FormatarResumo(no);
+
         /// <summary>Troca {Propriedade} pelo valor. Bool verdadeiro vira "Rotulo+", falso vira vazio (ex.: Ctrl+Enter).</summary>
         public string FormatarResumo(NoFluxo no)
         {
@@ -88,6 +108,9 @@ namespace ExecutorService.Acoes
             }).Trim();
         }
     }
+
+    /// <summary>Par de propriedades que o botao de captura preenche com a posicao clicada na tela.</summary>
+    public sealed record ParCaptura(string CampoX, string CampoY, string Rotulo);
 
     /// <summary>Linha do catalogo: um subtitulo (Grupo) ou uma acao.</summary>
     public sealed class ItemCatalogo
@@ -181,8 +204,22 @@ namespace ExecutorService.Acoes
             // propriedades comuns a toda acao (sobrescreviveis no XML com o mesmo nome)
             def.Propriedades.Add(new DefinicaoPropriedade
             {
-                Nome = "titulo", Rotulo = "Nome do card", Tipo = TipoPropriedade.Texto,
-                Padrao = def.Rotulo, Categoria = "Geral", Descricao = "Título mostrado no cartão do fluxo."
+                Nome = "titulo",
+                Rotulo = "Nome do card",
+                Tipo = TipoPropriedade.Texto,
+                Padrao = def.Rotulo,
+                Categoria = "Geral",
+                Descricao = "Título mostrado no cartão do fluxo."
+            });
+
+            def.Propriedades.Add(new DefinicaoPropriedade
+            {
+                Nome = "descricao",
+                Rotulo = "Descrição do card",
+                Tipo = TipoPropriedade.Texto,
+                Padrao = "",
+                Categoria = "Geral",
+                Descricao = "O que este cartão faz (ex.: clicar no botão Enter). Aparece abaixo do nome no cartão."
             });
 
             foreach (var p in a.Propriedades)
@@ -196,8 +233,12 @@ namespace ExecutorService.Acoes
             if (def.Propriedade("emErro") == null && def.Executor.Length > 0)
                 def.Propriedades.Add(new DefinicaoPropriedade
                 {
-                    Nome = "emErro", Rotulo = "Em caso de erro", Tipo = TipoPropriedade.Lista,
-                    Opcoes = new[] { "Stop", "Continue", "Retry" }, Padrao = "Stop", Categoria = "Geral",
+                    Nome = "emErro",
+                    Rotulo = "Em caso de erro",
+                    Tipo = TipoPropriedade.Lista,
+                    Opcoes = new[] { "Stop", "Continue", "Retry" },
+                    Padrao = "Stop",
+                    Categoria = "Geral",
                     Descricao = "Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."
                 });
 

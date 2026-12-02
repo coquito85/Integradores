@@ -102,3 +102,13 @@
 .ed-status .estado.exec { color: var(--aviso); }
 .ed-status .estado.pausa { color: var(--aviso); }
 .ed-status .direita { margin-left: auto; font-family: var(--fonte-mono); }
+
+/* cartao: ignorado e ponto de pausa */
+.no.ignorado { opacity: .5; }
+.no.ignorado .corpo { stroke-dasharray: 5 4; }
+.no .marca-pausa { fill: var(--perigo); stroke: var(--superficie-alt); stroke-width: 2; }
+
+/* botao "Capturar posicao" fixo acima do rodape do painel de propriedades */
+.ed-painel .prop-acoes { flex: none; display: grid; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--borda); background: var(--superficie); }
+.ed-painel .prop-acoes .btn { width: 100%; }
+.ed-painel .prop-acoes.oculto { display: none; }

@@ -4,11 +4,11 @@ import { chamar, ouvir } from "../bridge.js";
 import { app, permitido, onApp } from "../estado.js";
 import { h, limitar } from "../util.js";
 import { icone } from "../icones.js";
-import { toast, falhou, confirmar } from "../ui.js";
-import { Canvas } from "../editor/canvas.js";
+import { toast, falhou, confirmar, menu } from "../ui.js";
+import { Canvas, temAreaTransf } from "../editor/canvas.js";
 import { criarCatalogo } from "../editor/catalogo.js";
 import { criarPropriedades } from "../editor/propriedades.js";
-import { novoFluxo, normalizar, serializar, totalConexoes, problemas, tituloNo } from "../editor/modelo.js";
+import { novoFluxo, normalizar, serializar, totalConexoes, problemas, tituloNo, ehInicio, ehIgnorado, temPausa } from "../editor/modelo.js";
 
 const pref = (k, p) => { try { return Number(localStorage.getItem("orion." + k)) || p; } catch { return p; } };
 const gravarPref = (k, v) => { try { localStorage.setItem("orion." + k, String(Math.round(v))); } catch { /* sem storage */ } };
@@ -67,6 +67,7 @@ export default {
       aoSelecionar: (no) => props.mostrar(no),
       aoAlterar: () => { marcarSujo(); atualizarStatus(); },
       aoAviso: (m) => log(m, "aviso"),
+      aoMenu: (no, x, y) => menuContexto(no, x, y),
       aoVista: (z) => { zoomAtual = z; lblZoom.textContent = Math.round(z * 100) + "%"; },
     });
 
@@ -221,10 +222,12 @@ export default {
     }
 
     // ── Execucao ───────────────────────────────────────────────────────────
-    async function executar() {
+    /** inicioId = "Executar a partir daqui" (null = desde o Inicio). */
+    async function executar(inicioId = null) {
       if (!fluxo || exec.emExecucao) return;
 
-      const lista = problemas(fluxo, cat());
+      const desde = inicioId ? fluxo.nos.find((n) => n.id === inicioId) ?? null : null;
+      const lista = problemas(fluxo, cat(), desde);
       if (lista.length) {
         log(`❌ O fluxo tem ${lista.length} problema(s) e não foi executado:`, "erro");
         for (const p of lista) log(`   • ${p.titulo}: ${p.mensagem}`, "erro");
@@ -233,7 +236,31 @@ export default {
       }
 
       canvas.limparEstados();
-      try { await chamar("execucao.iniciar", { fluxo: serializar(fluxo) }); } catch (e) { falhou(e); }
+      try { await chamar("execucao.iniciar", { fluxo: serializar(fluxo), inicioId }); } catch (e) { falhou(e); }
+    }
+
+    // ── Menu de clique direito no cartao ───────────────────────────────────
+    function menuContexto(no, x, y) {
+      const colar = { texto: "Colar", icone: "colar", atalho: "Ctrl+V", desabilitado: ro() || !temAreaTransf(), aoClicar: () => canvas.colar() };
+      if (!no) return menu(x, y, [colar]);   // clique no fundo: so Colar
+
+      const def = cat().buscar(no.acao);
+      const inicio = ehInicio(cat(), no);
+      const travado = ro();
+      menu(x, y, [
+        { cabecalho: tituloNo(def, no) },
+        { texto: "Duplicar", icone: "duplicar", desabilitado: travado || inicio, aoClicar: () => canvas.duplicar(no) },
+        { texto: ehIgnorado(no) ? "Reativar" : "Ignorar", icone: "ignorar", desabilitado: travado || inicio, dica: "Nó ignorado é pulado na execução.", aoClicar: () => canvas.alternarIgnorado(no) },
+        { texto: (temPausa(no) ? "Remover ponto de pausa" : "Adicionar ponto de pausa") + " (F9)", icone: "ponto", desabilitado: travado || inicio, aoClicar: () => canvas.alternarPausa(no) },
+        { texto: "Executar a partir daqui", icone: "play", desabilitado: travado || !fluxo, aoClicar: () => executar(no.id) },
+        "-",
+        { texto: "Propriedades", icone: "engrenagem", aoClicar: () => { canvas.selecionar(no.id); props.focar(); } },
+        "-",
+        { texto: "Copiar", icone: "copiar", atalho: "Ctrl+C", desabilitado: inicio, aoClicar: () => canvas.copiar(no) },
+        colar,
+        "-",
+        { texto: "Excluir", icone: "lixeira", perigo: true, desabilitado: travado || inicio, aoClicar: () => { canvas.selecionar(no.id); canvas.excluirSelecao(); } },
+      ]);
     }
 
     async function alternarPausa() {
@@ -261,6 +288,7 @@ export default {
       else if (ctrl && k === "o") { e.preventDefault(); escolherEAbrir(); }
       else if (ctrl && k === "0") { e.preventDefault(); canvas.zoom100(); }
       else if (e.key === "F5") { e.preventDefault(); e.shiftKey ? chamar("execucao.parar").catch(falhou) : executar(); }
+      else if (e.key === "F9") { e.preventDefault(); canvas.alternarPausa(); }
       else if (e.key === "F6") { e.preventDefault(); if (exec.emExecucao) alternarPausa(); }
     });
 

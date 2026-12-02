@@ -1,4 +1,3 @@
-
 using OrionAutomator.Ponte;
 using OrionAutomator.Servicos;
 
@@ -24,6 +23,7 @@ namespace OrionAutomator.App
         private readonly ServicoCatalogo _catalogo = new();
         private readonly ServicoFluxos _fluxos;
         private readonly ServicoExecucao _execucao;
+        private readonly ServicoCaptura _captura = new();
         private readonly System.Windows.Forms.Timer _tmrRegras = new();
 
         private bool _sujo;
@@ -87,10 +87,7 @@ namespace OrionAutomator.App
 #endif
 
             // https://app.orion/  →  pasta wwwroot (ORION_WWWROOT aponta para a pasta do fonte durante o desenvolvimento)
-            string? dev = Environment.GetEnvironmentVariable("ORION_WWWROOT");
-            string raiz = !string.IsNullOrWhiteSpace(dev) && Directory.Exists(dev)
-                ? dev
-                : Path.Combine(AppContext.BaseDirectory, "wwwroot");
+            string raiz = ResolverWwwroot();
             core.SetVirtualHostNameToFolderMapping(Hospedagem.Host, raiz, CoreWebView2HostResourceAccessKind.DenyCors);
 
             // a janela nao e um navegador: nada fora da interface carrega aqui
@@ -111,10 +108,37 @@ namespace OrionAutomator.App
                 Catalogo = _catalogo,
                 Fluxos = _fluxos,
                 Execucao = _execucao,
-                DefinirSujo = v => _sujo = v
+                DefinirSujo = v => _sujo = v,
+                Captura = _captura,
+                Janela = this
             });
 
             core.Navigate(Hospedagem.UrlInicial);
+        }
+
+        /// <summary>
+        /// Acha a pasta da interface (a que tem index.html). Ordem: ORION_WWWROOT, wwwroot ao lado do .exe e, em
+        /// desenvolvimento, wwwroot do fonte (sobe a partir de bin\Debug\...). Sem ela o WebView2 falha com 0x80070003.
+        /// </summary>
+        private static string ResolverWwwroot()
+        {
+            var tentativas = new List<string>();
+            string? dev = Environment.GetEnvironmentVariable("ORION_WWWROOT");
+            if (!string.IsNullOrWhiteSpace(dev)) tentativas.Add(Path.GetFullPath(dev));
+            tentativas.Add(Path.Combine(AppContext.BaseDirectory, "wwwroot"));
+
+            var pasta = new DirectoryInfo(AppContext.BaseDirectory);
+            for (int i = 0; i < 6 && pasta.Parent != null; i++)
+            {
+                pasta = pasta.Parent;
+                tentativas.Add(Path.Combine(pasta.FullName, "wwwroot"));
+            }
+
+            foreach (var t in tentativas)
+                if (File.Exists(Path.Combine(t, "index.html"))) return t;
+
+            throw new DirectoryNotFoundException(
+                "A pasta da interface (wwwroot, com index.html) não foi encontrada. Procurei em:\n" + string.Join("\n", tentativas));
         }
 
         private static bool EhInterno(string uri) =>

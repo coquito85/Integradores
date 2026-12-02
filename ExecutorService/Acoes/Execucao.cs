@@ -250,7 +250,8 @@ namespace ExecutorService.Acoes
         public void Retomar() { if (EmExecucao && _pausado) { _pausado = false; Log?.Invoke("▶ Execução retomada."); EstadoMudou?.Invoke(); } }
         public void Parar() { if (EmExecucao) { _cts?.Cancel(); _pausado = false; } }
 
-        public async Task ExecutarAsync(ModeloFluxo modelo, CatalogoAcoes catalogo, RegistroExecutores registro, AutoItController autoIt)
+        /// <param name="inicioId">Null = comeca no "Início". Informado = "Executar a partir daqui" (comeca neste no).</param>
+        public async Task ExecutarAsync(ModeloFluxo modelo, CatalogoAcoes catalogo, RegistroExecutores registro, AutoItController autoIt, string? inicioId = null)
         {
             if (EmExecucao) return;
             EmExecucao = true;
@@ -265,8 +266,17 @@ namespace ExecutorService.Acoes
 
             try
             {
-                var atual = EncontrarInicio(modelo, catalogo);
-                if (atual == null) throw new Exception("O fluxo não tem nó de Início.");
+                NoFluxo? atual;
+                if (inicioId != null)
+                {
+                    atual = modelo.Buscar(inicioId) ?? throw new Exception("O nó escolhido para iniciar não existe mais no fluxo.");
+                    Log?.Invoke($"▶ A partir de '{atual.Titulo(catalogo.Buscar(atual.AcaoId))}'");
+                }
+                else
+                {
+                    atual = EncontrarInicio(modelo, catalogo);
+                    if (atual == null) throw new Exception("O fluxo não tem nó de Início.");
+                }
 
                 var visitados = new HashSet<string>();
                 while (atual != null)
@@ -279,6 +289,22 @@ namespace ExecutorService.Acoes
 
                     var def = catalogo.Buscar(atual.AcaoId)
                         ?? throw new Exception($"Ação '{atual.AcaoId}' não existe no catálogo (Acoes.xml).");
+
+                    if (atual.Ignorado)
+                    {
+                        Log?.Invoke($"⊘ {atual.Titulo(def)} (ignorado)");
+                        atual = modelo.Buscar(atual.ProximoId);
+                        continue;
+                    }
+
+                    if (atual.PontoPausa && atual.Id != inicioId)
+                    {
+                        _pausado = true;
+                        Log?.Invoke($"⏸ Ponto de pausa em '{atual.Titulo(def)}'. Use Retomar para continuar.");
+                        EstadoMudou?.Invoke();
+                        while (_pausado) await Task.Delay(100, ct);
+                    }
+
                     var executor = registro.Buscar(def.Executor)
                         ?? throw new Exception($"'{def.Rotulo}': executor '{def.Executor}' não está registrado.");
 

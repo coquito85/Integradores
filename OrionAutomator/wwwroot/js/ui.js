@@ -50,16 +50,17 @@ export function confirmar({ titulo, mensagem, ok = "Confirmar", cancelar = "Canc
 }
 
 // ── Menu de contexto ──────────────────────────────────────────────────────────
-/** menu(x, y, [{texto, icone?, aoClicar, desabilitado?, perigo?, dica?} | "-"]) */
+/** menu(x, y, [{texto, icone?, atalho?, aoClicar, desabilitado?, perigo?, dica?} | {cabecalho} | "-"]) */
 export function menu(x, y, itens) {
   document.querySelector(".menu")?.remove();
 
   const el = h("div", { class: "menu", role: "menu" }, itens.map((i) => {
     if (i === "-") return h("hr");
+    if (i.cabecalho != null) return h("div", { class: "menu-cab" }, i.cabecalho);
     return h("button", {
       role: "menuitem", class: i.perigo ? "perigo" : "", disabled: !!i.desabilitado, title: i.dica || "",
       onclick: () => { fechar(); i.aoClicar?.(); },
-    }, i.icone ? icone(i.icone, 16) : null, i.texto);
+    }, i.icone ? icone(i.icone, 16) : h("span", { class: "menu-sem-icone" }), i.texto, i.atalho ? h("span", { class: "menu-atalho" }, i.atalho) : null);
   }));
 
   const fechar = () => { el.remove(); document.removeEventListener("pointerdown", fora, true); document.removeEventListener("keydown", tecla, true); window.removeEventListener("blur", fechar); };

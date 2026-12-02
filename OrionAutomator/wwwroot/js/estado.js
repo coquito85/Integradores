@@ -25,7 +25,7 @@ export function emitApp(evento, dados) {
 /** Acrescenta `porId` ao catalogo (acao.id → definicao) e `acoes` (lista plana). */
 export function indexarCatalogo(cat) {
   const porId = new Map();
-  for (const c of cat.categorias) for (const i of c.itens) if (i.acao) porId.set(i.acao.id.toLowerCase(), i.acao);
+  for (const c of cat.categorias) for (const i of c.itens) if (i.acao) { garantirDescricao(i.acao); porId.set(i.acao.id.toLowerCase(), i.acao); }
   cat.porId = porId;
   cat.buscar = (id) => porId.get(String(id ?? "").toLowerCase()) ?? null;
   cat.porExecutor = (exec) => [...porId.values()].find((a) => a.executor === exec) ?? null;
@@ -36,4 +36,16 @@ export function indexarCatalogo(cat) {
 export function permitido(funcionalidade) {
   const p = app.regras?.permissoes?.[funcionalidade];
   return { ok: p ? p.ok : true, motivo: p?.motivo || "" };
+}
+
+/** Toda acao tem "Descricao do card" logo apos o titulo (o C# ja envia; isto cobre catalogo antigo e o mock). */
+function garantirDescricao(acao) {
+  const props = acao.propriedades;
+  if (props.some((p) => p.nome.toLowerCase() === "descricao")) return;
+  const i = props.findIndex((p) => p.nome.toLowerCase() === "titulo");
+  props.splice(i + 1, 0, {
+    nome: "descricao", rotulo: "Descrição do card", tipo: "texto", padrao: "", opcoes: [], min: null, max: null,
+    categoria: i >= 0 ? props[i].categoria : "Geral", filtro: "", obrigatorio: false,
+    descricao: "O que este cartão faz (ex.: clicar no botão Enter). Aparece abaixo do nome no cartão.",
+  });
 }
