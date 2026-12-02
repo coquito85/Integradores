@@ -8,6 +8,7 @@ using System.Reflection;
 using Newtonsoft.Json.Linq;
 using ReferenciaFactory.Classes;
 using GenerateJS.Gerenciador;
+using System.Globalization;
 
 namespace GenerateJS.Classes
 {
@@ -457,8 +458,8 @@ namespace GenerateJS.Classes
         {
             if (v is null) return null;
             if (v is decimal d) return d;
-            return decimal.TryParse(Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture),
-                System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : null;
+            return decimal.TryParse(Convert.ToString(v, CultureInfo.InvariantCulture),
+                NumberStyles.Number, CultureInfo.InvariantCulture, out var r) ? r : null;
         }
 
         // Guarda cada licenca vista no computador (uma linha por licenca distinta). Nunca derruba a importacao.

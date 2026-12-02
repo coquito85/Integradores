@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Acoes de MOUSE do catalogo (categoria "Teclado / Mouse").
+  Uso 1 (recomendado p/ testar): salvar como  Config\Acoes.xml  ao lado do .exe  -> mescla por "nome" com o embutido.
+  Uso 2 (definitivo): substituir as <Acao> de mouse dentro de ReferenciaStandard\Resources\OrionAutomator\Acoes.xml.
+  Os nomes das propriedades (X, Y, posVar, botao, cliques, velocidade, janelaAlvo, DeX, DeY, ParaX, ParaY,
+  AteX, AteY, direcao) sao os lidos pelo MouseExecutor; nao renomear sem ajustar o executor.
+  Sem "cor": herda a cor da categoria ja existente.
+-->
+<Acoes versao="1">
+	<Categoria nome="Teclado / Mouse">
+
+		<!-- ═══ Clique ═══════════════════════════════════════════════════════ -->
+		<Acao nome="clique" rotulo="Clique" icone="◉" executor="mouse.clique"
+			  resumo="Clique ({botao}) em X:{X} Y:{Y}"
+			  descricao="Move o mouse até a posição e clica (1 a 10 cliques, botão esquerdo, direito ou meio).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Clique do Mouse" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="posVar" rotulo="Posição de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável com a posição no formato 'X,Y'. Se preenchida, substitui X e Y."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de clicar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="X" rotulo="X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal na tela, em pixels."/>
+			<Propriedade nome="Y" rotulo="Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical na tela, em pixels."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="20" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Velocidade do movimento do mouse: 1 = mais rápido, 100 = mais lento."/>
+			<Propriedade nome="botao" rotulo="Botão" tipo="lista" opcoes="Esquerdo|Direito|Meio" padrao="Esquerdo" categoria="2 - Ação/Posição"
+						 descricao="Botão do mouse usado no clique."/>
+			<Propriedade nome="cliques" rotulo="Número de cliques" tipo="int" padrao="1" min="1" max="10" categoria="2 - Ação/Posição"
+						 descricao="1 = clique simples, 2 = duplo clique, etc."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Mover ════════════════════════════════════════════════════════ -->
+		<Acao nome="mover" rotulo="Mover" icone="➤" executor="mouse.mover"
+			  resumo="Mover para X:{X} Y:{Y}"
+			  descricao="Move o cursor do mouse até a posição, sem clicar.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Mover Mouse" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="posVar" rotulo="Posição de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável com a posição no formato 'X,Y'. Se preenchida, substitui X e Y."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de mover. Vazio = não troca de janela."/>
+
+			<Propriedade nome="X" rotulo="X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal na tela, em pixels."/>
+			<Propriedade nome="Y" rotulo="Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical na tela, em pixels."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="10" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Velocidade do movimento: 1 = mais rápido, 100 = mais lento."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Arrastar ═════════════════════════════════════════════════════ -->
+		<Acao nome="arrastar" rotulo="Arrastar" icone="⇄" executor="mouse.arrastar"
+			  resumo="De X:{DeX} Y:{DeY} → X:{ParaX} Y:{ParaY}"
+			  descricao="Pressiona o botão esquerdo no ponto de origem, arrasta e solta no ponto de destino.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Arrastar Mouse" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de arrastar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="DeX" rotulo="De X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Origem"
+						 descricao="Coordenada horizontal onde o arrasto começa."/>
+			<Propriedade nome="DeY" rotulo="De Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Origem"
+						 descricao="Coordenada vertical onde o arrasto começa."/>
+
+			<Propriedade nome="ParaX" rotulo="Para X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Destino"
+						 descricao="Coordenada horizontal onde o botão é solto."/>
+			<Propriedade nome="ParaY" rotulo="Para Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Destino"
+						 descricao="Coordenada vertical onde o botão é solto."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="5" min="1" max="100" categoria="3 - Destino"
+						 descricao="Velocidade do arrasto: 1 = mais rápido, 100 = mais lento."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Scroll ═══════════════════════════════════════════════════════ -->
+		<Acao nome="scroll" rotulo="Scroll" icone="↕" executor="mouse.scroll"
+			  resumo="Scroll {direcao} ×{cliques} em X:{X} Y:{Y}"
+			  descricao="Posiciona o mouse e gira a roda (Down = para baixo, Up = para cima).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Scroll do Mouse" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="posVar" rotulo="Posição de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável com a posição no formato 'X,Y'. Se preenchida, substitui X e Y."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de rolar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="X" rotulo="X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal onde a roda será girada."/>
+			<Propriedade nome="Y" rotulo="Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical onde a roda será girada."/>
+			<Propriedade nome="direcao" rotulo="Direção" tipo="lista" opcoes="Down|Up" padrao="Down" categoria="2 - Ação/Posição"
+						 descricao="Down rola para baixo; Up rola para cima."/>
+			<Propriedade nome="cliques" rotulo="Quantidade de cliques da roda" tipo="int" padrao="3" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Quantos 'cliques' da roda serão enviados."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Selecionar palavra ═══════════════════════════════════════════ -->
+		<Acao nome="palavra" rotulo="Selecionar palavra" icone="▣" executor="mouse.palavra"
+			  resumo="Duplo clique em X:{X} Y:{Y}"
+			  descricao="Dá um duplo clique na posição para selecionar a palavra sob o cursor.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Selecionar Palavra" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="posVar" rotulo="Posição de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável com a posição no formato 'X,Y'. Se preenchida, substitui X e Y."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de selecionar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="X" rotulo="X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal sobre a palavra."/>
+			<Propriedade nome="Y" rotulo="Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical sobre a palavra."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Selecionar texto ═════════════════════════════════════════════ -->
+		<Acao nome="texto" rotulo="Selecionar texto" icone="▤" executor="mouse.texto"
+			  resumo="De X:{DeX} Y:{DeY} até X:{AteX} Y:{AteY}"
+			  descricao="Seleciona um trecho de texto arrastando o mouse do ponto inicial ao final.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Selecionar Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de selecionar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="DeX" rotulo="De X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Início da seleção"
+						 descricao="Coordenada horizontal do início do texto."/>
+			<Propriedade nome="DeY" rotulo="De Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Início da seleção"
+						 descricao="Coordenada vertical do início do texto."/>
+
+			<Propriedade nome="AteX" rotulo="Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Fim da seleção"
+						 descricao="Coordenada horizontal do fim do texto."/>
+			<Propriedade nome="AteY" rotulo="Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Fim da seleção"
+						 descricao="Coordenada vertical do fim do texto."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="5" min="1" max="100" categoria="3 - Fim da seleção"
+						 descricao="Velocidade do arrasto: 1 = mais rápido, 100 = mais lento."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+	</Categoria>
+</Acoes>
