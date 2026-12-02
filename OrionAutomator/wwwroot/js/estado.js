@@ -42,10 +42,10 @@ export function permitido(funcionalidade) {
 function garantirDescricao(acao) {
   const props = acao.propriedades;
   if (props.some((p) => p.nome.toLowerCase() === "descricao")) return;
-  const i = props.findIndex((p) => p.nome.toLowerCase() === "titulo");
+  const i = props.findIndex((p) => p.nome.toLowerCase() === "titulo" || p.rotulo?.toLowerCase() === "nome do card");
   props.splice(i + 1, 0, {
     nome: "descricao", rotulo: "Descrição do card", tipo: "texto", padrao: "", opcoes: [], min: null, max: null,
-    categoria: i >= 0 ? props[i].categoria : "Geral", filtro: "", obrigatorio: false,
+    categoria: i >= 0 ? props[i].categoria : props[0]?.categoria ?? "Geral", filtro: "", obrigatorio: false,
     descricao: "O que este cartão faz (ex.: clicar no botão Enter). Aparece abaixo do nome no cartão.",
   });
 }

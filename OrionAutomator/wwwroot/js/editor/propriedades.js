@@ -5,6 +5,36 @@ import { chamar } from "../bridge.js";
 import { falhou, toast } from "../ui.js";
 import { valor, definirValor, validar, tituloNo, paresCaptura } from "./modelo.js";
 
+// ── Grupos (acordeao) ───────────────────────────────────────────────────────────
+// "1 - Geral" e "Geral" sao a MESMA secao: compara-se pelo nome sem o prefixo numerico e sem acentos.
+const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const baseDe = (cat) => semAcento(cat.replace(/^\s*\d+\s*-\s*/, "").trim());
+const numeroDe = (cat) => { const m = /^\s*(\d+)\s*-/.exec(cat); return m ? parseInt(m[1], 10) : null; };
+// como no NodePropertyAccordion do WinForms: so "Resolucao" nasce recolhida; categorias sem numero (catalogo novo) nascem abertas
+const ABERTAS = new Set(["geral", "acao/posicao", "saida"]);
+const abertos = new Map();   // base -> aberto? (lembra a escolha ao trocar de no)
+const estaAberto = (base, numerada) => abertos.get(base) ?? (!numerada || ABERTAS.has(base));
+
+/** Junta as propriedades por secao (mesclando variantes do nome), ordena e poe a Descricao logo apos o Nome do Card. */
+function agrupar(props) {
+  const mapa = new Map();
+  props.forEach((p, i) => {
+    const cat = (p.categoria || "Geral").trim();
+    const base = baseDe(cat), num = numeroDe(cat);
+    let g = mapa.get(base);
+    if (!g) mapa.set(base, g = { base, nome: cat, num, ordem: i, props: [] });
+    else if (g.num == null && num != null) { g.nome = cat; g.num = num; }   // prefere o nome numerado ("1 - Geral")
+    g.props.push(p);
+  });
+  const grupos = [...mapa.values()];
+  for (const g of grupos) {
+    const ti = g.props.findIndex((p) => p.nome.toLowerCase() === "titulo" || semAcento(p.rotulo) === "nome do card");
+    const di = g.props.findIndex((p) => p.nome.toLowerCase() === "descricao");
+    if (ti >= 0 && di >= 0 && di !== ti + 1) { const [d] = g.props.splice(di, 1); g.props.splice(g.props.findIndex((p) => p.nome.toLowerCase() === "titulo" || semAcento(p.rotulo) === "nome do card") + 1, 0, d); }
+  }
+  return grupos.sort((a, b) => (a.num ?? 1000 + a.ordem) - (b.num ?? 1000 + b.ordem));
+}
+
 export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura }) {
   const corpo = h("div", { class: "ed-painel-corpo" });
   const acoes = h("div", { class: "prop-acoes oculto" });
@@ -99,15 +129,21 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura }) {
     corpo.append(h("div", { class: "prop-cab-no", style: { "--cor": def.cor } },
       h("span", { class: "ic" }, def.icone), h("div", null, h("b", null, tituloNo(def, no)), h("span", null, def.descricao || def.rotulo))));
 
-    // agrupa por categoria da propriedade, mantendo a ordem do XML
-    const grupos = new Map();
-    for (const p of def.propriedades) {
-      const g = p.categoria || "Geral";
-      if (!grupos.has(g)) grupos.set(g, []);
-      grupos.get(g).push(p);
+    // agrupa por secao (mesclando "Geral" e "1 - Geral"); cada secao expande/recolhe e lembra o estado
+    for (const g of agrupar(def.propriedades)) {
+      const aberto = estaAberto(g.base, g.num != null);
+      const cab = h("button", { class: "prop-grupo-cab", type: "button", "aria-expanded": String(aberto) },
+        icone("chevron", 14), h("span", null, g.nome));
+      const grupo = h("section", { class: `prop-grupo ${aberto ? "" : "fechado"}`, style: { "--cor": def.cor } },
+        cab, h("div", { class: "prop-grupo-corpo" }, g.props.map((p) => campo(p, def))));
+      cab.addEventListener("click", () => {
+        const fechar = !grupo.classList.contains("fechado");
+        grupo.classList.toggle("fechado", fechar);
+        cab.setAttribute("aria-expanded", String(!fechar));
+        abertos.set(g.base, !fechar);
+      });
+      corpo.append(grupo);
     }
-    for (const [nome, props] of grupos)
-      corpo.append(h("div", { class: "prop-grupo", style: { "--cor": def.cor } }, h("h3", null, nome), props.map((p) => campo(p, def))));
 
     desenharAcoes(def);
     rodape.textContent = def.descricao || def.rotulo;

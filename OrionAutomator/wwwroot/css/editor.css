@@ -44,8 +44,14 @@
 .prop-cab-no .ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-family: "Segoe UI Emoji", sans-serif; background: color-mix(in srgb, var(--cor) 18%, var(--fundo)); color: var(--cor); }
 .prop-cab-no b { display: block; line-height: 1.2; }
 .prop-cab-no span { font-size: 12px; color: var(--texto-secundario); }
-.prop-grupo { padding: 12px 14px 4px; }
-.prop-grupo h3 { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--cor); margin-bottom: 10px; }
+.prop-grupo { border-bottom: 1px solid var(--borda); }
+.prop-grupo-cab { display: flex; align-items: center; gap: 6px; width: 100%; padding: 10px 14px; background: none; border: 0; text-align: left;
+  font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--cor); cursor: pointer; }
+.prop-grupo-cab:hover { background: color-mix(in srgb, var(--cor) 8%, transparent); }
+.prop-grupo-cab svg { flex: none; transition: transform .15s; }
+.prop-grupo.fechado .prop-grupo-cab svg { transform: rotate(-90deg); }
+.prop-grupo-corpo { padding: 4px 14px 4px; }
+.prop-grupo.fechado .prop-grupo-corpo { display: none; }
 .prop-campo { margin-bottom: 12px; }
 .prop-campo .linha-campo .btn { height: 38px; }
 .prop-erro { color: var(--perigo); font-size: 12px; margin-top: 4px; }
@@ -83,6 +89,11 @@
 /* numero do cartao (ordem de execucao) */
 .no .badge-ordem rect { fill: #3c3c3c; stroke: var(--borda); stroke-width: 1; }
 .no .badge-ordem text { fill: #fff; font-size: 10px; font-weight: 700; font-family: var(--fonte-ui); pointer-events: none; }
+
+/* retangulo de selecao (arrastar no fundo) */
+.canvas .marquee { position: absolute; z-index: 4; pointer-events: none; border: 1px dashed var(--primaria);
+  background: color-mix(in srgb, var(--primaria) 14%, transparent); }
+.canvas .marquee[hidden] { display: none; }
 
 /* tooltip das portas */
 .canvas .dica-porta { position: absolute; z-index: 5; max-width: 340px; display: grid; gap: 2px; padding: 5px 8px; pointer-events: none;

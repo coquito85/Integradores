@@ -52,7 +52,8 @@ export class Canvas {
   constructor(host, o) {
     this.host = host; this.o = o;
     this.vista = { x: 40, y: 40, z: 1 };
-    this.sel = null;          // id do no selecionado
+    this.sel = null;          // id do no selecionado (so quando ha exatamente 1; com varios fica null)
+    this.multi = new Set();   // ids de todos os nos selecionados
     this.selAresta = null;    // id do no de origem da ligacao selecionada
     this.estado = {};         // id -> "executando" | "sucesso" | "erro"
     this.interacao = null;
@@ -83,7 +84,9 @@ export class Canvas {
     this.svg.append(this.defs, this.fina, this.forte, this.mundo);
 
     host.tabIndex = 0;
-    host.append(this.svg, this.dica);
+    this.marquee = document.createElement("div");
+    this.marquee.className = "marquee"; this.marquee.hidden = true;
+    host.append(this.svg, this.dica, this.marquee);
 
     this.svg.addEventListener("pointerdown", (e) => this.#baixo(e));
     this.svg.addEventListener("pointermove", (e) => this.#mover(e));
@@ -94,7 +97,7 @@ export class Canvas {
       e.preventDefault();
       const g = e.target.closest?.(".no");
       host.focus({ preventScroll: true });
-      if (g) this.selecionar(g.dataset.id);
+      if (g && !this.multi.has(g.dataset.id)) this.selecionar(g.dataset.id);
       this.o.aoMenu?.(g ? buscar(this.o.fluxo(), g.dataset.id) : null, e.clientX, e.clientY);
     });
     this.svg.addEventListener("wheel", (e) => this.#roda(e), { passive: false });
@@ -202,6 +205,14 @@ export class Canvas {
       if (de) de.proximo = null;
       this.selAresta = null; this.render(); this.o.aoAlterar(); return;
     }
+    if (this.multi.size > 1) {   // varios: o Inicio fica (nao pode ser excluido); os demais sao religados A → X → B
+      const cat = this.o.catalogo();
+      const alvos = f.nos.filter((n) => this.multi.has(n.id) && !ehInicio(cat, n));
+      for (const n of alvos) excluir(f, n, cat);
+      this.selecionar(null); this.render(); this.o.aoAlterar();
+      if (alvos.length < this.multi.size) this.o.aoAviso("⊘ O nó de Início não pode ser excluído.");
+      return;
+    }
     const no = buscar(f, this.sel);
     if (!no) return;
     const aviso = excluir(f, no, this.o.catalogo());
@@ -264,11 +275,27 @@ export class Canvas {
   }
 
   selecionar(id) {
-    if (this.sel === id && !this.selAresta) return;
-    this.sel = id; this.selAresta = null;
-    this.gNos.querySelectorAll(".no").forEach((g) => g.classList.toggle("sel", g.dataset.id === id));
+    if (this.sel === id && !this.selAresta && this.multi.size === (id ? 1 : 0)) return;
+    this.sel = id; this.selAresta = null; this.multi = new Set(id ? [id] : []);
+    this.#marcarSel();
     this.gArestas.querySelectorAll(".aresta-grupo").forEach((g) => g.classList.remove("sel"));
     this.o.aoSelecionar(buscar(this.o.fluxo(), id));
+  }
+
+  /** Selecao multipla (retangulo, Ctrl+A, Ctrl/Shift+clique). Com 1 so no, equivale a selecionar(id). */
+  selecionarVarios(ids) {
+    ids = [...ids];
+    if (ids.length <= 1) return this.selecionar(ids[0] ?? null);
+    this.multi = new Set(ids); this.sel = null; this.selAresta = null;
+    this.#marcarSel();
+    this.gArestas.querySelectorAll(".aresta-grupo").forEach((g) => g.classList.remove("sel"));
+    this.o.aoSelecionar(null);
+  }
+
+  selecionarTudo() { this.selecionarVarios((this.o.fluxo()?.nos ?? []).map((n) => n.id)); }
+
+  #marcarSel(ids = this.multi) {
+    this.gNos.querySelectorAll(".no").forEach((g) => g.classList.toggle("sel", ids.has(g.dataset.id)));
   }
 
   setEstado(id, est) {
@@ -284,6 +311,7 @@ export class Canvas {
     this.gNos.replaceChildren(); this.gArestas.replaceChildren();
     if (!f) return;
     if (this.sel && !buscar(f, this.sel)) this.sel = null;
+    for (const id of [...this.multi]) if (!buscar(f, id)) this.multi.delete(id);
     this.numeros = numerarNos(f, cat);
     for (const no of f.nos) this.gNos.append(this.#desenharNo(no, cat));
     this.#desenharArestas();
@@ -302,7 +330,7 @@ export class Canvas {
     const est = this.estado[no.id];
 
     const ign = ehIgnorado(no), pausa = temPausa(no);
-    const g = svg("g", { class: `no ${no.id === this.sel ? "sel" : ""} ${est ? "est-" + est : ""} ${ign ? "ignorado" : ""}`, "data-id": no.id, transform: `translate(${no.x} ${no.y})` });
+    const g = svg("g", { class: `no ${this.multi.has(no.id) ? "sel" : ""} ${est ? "est-" + est : ""} ${ign ? "ignorado" : ""}`, "data-id": no.id, transform: `translate(${no.x} ${no.y})` });
     g.append(
       svg("rect", { class: "corpo", width: W, height: H, rx: 7 }),
       svg("g", { "clip-path": "url(#clip-no)" }, svg("rect", { width: 5, height: H, fill: cor })),
@@ -409,10 +437,18 @@ export class Canvas {
     }
     if (g) {
       const no = buscar(f, g.dataset.id);
-      this.selecionar(no.id);
+      if (e.ctrlKey || e.shiftKey || e.metaKey) {   // Ctrl/Shift+clique: inclui/retira da selecao
+        const ids = new Set(this.multi);
+        if (ids.has(no.id)) ids.delete(no.id); else ids.add(no.id);
+        return this.selecionarVarios(ids);
+      }
+      const emGrupo = this.multi.size > 1 && this.multi.has(no.id);   // arrasta o grupo todo
+      if (!emGrupo) this.selecionar(no.id);
       if (ro) return;
       const p = this.#mundoDe(e);
-      this.interacao = { tipo: "mover", no, dx: p.x - no.x, dy: p.y - no.y, moveu: false, g, id: e.pointerId };
+      const itens = (emGrupo ? f.nos.filter((n) => this.multi.has(n.id)) : [no]).map((n) => ({
+        no: n, x0: n.x, y0: n.y, g: this.gNos.querySelector(`.no[data-id="${n.id}"]`) }));
+      this.interacao = { tipo: "mover", no, itens, px: p.x, py: p.y, moveu: false, emGrupo, id: e.pointerId };
       this.svg.setPointerCapture(e.pointerId);
       return;
     }
@@ -422,8 +458,13 @@ export class Canvas {
       this.selAresta = ar.dataset.de; ar.classList.add("sel");
       return;
     }
-    this.selecionar(null);
-    this.#iniciarPan(e);
+    // fundo: arrastar com o botao pressionado desenha o retangulo de selecao (pan = botao do meio ou Espaco+arrastar)
+    const aditivo = e.ctrlKey || e.shiftKey || e.metaKey;
+    if (!aditivo) this.selecionar(null);
+    const r = this.svg.getBoundingClientRect();
+    this.interacao = { tipo: "marquee", x0: e.clientX - r.left, y0: e.clientY - r.top, base: aditivo ? new Set(this.multi) : new Set(),
+      ativo: false, ids: new Set(this.multi), id: e.pointerId };
+    this.svg.setPointerCapture(e.pointerId);
   }
 
   #iniciarPan(e) {
@@ -438,10 +479,15 @@ export class Canvas {
     if (i.tipo === "pan") {
       this.vista.x = i.v0.x + e.clientX - i.x; this.vista.y = i.v0.y + e.clientY - i.y; this.#aplicarVista();
     } else if (i.tipo === "mover") {
-      const p = this.#mundoDe(e);
-      i.no.x = p.x - i.dx; i.no.y = p.y - i.dy; i.moveu = true;
-      i.g.setAttribute("transform", `translate(${i.no.x} ${i.no.y})`); i.g.classList.add("movendo");
+      const p = this.#mundoDe(e), dx = p.x - i.px, dy = p.y - i.py;
+      i.moveu = true;
+      for (const it of i.itens) {
+        it.no.x = it.x0 + dx; it.no.y = it.y0 + dy;
+        it.g?.setAttribute("transform", `translate(${it.no.x} ${it.no.y})`); it.g?.classList.add("movendo");
+      }
       this.#desenharArestas();
+    } else if (i.tipo === "marquee") {
+      this.#moverMarquee(e, i);
     } else if (i.tipo === "ligar") {
       const p = this.#mundoDe(e), de = i.de;
       this.temp.setAttribute("d", `M${de.x + W / 2} ${de.y + H}L${p.x} ${p.y}`);
@@ -450,6 +496,24 @@ export class Canvas {
       if (alvo && podeConectar(this.o.fluxo(), de, alvo, this.o.catalogo()).ok)
         this.gNos.querySelector(`.no[data-id="${alvo.id}"] .porta`)?.classList.add("alvo");
     }
+  }
+
+  /** Retangulo de selecao: marca ao vivo os nos que ele toca; a selecao so e confirmada ao soltar. */
+  #moverMarquee(e, i) {
+    const r = this.svg.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (!i.ativo && Math.hypot(x - i.x0, y - i.y0) < 4) return;   // tolerancia: um clique simples nao e arrasto
+    i.ativo = true;
+    const L = Math.min(x, i.x0), T = Math.min(y, i.y0), Wd = Math.abs(x - i.x0), Ht = Math.abs(y - i.y0);
+    Object.assign(this.marquee.style, { left: L + "px", top: T + "px", width: Wd + "px", height: Ht + "px" });
+    this.marquee.hidden = false;
+    const { x: vx, y: vy, z } = this.vista;
+    const x0 = (L - vx) / z, y0 = (T - vy) / z, x1 = (L + Wd - vx) / z, y1 = (T + Ht - vy) / z;
+    const ids = new Set(i.base);
+    for (const n of this.o.fluxo().nos)
+      if (n.x < x1 && n.x + W > x0 && n.y < y1 && n.y + H > y0) ids.add(n.id);
+    i.ids = ids;
+    this.#marcarSel(ids);
   }
 
   #noEm(e) {
@@ -465,12 +529,19 @@ export class Canvas {
     this.host.classList.remove("panando");
 
     if (i.tipo === "mover") {
-      i.g.classList.remove("movendo");
+      i.itens.forEach((it) => it.g?.classList.remove("movendo"));
       if (i.moveu && !cancelado) {   // encaixa na grade ao soltar, como no WinForms
-        i.no.x = Math.round(i.no.x / GRADE) * GRADE; i.no.y = Math.round(i.no.y / GRADE) * GRADE;
-        i.g.setAttribute("transform", `translate(${i.no.x} ${i.no.y})`);
+        for (const it of i.itens) {
+          it.no.x = Math.round(it.no.x / GRADE) * GRADE; it.no.y = Math.round(it.no.y / GRADE) * GRADE;
+          it.g?.setAttribute("transform", `translate(${it.no.x} ${it.no.y})`);
+        }
         this.#desenharArestas(); this.o.aoAlterar();
-      }
+      } else if (i.emGrupo && !i.moveu) this.selecionar(i.no.id);   // clique simples num do grupo: fica so ele
+      else if (i.moveu && cancelado) { for (const it of i.itens) { it.no.x = it.x0; it.no.y = it.y0; it.g?.setAttribute("transform", `translate(${it.x0} ${it.y0})`); } this.#desenharArestas(); }
+    } else if (i.tipo === "marquee") {
+      this.marquee.hidden = true;
+      if (i.ativo && !cancelado) this.selecionarVarios(i.ids);
+      else if (i.ativo) this.#marcarSel();
     } else if (i.tipo === "ligar") {
       this.temp.setAttribute("d", "");
       this.gNos.querySelectorAll(".porta.alvo").forEach((c) => c.classList.remove("alvo"));
@@ -494,6 +565,7 @@ export class Canvas {
     else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); this.excluirSelecao(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); this.copiar(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); this.colar(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); this.selecionarTudo(); }
     else if (e.key === "Escape") this.selecionar(null);
   }
 }
