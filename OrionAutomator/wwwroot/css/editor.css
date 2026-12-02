@@ -103,6 +103,8 @@
 .aresta { fill: none; stroke: var(--texto-secundario); stroke-width: 2; }
 .aresta-area { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
 .aresta-grupo:hover .aresta, .aresta-grupo.sel .aresta { stroke: var(--primaria); }
+.aresta-grupo.religando { opacity: .35; }
+.canvas.religando svg, .canvas.religando .no, .canvas.religando .porta-area { cursor: crosshair; }
 .aresta-temp { fill: none; stroke: var(--primaria); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
 
 /* log */

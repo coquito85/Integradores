@@ -58,6 +58,7 @@ export class Canvas {
     this.estado = {};         // id -> "executando" | "sucesso" | "erro"
     this.interacao = null;
     this.espaco = false;
+    this.religar = null;      // {de, teclaEsc} enquanto o usuario escolhe o novo destino de uma conexao
     this.numeros = new Map(); // id -> numero na sequencia de execucao
     this.dicaTimer = null; this.dicaDe = null;
 
@@ -95,6 +96,16 @@ export class Canvas {
     this.svg.addEventListener("pointercancel", (e) => this.#soltar(e, true));
     this.svg.addEventListener("contextmenu", (e) => {
       e.preventDefault();
+      if (this.religar) return this.#cancelarReligacao();   // botao direito cancela o "mover conexao"
+      const ar = e.target.closest?.(".aresta-grupo");
+      if (ar) {   // clique direito no laco: menu da conexao
+        host.focus({ preventScroll: true });
+        const f = this.o.fluxo(), de = buscar(f, ar.dataset.de);
+        const para = buscar(f, de?.proximo);
+        if (!de || !para) return;
+        this.#selecionarAresta(de.id, ar);
+        return this.o.aoMenuAresta?.(de, para, e.clientX, e.clientY);
+      }
       const g = e.target.closest?.(".no");
       host.focus({ preventScroll: true });
       if (g && !this.multi.has(g.dataset.id)) this.selecionar(g.dataset.id);
@@ -218,6 +229,61 @@ export class Canvas {
     const aviso = excluir(f, no, this.o.catalogo());
     if (aviso) return this.o.aoAviso(aviso);
     this.selecionar(null); this.render(); this.o.aoAlterar();
+  }
+
+  // ── Conexao (laco): selecionar, excluir e mover o destino para outro card ─────
+  #selecionarAresta(deId, grupo) {
+    this.selecionar(null);
+    this.selAresta = deId;
+    (grupo ?? this.gArestas.querySelector(`.aresta-grupo[data-de="${deId}"]`))?.classList.add("sel");
+  }
+
+  excluirAresta(de) {
+    if (!de || this.o.somenteLeitura()) return;
+    de.proximo = null; this.selAresta = null;
+    this.render(); this.o.aoAlterar();
+  }
+
+  /** "Mover para outro card": a conexao passa a seguir o cursor ate o clique no novo destino (Esc/botao direito cancela). */
+  iniciarReligacao(de) {
+    if (!de?.proximo || this.o.somenteLeitura()) return;
+    this.#cancelarReligacao();
+    this.religar = { de, teclaEsc: (e) => { if (e.key === "Escape") { e.preventDefault(); this.#cancelarReligacao(); } } };
+    document.addEventListener("keydown", this.religar.teclaEsc, true);
+    this.host.classList.add("religando");
+    this.gArestas.querySelector(`.aresta-grupo[data-de="${de.id}"]`)?.classList.add("religando");
+    this.o.aoAviso("⇄ Clique no card que será o novo destino da conexão (Esc cancela).");
+  }
+
+  #cancelarReligacao() {
+    const r = this.religar;
+    if (!r) return;
+    document.removeEventListener("keydown", r.teclaEsc, true);
+    this.religar = null;
+    this.host.classList.remove("religando");
+    this.gArestas.querySelectorAll(".aresta-grupo.religando").forEach((g) => g.classList.remove("religando"));
+    this.temp.setAttribute("d", "");
+    this.gNos.querySelectorAll(".porta.alvo").forEach((c) => c.classList.remove("alvo"));
+  }
+
+  #concluirReligacao(alvo) {
+    const { de } = this.religar, f = this.o.fluxo();
+    this.#cancelarReligacao();
+    if (!alvo || alvo === de || alvo.id === de.proximo) return;   // mesmo destino: nada a fazer (como no original)
+    const r = podeConectar(f, de, alvo, this.o.catalogo());
+    if (!r.ok) return this.o.aoAviso("⊘ " + r.motivo);
+    conectar(f, de, alvo);
+    this.selAresta = de.id;
+    this.render(); this.o.aoAlterar();
+  }
+
+  #moverReligacao(e) {
+    const p = this.#mundoDe(e), de = this.religar.de;
+    this.temp.setAttribute("d", `M${de.x + W / 2} ${de.y + H}L${p.x} ${p.y}`);
+    const alvo = this.#noEm(e);
+    this.gNos.querySelectorAll(".porta.alvo").forEach((c) => c.classList.remove("alvo"));
+    if (alvo && alvo !== de && podeConectar(this.o.fluxo(), de, alvo, this.o.catalogo()).ok)
+      this.gNos.querySelector(`.no[data-id="${alvo.id}"] .porta`)?.classList.add("alvo");
   }
 
   // ── Menu de contexto: duplicar, copiar, colar, ignorar, ponto de pausa ──────────
@@ -418,6 +484,11 @@ export class Canvas {
   #baixo(e) {
     this.#esconderDica();
     this.host.focus({ preventScroll: true });
+    if (this.religar) {   // aguardando o novo destino da conexao: o proximo clique decide
+      e.preventDefault();
+      if (e.button === 0) this.#concluirReligacao(this.#noEm(e)); else this.#cancelarReligacao();
+      return;
+    }
     const ro = this.o.somenteLeitura();
     const alvo = e.target;
     const g = alvo.closest?.(".no");
@@ -475,6 +546,7 @@ export class Canvas {
 
   #mover(e) {
     const i = this.interacao;
+    if (this.religar && !i) return this.#moverReligacao(e);
     if (!i) return this.#dicaPorta(e);
     if (i.tipo === "pan") {
       this.vista.x = i.v0.x + e.clientX - i.x; this.vista.y = i.v0.y + e.clientY - i.y; this.#aplicarVista();
@@ -566,6 +638,6 @@ export class Canvas {
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); this.copiar(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); this.colar(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); this.selecionarTudo(); }
-    else if (e.key === "Escape") this.selecionar(null);
+    else if (e.key === "Escape") { this.#cancelarReligacao(); this.selecionar(null); }
   }
 }

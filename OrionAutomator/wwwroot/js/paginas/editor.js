@@ -68,6 +68,7 @@ export default {
       aoAlterar: () => { marcarSujo(); atualizarStatus(); },
       aoAviso: (m) => log(m, "aviso"),
       aoMenu: (no, x, y) => menuContexto(no, x, y),
+      aoMenuAresta: (de, para, x, y) => menuAresta(de, para, x, y),
       aoVista: (z) => { zoomAtual = z; lblZoom.textContent = Math.round(z * 100) + "%"; },
     });
 
@@ -260,6 +261,18 @@ export default {
         colar,
         "-",
         { texto: "Excluir", icone: "lixeira", perigo: true, desabilitado: travado || inicio, aoClicar: () => { canvas.selecionar(no.id); canvas.excluirSelecao(); } },
+      ]);
+    }
+
+    // ── Menu de clique direito num laco (conexao entre dois cartoes) ────────
+    function menuAresta(de, para, x, y) {
+      const travado = ro();
+      const nome = (n) => tituloNo(cat().buscar(n.acao), n);
+      menu(x, y, [
+        { cabecalho: `${nome(de)}  →  ${nome(para)}` },
+        { texto: "Mover para outro card", icone: "trocar", desabilitado: travado, aoClicar: () => canvas.iniciarReligacao(de) },
+        "-",
+        { texto: "Excluir conexão", icone: "lixeira", perigo: true, desabilitado: travado, aoClicar: () => canvas.excluirAresta(de) },
       ]);
     }
 
