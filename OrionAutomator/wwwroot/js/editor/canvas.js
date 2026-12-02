@@ -1,11 +1,17 @@
 // Canvas do editor em SVG: nos, ligacoes, pan/zoom, arrastar, ligar pela porta de saida, soltar acoes do catalogo.
 import { limitar } from "../util.js";
 import { LARGURA as W, ALTURA as H, GRADE, buscar, novoNo, conectarAoFim, excluir, organizarVertical,
-         podeConectar, conectar, tituloNo, linhaNo, ehInicio, ehFim, ehIgnorado, temPausa,
+         podeConectar, conectar, numerarNos, tituloNo, linhaNo, ehInicio, ehFim, ehIgnorado, temPausa,
          alternarIgnorado, alternarPausa } from "./modelo.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const ZMIN = 0.25, ZMAX = 3;
+
+/** Texto do tooltip das portas (mesmos textos do FlowCanvas.GetPortTooltipText): primeira linha em negrito. */
+const DICA_PORTA = {
+  entrada: ["Entrada", "Recebe a conexão do nó anterior — define qual ação é executada ANTES desta."],
+  saida: ["Saída", "Conecte ao próximo nó — define qual ação será executada DEPOIS desta."],
+};
 
 /** Area de transferencia do editor (so em memoria: o WebView2 nega a permissao do clipboard do sistema). */
 let areaTransf = null;
@@ -51,6 +57,13 @@ export class Canvas {
     this.estado = {};         // id -> "executando" | "sucesso" | "erro"
     this.interacao = null;
     this.espaco = false;
+    this.numeros = new Map(); // id -> numero na sequencia de execucao
+    this.dicaTimer = null; this.dicaDe = null;
+
+    this.dica = document.createElement("div");
+    this.dica.className = "dica-porta"; this.dica.hidden = true; this.dica.setAttribute("role", "tooltip");
+    this.dicaTitulo = document.createElement("strong"); this.dicaTexto = document.createElement("span");
+    this.dica.append(this.dicaTitulo, this.dicaTexto);
 
     this.svg = svg("svg", { role: "application", "aria-label": "Área do fluxo" });
     this.defs = svg("defs", {},
@@ -70,10 +83,11 @@ export class Canvas {
     this.svg.append(this.defs, this.fina, this.forte, this.mundo);
 
     host.tabIndex = 0;
-    host.append(this.svg);
+    host.append(this.svg, this.dica);
 
     this.svg.addEventListener("pointerdown", (e) => this.#baixo(e));
     this.svg.addEventListener("pointermove", (e) => this.#mover(e));
+    this.svg.addEventListener("pointerleave", () => this.#esconderDica());
     this.svg.addEventListener("pointerup", (e) => this.#soltar(e));
     this.svg.addEventListener("pointercancel", (e) => this.#soltar(e, true));
     this.svg.addEventListener("contextmenu", (e) => {
@@ -270,6 +284,7 @@ export class Canvas {
     this.gNos.replaceChildren(); this.gArestas.replaceChildren();
     if (!f) return;
     if (this.sel && !buscar(f, this.sel)) this.sel = null;
+    this.numeros = numerarNos(f, cat);
     for (const no of f.nos) this.gNos.append(this.#desenharNo(no, cat));
     this.#desenharArestas();
   }
@@ -293,12 +308,64 @@ export class Canvas {
       svg("g", { "clip-path": "url(#clip-no)" }, svg("rect", { width: 5, height: H, fill: cor })),
       svg("rect", { x: 14, y: 15, width: 34, height: 34, rx: 8, style: `fill:color-mix(in srgb, ${cor} 20%, var(--fundo))` }),
       svg("text", { class: "emoji", x: 31, y: 33, "text-anchor": "middle", "dominant-baseline": "central" }, def?.icone || "❔"),
-      svg("text", { class: "titulo", x: 58, y: 29 }, ajustar(tituloNo(def, no), "700 13px 'Segoe UI', sans-serif", W - 58 - (pausa ? 26 : 12))),
+      svg("text", { class: "titulo", x: 58, y: 29 }, ajustar(tituloNo(def, no), "700 13px 'Segoe UI', sans-serif", W - 58 - 32)),
       svg("text", { class: "resumo", x: 58, y: 47 }, ajustar((ign ? "⊘ ignorado · " : "") + linhaNo(def, no), "11px 'Segoe UI', sans-serif", W - 58 - 12)));
-    if (pausa) g.append(svg("circle", { class: "marca-pausa", cx: W - 14, cy: 14, r: 5 }, svg("title", {}, "Ponto de pausa (F9)")));
-    if (!inicio) g.append(svg("circle", { class: "porta", cx: W / 2, cy: 0, r: 5 }));
-    if (!fim) g.append(svg("circle", { class: "porta saida", cx: W / 2, cy: H, r: 5 }), svg("circle", { class: "porta-area saida-hit", cx: W / 2, cy: H, r: 11 }));
+    g.append(...this.#badge(this.numeros.get(no.id)));
+    if (pausa) g.append(svg("circle", { class: "marca-pausa", cx: W - 14, cy: 32, r: 5 }, svg("title", {}, "Ponto de pausa (F9)")));
+    if (!inicio) g.append(svg("circle", { class: "porta", cx: W / 2, cy: 0, r: 5 }), svg("circle", { class: "porta-area entrada-hit", "data-porta": "entrada", cx: W / 2, cy: 0, r: 11 }));
+    if (!fim) g.append(svg("circle", { class: "porta saida", cx: W / 2, cy: H, r: 5 }), svg("circle", { class: "porta-area saida-hit", "data-porta": "saida", cx: W / 2, cy: H, r: 11 }));
     return g;
+  }
+
+  /** Selo com o numero do cartao (canto superior direito), como DrawOrderBadge do WinForms. */
+  #badge(n) {
+    if (!n) return [];
+    const txt = String(n), bw = txt.length === 1 ? 16 : txt.length === 2 ? 20 : 26, bh = 14;
+    const x = W - bw - 4, y = 4;
+    return [svg("g", { class: "badge-ordem" },
+      svg("rect", { x, y, width: bw, height: bh, rx: 2 }),
+      svg("text", { x: x + bw / 2, y: y + bh / 2, "text-anchor": "middle", "dominant-baseline": "central" }, txt),
+      svg("title", {}, `Ordem de execução: ${n}`))];
+  }
+
+  /** Recalcula os numeros e atualiza so os selos (ligacao criada/removida muda a sequencia). */
+  #renumerar() {
+    const f = this.o.fluxo();
+    if (!f) return;
+    this.numeros = numerarNos(f, this.o.catalogo());
+    this.gNos.querySelectorAll(".no").forEach((g) => {
+      g.querySelector(".badge-ordem")?.remove();
+      const marca = g.querySelector(".marca-pausa");
+      const selo = this.#badge(this.numeros.get(g.dataset.id));
+      if (marca) marca.before(...selo); else g.append(...selo);
+    });
+  }
+
+  // ── Tooltip das portas ────────────────────────────────────────────────────────
+  #dicaPorta(e) {
+    const porta = e.target?.dataset?.porta;
+    if (!porta) return this.#esconderDica();
+    const r = this.host.getBoundingClientRect();
+    const x = e.clientX - r.left + 16, y = e.clientY - r.top + 18;
+    if (this.dicaDe === porta + e.target.parentNode?.dataset?.id) return this.#posicionarDica(x, y, r);
+    this.#esconderDica();
+    this.dicaDe = porta + e.target.parentNode?.dataset?.id;
+    this.dicaTimer = setTimeout(() => {
+      const [titulo, texto] = DICA_PORTA[porta];
+      this.dicaTitulo.textContent = titulo; this.dicaTexto.textContent = texto;
+      this.dica.hidden = false;
+      this.#posicionarDica(x, y, r);
+    }, 150);
+  }
+
+  #posicionarDica(x, y, r) {
+    this.dica.style.left = Math.max(4, Math.min(x, r.width - this.dica.offsetWidth - 4)) + "px";
+    this.dica.style.top = Math.max(4, Math.min(y, r.height - this.dica.offsetHeight - 4)) + "px";
+  }
+
+  #esconderDica() {
+    clearTimeout(this.dicaTimer); this.dicaTimer = null; this.dicaDe = null;
+    this.dica.hidden = true;
   }
 
   #caminho(a, b) {   // da porta de baixo de "a" ate a porta de cima de "b"
@@ -321,6 +388,7 @@ export class Canvas {
 
   // ── Ponteiro ──────────────────────────────────────────────────────────────────
   #baixo(e) {
+    this.#esconderDica();
     this.host.focus({ preventScroll: true });
     const ro = this.o.somenteLeitura();
     const alvo = e.target;
@@ -366,7 +434,7 @@ export class Canvas {
 
   #mover(e) {
     const i = this.interacao;
-    if (!i) return;
+    if (!i) return this.#dicaPorta(e);
     if (i.tipo === "pan") {
       this.vista.x = i.v0.x + e.clientX - i.x; this.vista.y = i.v0.y + e.clientY - i.y; this.#aplicarVista();
     } else if (i.tipo === "mover") {
@@ -410,13 +478,13 @@ export class Canvas {
       if (alvo) {
         const r = podeConectar(this.o.fluxo(), i.de, alvo, this.o.catalogo());
         if (!r.ok) this.o.aoAviso("⊘ " + r.motivo);
-        else { conectar(this.o.fluxo(), i.de, alvo); this.#desenharArestas(); this.o.aoAlterar(); }
+        else { conectar(this.o.fluxo(), i.de, alvo); this.#desenharArestas(); this.#renumerar(); this.o.aoAlterar(); }
       }
     }
   }
 
   #roda(e) {
-    e.preventDefault();
+    e.preventDefault(); this.#esconderDica();
     const r = this.svg.getBoundingClientRect();
     this.zoomPara(this.vista.z * Math.pow(1.0015, -e.deltaY), e.clientX - r.left, e.clientY - r.top);
   }

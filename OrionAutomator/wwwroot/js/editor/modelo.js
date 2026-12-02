@@ -71,6 +71,14 @@ export function cadeia(f, cat, desde = null) {
   return out;
 }
 
+/** Numero de cada no = posicao na sequencia de execucao a partir do Inicio (espelho de FlowCanvas.UpdateNodeOrder).
+ *  Nos soltos (fora da cadeia) nao entram no mapa: ficam sem numero. */
+export function numerarNos(f, cat) {
+  const m = new Map();
+  cadeia(f, cat).forEach((n, i) => m.set(n.id, i + 1));
+  return m;
+}
+
 export const ultimoDaCadeia = (f, cat) => cadeia(f, cat).at(-1) ?? null;
 
 // ── Edicao ──────────────────────────────────────────────────────────────────────

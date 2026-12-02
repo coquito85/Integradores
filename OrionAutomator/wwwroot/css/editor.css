@@ -78,6 +78,17 @@
 .porta.saida { cursor: crosshair; }
 .porta.saida:hover, .porta.alvo { fill: var(--primaria); }
 .porta-area { fill: transparent; }
+.porta-area.entrada-hit { cursor: default; }
+
+/* numero do cartao (ordem de execucao) */
+.no .badge-ordem rect { fill: #3c3c3c; stroke: var(--borda); stroke-width: 1; }
+.no .badge-ordem text { fill: #fff; font-size: 10px; font-weight: 700; font-family: var(--fonte-ui); pointer-events: none; }
+
+/* tooltip das portas */
+.canvas .dica-porta { position: absolute; z-index: 5; max-width: 340px; display: grid; gap: 2px; padding: 5px 8px; pointer-events: none;
+  font-size: 12px; line-height: 1.35; color: var(--texto); background: var(--superficie); border: 1px solid var(--borda); border-radius: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.canvas .dica-porta[hidden] { display: none; }
+.canvas .dica-porta strong { font-weight: 600; }
 .aresta { fill: none; stroke: var(--texto-secundario); stroke-width: 2; }
 .aresta-area { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
 .aresta-grupo:hover .aresta, .aresta-grupo.sel .aresta { stroke: var(--primaria); }
