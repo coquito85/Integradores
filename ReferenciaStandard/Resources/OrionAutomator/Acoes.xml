@@ -203,4 +203,132 @@
 		</Acao>
 
 	</Categoria>
+
+	<Categoria nome="Variável" cor="#3B6D11">
+
+		<!-- ═══ Definir variável ═══════════════════════════════════════════════════════ -->
+		<Acao nome="definirVar" rotulo="Definir variável" icone="=" executor="variavel.definir"
+			  resumo="{variavel} = {valor}"
+			  descricao="Cria ou altera uma variável do fluxo. Use {{nome}} em outros cards para ler o valor.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Definir Variável" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da variável" tipo="texto" padrao="minhaVar" categoria="2 - Ação"
+						 descricao="Nome da variável, sem chaves (ex.: cliente)."/>
+			<Propriedade nome="valor" rotulo="Valor" tipo="texto" categoria="2 - Ação"
+						 descricao="Valor a guardar. {{outra}} é trocado pelo valor de outra variável."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Número aleatório ═══════════════════════════════════════════════════════ -->
+		<Acao nome="aleatorio" rotulo="Número aleatório" icone="🎲" executor="variavel.aleatorio"
+			  resumo="[{min}-{max}] → {variavel}"
+			  descricao="Sorteia um número inteiro entre o mínimo e o máximo (inclusive) e guarda na variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Número Aleatório" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="min" rotulo="Valor mínimo" tipo="int" padrao="0" min="-999999999" max="999999999" categoria="2 - Ação"
+						 descricao="Menor número possível."/>
+			<Propriedade nome="max" rotulo="Valor máximo" tipo="int" padrao="100" min="-999999999" max="999999999" categoria="2 - Ação"
+						 descricao="Maior número possível."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="numeroAleatorio" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe o número (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Data e hora ═══════════════════════════════════════════════════════ -->
+		<Acao nome="dataHora" rotulo="Data e hora" icone="🕒" executor="variavel.datahora"
+			  resumo="{formato} → {variavel}"
+			  descricao="Guarda na variável a data/hora atual (ou deslocada) no formato escolhido.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Data e Hora" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="formato" rotulo="Formato" tipo="texto" padrao="dd/MM/yyyy HH:mm:ss" categoria="2 - Ação"
+						 descricao="Formato da data. Ex.: dd/MM/yyyy HH:mm:ss, yyyy-MM-dd, HH:mm, dd/MM/yyyy."/>
+			<Propriedade nome="quantidade" rotulo="Somar/subtrair" tipo="int" padrao="0" min="-99999" max="99999" categoria="2 - Ação"
+						 descricao="Quanto somar à data atual (negativo subtrai). 0 = agora."/>
+			<Propriedade nome="unidade" rotulo="Unidade" tipo="lista" padrao="Dias" opcoes="Segundos|Minutos|Horas|Dias|Meses|Anos" categoria="2 - Ação"
+						 descricao="Unidade usada em Somar/subtrair."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="dataHora" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe a data (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Calcular ═══════════════════════════════════════════════════════ -->
+		<Acao nome="calcular" rotulo="Calcular" icone="∑" executor="variavel.calcular"
+			  resumo="{valorA} {operacao} {valorB} → {variavel}"
+			  descricao="Faz uma operação matemática entre dois valores e guarda o resultado na variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Calcular" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" padrao="0" categoria="2 - Ação"
+						 descricao="Primeiro valor. Aceita {{variavel}}."/>
+			<Propriedade nome="operacao" rotulo="Operação" tipo="lista" padrao="Somar" opcoes="Somar|Subtrair|Multiplicar|Dividir|Resto|Potência" categoria="2 - Ação"
+						 descricao="Operação a executar."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" padrao="1" categoria="2 - Ação"
+						 descricao="Segundo valor. Aceita {{variavel}}."/>
+			<Propriedade nome="casas" rotulo="Casas decimais" tipo="int" padrao="-1" min="-1" max="10" categoria="2 - Ação"
+						 descricao="Arredonda o resultado. -1 = automático (sem arredondar)."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="resultado" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe o resultado (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Manipular texto ═══════════════════════════════════════════════════════ -->
+		<Acao nome="textoVar" rotulo="Manipular texto" icone="Aa" executor="variavel.texto"
+			  resumo="{operacao} → {variavel}"
+			  descricao="Transforma um texto (maiúsculas, substituir, extrair trecho...) e guarda o resultado na variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Manipular Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="origem" rotulo="Texto de origem" tipo="texto" categoria="2 - Ação"
+						 descricao="Texto a transformar. Aceita {{variavel}}."/>
+			<Propriedade nome="operacao" rotulo="Operação" tipo="lista" padrao="Maiúsculas" opcoes="Maiúsculas|Minúsculas|Remover espaços|Substituir|Extrair trecho|Tamanho" categoria="2 - Ação"
+						 descricao="Transformação a aplicar."/>
+			<Propriedade nome="valorA" rotulo="Parâmetro 1" tipo="texto" categoria="2 - Ação"
+						 descricao="Substituir: texto a procurar. Extrair trecho: posição inicial (0 = primeiro caractere). Demais: não usado."/>
+			<Propriedade nome="valorB" rotulo="Parâmetro 2" tipo="texto" categoria="2 - Ação"
+						 descricao="Substituir: texto novo. Extrair trecho: quantidade de caracteres (vazio = até o fim). Demais: não usado."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="textoResultado" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe o resultado (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Posição do mouse ═══════════════════════════════════════════════════════ -->
+		<Acao nome="posicaoVar" rotulo="Posição do mouse" icone="⌖" executor="variavel.posicao"
+			  resumo="Posição do mouse → {variavel}"
+			  descricao="Guarda a posição atual do cursor na variável, no formato X,Y (use em 'Posição de origem (variável)' dos cards de mouse).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Posição do Mouse" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="posicao" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe a posição X,Y (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Remover variável ═══════════════════════════════════════════════════════ -->
+		<Acao nome="removerVar" rotulo="Remover variável" icone="✕" executor="variavel.remover"
+			  resumo="Remover {variavel}"
+			  descricao="Apaga uma variável do fluxo.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Remover Variável" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da variável" tipo="texto" categoria="2 - Ação"
+						 descricao="Nome da variável a apagar (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Registrar no log ═══════════════════════════════════════════════════════ -->
+		<Acao nome="logVar" rotulo="Registrar no log" icone="💬" executor="variavel.log"
+			  resumo="Log: {mensagem}"
+			  descricao="Escreve uma mensagem no registro de execução. Útil para conferir o valor de variáveis.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Registrar no Log" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="mensagem" rotulo="Mensagem" tipo="texto" categoria="2 - Ação"
+						 descricao="Texto a registrar. Ex.: Cliente atual: {{cliente}}."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+	</Categoria>
 </Acoes>

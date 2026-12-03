@@ -2,6 +2,7 @@ using AutoIt;
 using ExecutorService.Controller;
 using ExecutorService.Engine;
 using ReferenciaFactory.Engine;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace ExecutorService.Acoes
@@ -50,6 +51,7 @@ namespace ExecutorService.Acoes
         public static RegistroExecutores Padrao() => new RegistroExecutores()
             .Registrar(new MouseExecutor())
             .Registrar(new TecladoExecutor())
+            .Registrar(new VariavelExecutor())
             .Registrar(new FluxoBasicoExecutor());
     }
 
@@ -230,6 +232,307 @@ namespace ExecutorService.Acoes
             await ctx.AutoIt.HotKeyAsync(mods, tecla);
         }
     }
+
+    // ══ Variaveis ═════════════════════════════════════════════════════════════
+
+    /// <summary>Cards da categoria "Variável". Variaveis sao texto; todo campo de valor aceita {{outra}}.</summary>
+
+    public sealed class VariavelExecutor : IExecutorAcao
+
+    {
+
+        public IEnumerable<string> Chaves { get; } = new[]
+
+        {
+
+            "variavel.definir", "variavel.aleatorio", "variavel.datahora", "variavel.calcular",
+
+            "variavel.texto", "variavel.posicao", "variavel.remover", "variavel.log"
+
+        };
+
+
+
+        private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+
+
+        public Task ExecutarAsync(string chave, NoFluxo no, ContextoExecucao ctx, CancellationToken ct)
+
+        {
+
+            switch (chave.ToLowerInvariant())
+
+            {
+
+                case "variavel.definir":
+
+                    Gravar(ctx, Nome(no), ctx.Resolver(no.Texto("valor")));
+
+                    break;
+
+
+
+                case "variavel.aleatorio":
+
+                    {
+
+                        int min = no.Int("min", 0), max = no.Int("max", 100);
+
+                        if (min > max) throw new Exception($"Número aleatório: o mínimo ({min}) é maior que o máximo ({max}).");
+
+                        Gravar(ctx, Nome(no), Random.Shared.Next(min, max + 1).ToString(Inv));
+
+                        break;
+
+                    }
+
+
+
+                case "variavel.datahora":
+
+                    {
+
+                        int q = no.Int("quantidade", 0);
+
+                        var dt = DateTime.Now;
+
+                        dt = Normalizar(no.Texto("unidade", "Dias")) switch
+
+                        {
+
+                            "segundos" => dt.AddSeconds(q),
+
+                            "minutos" => dt.AddMinutes(q),
+
+                            "horas" => dt.AddHours(q),
+
+                            "meses" => dt.AddMonths(q),
+
+                            "anos" => dt.AddYears(q),
+
+                            _ => dt.AddDays(q)
+
+                        };
+
+                        string formato = ctx.Resolver(no.Texto("formato", "dd/MM/yyyy HH:mm:ss"));
+
+                        string texto;
+
+                        try { texto = dt.ToString(formato, Inv); }
+
+                        catch (FormatException) { throw new Exception($"Data e hora: formato inválido '{formato}'."); }
+
+                        Gravar(ctx, Nome(no), texto);
+
+                        break;
+
+                    }
+
+
+
+                case "variavel.calcular":
+
+                    {
+
+                        double a = Numero(ctx.Resolver(no.Texto("valorA")), "Valor A");
+
+                        double b = Numero(ctx.Resolver(no.Texto("valorB")), "Valor B");
+
+                        double r = Normalizar(no.Texto("operacao", "Somar")) switch
+
+                        {
+
+                            "somar" => a + b,
+
+                            "subtrair" => a - b,
+
+                            "multiplicar" => a * b,
+
+                            "dividir" => b == 0 ? throw new Exception("Calcular: divisão por zero.") : a / b,
+
+                            "resto" => b == 0 ? throw new Exception("Calcular: divisão por zero.") : a % b,
+
+                            "potência" or "potencia" => Math.Pow(a, b),
+
+                            var op => throw new Exception($"Calcular: operação '{op}' não reconhecida.")
+
+                        };
+
+                        int casas = no.Int("casas", -1);
+
+                        string texto = casas >= 0
+
+                            ? Math.Round(r, Math.Min(casas, 10), MidpointRounding.AwayFromZero).ToString("F" + casas, Inv)
+
+                            : r.ToString("0.##########", Inv);
+
+                        Gravar(ctx, Nome(no), texto);
+
+                        break;
+
+                    }
+
+
+
+                case "variavel.texto":
+
+                    {
+
+                        string origem = ctx.Resolver(no.Texto("origem"));
+
+                        string p1 = ctx.Resolver(no.Texto("valorA")), p2 = ctx.Resolver(no.Texto("valorB"));
+
+                        string r = Normalizar(no.Texto("operacao", "Maiúsculas")) switch
+
+                        {
+
+                            "maiúsculas" or "maiusculas" => origem.ToUpperInvariant(),
+
+                            "minúsculas" or "minusculas" => origem.ToLowerInvariant(),
+
+                            "remover espaços" or "remover espacos" => origem.Trim(),
+
+                            "substituir" => p1.Length == 0 ? origem : origem.Replace(p1, p2),
+
+                            "extrair trecho" => Extrair(origem, p1, p2),
+
+                            "tamanho" => origem.Length.ToString(Inv),
+
+                            var op => throw new Exception($"Manipular texto: operação '{op}' não reconhecida.")
+
+                        };
+
+                        Gravar(ctx, Nome(no), r);
+
+                        break;
+
+                    }
+
+
+
+                case "variavel.posicao":
+
+
+                    var pos = ctx.AutoIt.GetMousePosition();
+                    Gravar(ctx, Nome(no), $"{pos.X},{pos.Y}");
+                    break;
+
+
+
+                case "variavel.remover":
+
+                    {
+
+                        string nome = Nome(no);
+
+                        ctx.Log(ctx.Variaveis.Remove(nome) ? $"  📦 {nome} removida" : $"  📦 {nome} não existia");
+
+                        break;
+
+                    }
+
+
+
+                case "variavel.log":
+
+                    ctx.Log($"  📝 {ctx.Resolver(no.Texto("mensagem"))}");
+
+                    break;
+
+
+
+                default:
+
+                    throw new NotSupportedException($"VariavelExecutor não trata '{chave}'.");
+
+            }
+
+            return Task.CompletedTask;
+
+        }
+
+
+
+        private static string Normalizar(string s) => s.Trim().ToLowerInvariant();
+
+
+
+        /// <summary>Nome da variavel de destino: so o nome, sem chaves.</summary>
+
+        private static string Nome(NoFluxo no)
+
+        {
+
+            string n = no.Texto("variavel").Trim();
+
+            if (n.Length == 0) throw new Exception("Informe o nome da variável.");
+
+            if (n.IndexOfAny(new[] { '{', '}' }) >= 0) throw new Exception($"Nome da variável '{n}': digite só o nome, sem chaves.");
+
+            return n;
+
+        }
+
+
+
+        private static void Gravar(ContextoExecucao ctx, string nome, string valor)
+
+        {
+
+            ctx.Variaveis[nome] = valor;
+
+            ctx.Log($"  📦 {nome} = \"{valor}\"");
+
+        }
+
+
+
+        /// <summary>Aceita 1234.5, 1234,5 e 1.234,5 (formato brasileiro).</summary>
+
+        private static double Numero(string texto, string campo)
+
+        {
+
+            string t = texto.Trim().Replace(" ", "");
+
+            if (t.Contains(',')) t = t.Replace(".", "").Replace(',', '.');
+
+            if (!double.TryParse(t, NumberStyles.Float, Inv, out double v))
+
+                throw new Exception($"Calcular: {campo} '{texto}' não é um número.");
+
+            return v;
+
+        }
+
+
+
+        private static string Extrair(string origem, string inicioTxt, string tamanhoTxt)
+
+        {
+
+            int inicio = 0;
+
+            if (inicioTxt.Trim().Length > 0 && !int.TryParse(inicioTxt.Trim(), out inicio))
+
+                throw new Exception($"Extrair trecho: posição inicial '{inicioTxt}' inválida.");
+
+            inicio = Math.Clamp(inicio, 0, origem.Length);
+
+            if (tamanhoTxt.Trim().Length == 0) return origem[inicio..];
+
+            if (!int.TryParse(tamanhoTxt.Trim(), out int tamanho) || tamanho < 0)
+
+                throw new Exception($"Extrair trecho: quantidade '{tamanhoTxt}' inválida.");
+
+            return origem.Substring(inicio, Math.Min(tamanho, origem.Length - inicio));
+
+        }
+
+    }
+
+
 
     // ══ Fluxo basico ══════════════════════════════════════════════════════════
     public sealed class FluxoBasicoExecutor : IExecutorAcao

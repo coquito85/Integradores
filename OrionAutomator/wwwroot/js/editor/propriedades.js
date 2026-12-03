@@ -98,6 +98,7 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
     }
     ctl.addEventListener("focus", descrever);
     const dicaVar = { posvar: ["nome da variável, sem chaves (ex.: posBotao)", "Digite só o nome (sem {{ }}). A variável precisa conter a posição no formato X,Y."],
+                      variavel: ["nome da variável, sem chaves (ex.: cliente)", "Só o nome, sem {{ }}. Para ler o valor em outros cards, escreva {{nome}} nos campos de texto."],
                       textovar: ["nome da variável, sem chaves (ex.: nomeCliente)", "Digite só o nome (sem {{ }}). O valor da variável será digitado no lugar do campo Texto."] }[p.nome.toLowerCase()];
     if (dicaVar && ctl.tagName === "INPUT") {   // o motor ja envolve o nome em {{ }}: digitar so o nome
       ctl.placeholder = dicaVar[0];

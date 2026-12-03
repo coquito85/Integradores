@@ -26,6 +26,24 @@ namespace ExecutorService.Controller
 
         }
 
+        /// <summary>Posição atual do cursor na tela.</summary>
+        public async Task<(int X, int Y)> GetMousePositionAsync()
+        { 
+            return await Task.Run(() => (AutoItX.MouseGetPos().X, AutoItX.MouseGetPos().Y));
+        }
+        /// <summary>Posição atual do cursor na tela (versão síncrona).</summary>
+        public (int X, int Y) GetMousePosition()
+        {
+            var pos = AutoItX.MouseGetPos();
+            return (pos.X, pos.Y);
+        }
+        /// <summary>Rola a roda do mouse ("up" ou "down") a quantidade de cliques informada.</summary>
+        public async Task MouseWheelAsync(string direction, int clicks, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            await Task.Run(() => AutoItX.MouseWheel(direction, clicks), ct);
+        }
+
         public async Task DragAsync(int x1, int y1, int x2, int y2, int Speed = 5)
         {
             await Task.Run(() => AutoItX.MouseClickDrag("left", x1, y1, x2, y2, Speed));
