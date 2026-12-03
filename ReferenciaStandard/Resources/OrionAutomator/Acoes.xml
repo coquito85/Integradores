@@ -443,6 +443,398 @@
 		</Acao>
 
 	</Categoria>
+
+
+	<!--
+  Acoes de IMAGEM e OCR (categoria "Imagem / OCR").
+  Uso 1 (testar): mesclar dentro de Config\Acoes.xml ao lado do .exe (a mescla e por "nome").
+  Uso 2 (definitivo): colar a <Categoria> dentro de ReferenciaStandard\Resources\OrionAutomator\Acoes.xml.
+
+  Convencoes (iguais as dos cards de mouse/variavel):
+    - "variavel", "origemVar", "encontradoVar" guardam so o NOME da variavel, sem chaves.
+    - posicao encontrada e gravada como "X,Y" (centro do alvo + deslocamento): serve direto no campo
+      "Posição de origem (variável)" (posVar) dos cards Clique / Mover / Scroll.
+    - Regiao de busca: DeX,DeY (canto superior esquerdo) e AteX,AteY (canto inferior direito). Tudo 0 = tela inteira.
+      Os botoes "Capturar origem" / "Capturar fim" do editor aparecem sozinhos por causa desses nomes.
+    - Nomes lidos pelo VisaoExecutor: imagem, origemVar, confianca, timeoutMs, erroSeNaoEncontrar, variavel, encontradoVar,
+      acao, botao, cliques, velocidade, deslocX, deslocY, janelaAlvo, DeX, DeY, AteX, AteY,
+      modo, texto, exato, ignorarCaixa, numMin, numMax, ocorrencia, textoVar, juntarCom, somenteNumeros, erroSeVazio, destino.
+-->
+
+		<Categoria nome="Imagem / OCR" cor="#0F6E56">
+
+			<!-- ═══ IMAGEM ═══════════════════════════════════════════════════════ -->
+
+			<!-- Localizar imagem -->
+			<Acao nome="imgLocalizar" grupo="Imagem" rotulo="Localizar imagem" icone="🔍" executor="imagem.localizar"
+				  resumo="{imagem} → {variavel}"
+				  descricao="Procura uma imagem (.png/.bmp/.jpg) na tela e guarda a posição do centro dela na variável, no formato X,Y.">
+				<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Localizar Imagem" categoria="1 - Geral"
+							 descricao="Título mostrado no cartão do fluxo."/>
+				<Propriedade nome="imagem" rotulo="Imagem a procurar (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
+							 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
+							 descricao="Recorte do que deve ser encontrado. Aceita {{variável}} no caminho."/>
+				<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+							 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva (ex.: de 'Capturar tela'). Vazio = procura na tela ao vivo."/>
+
+				<Propriedade nome="confianca" rotulo="Confiança (0-100)" tipo="int" padrao="80" min="0" max="100" categoria="2 - Ação"
+							 descricao="Semelhança mínima exigida. Mais alto = mais exigente."/>
+				<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="0" max="3600000" categoria="2 - Ação"
+							 descricao="Quanto tempo continuar tentando até a imagem aparecer. 0 = tenta uma vez."/>
+				<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
+							 descricao="Marcado: não achar interrompe o card (veja 'Em caso de erro'). Desmarcado: segue e grava vazio/False nas variáveis."/>
+
+				<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto superior esquerdo da área de busca. Tudo 0 = tela inteira."/>
+				<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto superior esquerdo da área de busca."/>
+				<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto inferior direito da área de busca."/>
+				<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto inferior direito da área de busca."/>
+
+				<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" padrao="imagemPos" categoria="4 - Saída"
+							 descricao="Recebe a posição X,Y do centro da imagem (vazio se não achar)."/>
+				<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe True ou False. Use num While / Próximo loop / Sair do loop."/>
+
+				<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+							 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+			</Acao>
+
+			<!-- Clicar / mover até imagem -->
+			<Acao nome="imgClicar" grupo="Imagem" rotulo="Clicar em imagem" icone="🎯" executor="imagem.clicar"
+				  resumo="{acao} em {imagem}"
+				  descricao="Procura a imagem na tela e clica nela (ou só move o cursor até ela). Com 'Imagem de origem' preenchida não clica: só grava a posição.">
+				<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Clicar em Imagem" categoria="1 - Geral"
+							 descricao="Título mostrado no cartão do fluxo."/>
+				<Propriedade nome="imagem" rotulo="Imagem a procurar (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
+							 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
+							 descricao="Recorte do que deve ser encontrado. Aceita {{variável}} no caminho."/>
+				<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+							 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva. Vazio = procura na tela ao vivo."/>
+				<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+							 descricao="Parte do título da janela a ativar antes de procurar. Vazio = não troca de janela."/>
+
+				<Propriedade nome="acao" rotulo="Ação" tipo="lista" opcoes="Clicar|Mover" padrao="Clicar" categoria="2 - Ação"
+							 descricao="Clicar: move e clica. Mover: só leva o cursor até a imagem."/>
+				<Propriedade nome="botao" rotulo="Botão" tipo="lista" opcoes="Esquerdo|Direito|Meio" padrao="Esquerdo" categoria="2 - Ação"
+							 descricao="Botão do mouse usado no clique."/>
+				<Propriedade nome="cliques" rotulo="Número de cliques" tipo="int" padrao="1" min="1" max="10" categoria="2 - Ação"
+							 descricao="1 = clique simples, 2 = duplo clique."/>
+				<Propriedade nome="deslocX" rotulo="Deslocamento X" tipo="int" padrao="0" min="-9999" max="9999" categoria="2 - Ação"
+							 descricao="Pixels somados ao centro da imagem (negativo = para a esquerda). Útil para clicar ao lado dela."/>
+				<Propriedade nome="deslocY" rotulo="Deslocamento Y" tipo="int" padrao="0" min="-9999" max="9999" categoria="2 - Ação"
+							 descricao="Pixels somados ao centro da imagem (negativo = para cima)."/>
+				<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="20" min="1" max="100" categoria="2 - Ação"
+							 descricao="Velocidade do movimento do mouse: 1 = mais rápido, 100 = mais lento."/>
+				<Propriedade nome="confianca" rotulo="Confiança (0-100)" tipo="int" padrao="80" min="0" max="100" categoria="2 - Ação"
+							 descricao="Semelhança mínima exigida. Mais alto = mais exigente."/>
+				<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="0" max="3600000" categoria="2 - Ação"
+							 descricao="Quanto tempo continuar tentando até a imagem aparecer. 0 = tenta uma vez."/>
+				<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
+							 descricao="Marcado: não achar interrompe o card (veja 'Em caso de erro'). Desmarcado: nada é clicado e o fluxo segue."/>
+
+				<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto superior esquerdo da área de busca. Tudo 0 = tela inteira."/>
+				<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto superior esquerdo da área de busca."/>
+				<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto inferior direito da área de busca."/>
+				<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto inferior direito da área de busca."/>
+
+				<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe a posição X,Y onde foi clicado (já com o deslocamento)."/>
+				<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe True ou False."/>
+
+				<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+							 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+			</Acao>
+
+			<!-- Aguardar imagem aparecer -->
+			<Acao nome="imgAguardar" grupo="Imagem" rotulo="Aguardar imagem" icone="⏳" executor="imagem.aguardar"
+				  resumo="Aguardar {imagem} ({timeoutMs} ms)"
+				  descricao="Espera até a imagem aparecer na tela. Ao expirar, dá erro ou segue (conforme a opção).">
+				<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar Imagem" categoria="1 - Geral"
+							 descricao="Título mostrado no cartão do fluxo."/>
+				<Propriedade nome="imagem" rotulo="Imagem a esperar (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
+							 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
+							 descricao="Recorte do que deve aparecer. Aceita {{variável}} no caminho."/>
+
+				<Propriedade nome="confianca" rotulo="Confiança (0-100)" tipo="int" padrao="80" min="0" max="100" categoria="2 - Ação"
+							 descricao="Semelhança mínima exigida."/>
+				<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="10000" min="0" max="3600000" categoria="2 - Ação"
+							 descricao="Quanto tempo esperar a imagem aparecer."/>
+				<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se expirar" tipo="bool" padrao="True" categoria="2 - Ação"
+							 descricao="Marcado: se não aparecer a tempo, dá erro. Desmarcado: segue o fluxo."/>
+
+				<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto superior esquerdo da área de busca. Tudo 0 = tela inteira."/>
+				<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto superior esquerdo da área de busca."/>
+				<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto inferior direito da área de busca."/>
+				<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto inferior direito da área de busca."/>
+
+				<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe a posição X,Y onde a imagem apareceu."/>
+				<Propriedade nome="encontradoVar" rotulo="Variável 'apareceu?'" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe True ou False."/>
+
+				<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+							 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+			</Acao>
+
+			<!-- Aguardar imagem sumir -->
+			<Acao nome="imgSumir" grupo="Imagem" rotulo="Aguardar imagem sumir" icone="🫥" executor="imagem.sumir"
+				  resumo="Aguardar sumir {imagem} ({timeoutMs} ms)"
+				  descricao="Espera até a imagem desaparecer da tela (ex.: janela de 'Carregando...').">
+				<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar Imagem Sumir" categoria="1 - Geral"
+							 descricao="Título mostrado no cartão do fluxo."/>
+				<Propriedade nome="imagem" rotulo="Imagem que deve sumir (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
+							 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
+							 descricao="Recorte do que deve desaparecer. Aceita {{variável}} no caminho."/>
+
+				<Propriedade nome="confianca" rotulo="Confiança (0-100)" tipo="int" padrao="80" min="0" max="100" categoria="2 - Ação"
+							 descricao="Semelhança mínima para considerar que a imagem ainda está na tela."/>
+				<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="30000" min="0" max="3600000" categoria="2 - Ação"
+							 descricao="Quanto tempo esperar a imagem sumir."/>
+				<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não sumir" tipo="bool" padrao="True" categoria="2 - Ação"
+							 descricao="Marcado: se continuar na tela após o tempo limite, dá erro. Desmarcado: segue o fluxo."/>
+
+				<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto superior esquerdo da área de busca. Tudo 0 = tela inteira."/>
+				<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto superior esquerdo da área de busca."/>
+				<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto inferior direito da área de busca."/>
+				<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto inferior direito da área de busca."/>
+
+				<Propriedade nome="encontradoVar" rotulo="Variável 'sumiu?'" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe True se a imagem sumiu, False se continuou na tela."/>
+
+				<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+							 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+			</Acao>
+
+			<!-- A imagem existe? -->
+			<Acao nome="imgExiste" grupo="Imagem" rotulo="Imagem existe?" icone="❓" executor="imagem.existe"
+				  resumo="{imagem} → {variavel}"
+				  descricao="Verifica se a imagem está na tela e grava True/False na variável. Nunca dá erro por não achar: use o resultado num While, Próximo loop ou Sair do loop.">
+				<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Imagem Existe?" categoria="1 - Geral"
+							 descricao="Título mostrado no cartão do fluxo."/>
+				<Propriedade nome="imagem" rotulo="Imagem a verificar (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
+							 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
+							 descricao="Recorte do que deve ser verificado. Aceita {{variável}} no caminho."/>
+				<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+							 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva. Vazio = tela ao vivo."/>
+
+				<Propriedade nome="confianca" rotulo="Confiança (0-100)" tipo="int" padrao="80" min="0" max="100" categoria="2 - Ação"
+							 descricao="Semelhança mínima exigida."/>
+				<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="2 - Ação"
+							 descricao="0 = verifica uma vez. Maior = continua tentando até esse tempo antes de responder False."/>
+
+				<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto superior esquerdo da área de busca. Tudo 0 = tela inteira."/>
+				<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto superior esquerdo da área de busca."/>
+				<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto inferior direito da área de busca."/>
+				<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
+							 descricao="Canto inferior direito da área de busca."/>
+
+				<Propriedade nome="variavel" rotulo="Variável do resultado" tipo="texto" padrao="imagemExiste" obrigatorio="true" categoria="4 - Saída"
+							 descricao="Recebe True ou False."/>
+				<Propriedade nome="posicaoVar" rotulo="Variável da posição" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe a posição X,Y quando existe (vazio quando não)."/>
+
+				<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+							 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+			</Acao>
+
+			<!-- Capturar tela -->
+			<Acao nome="imgCapturar" grupo="Imagem" rotulo="Capturar tela" icone="📷" executor="imagem.capturar"
+				  resumo="Capturar → {variavel}"
+				  descricao="Tira um print da tela (ou de uma região) e guarda o caminho do arquivo numa variável. Use depois em 'Imagem de origem (variável)'.">
+				<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Capturar Tela" categoria="1 - Geral"
+							 descricao="Título mostrado no cartão do fluxo."/>
+				<Propriedade nome="destino" rotulo="Salvar em (.png)" tipo="texto" padrao="%TEMP%\orion_captura.png" categoria="2 - Ação"
+							 descricao="Caminho do arquivo PNG a gravar. Aceita {{variável}} e variáveis de ambiente como %TEMP%."/>
+
+				<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região"
+							 descricao="Canto superior esquerdo da área. Tudo 0 = tela inteira."/>
+				<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região"
+							 descricao="Canto superior esquerdo da área."/>
+				<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região"
+							 descricao="Canto inferior direito da área."/>
+				<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região"
+							 descricao="Canto inferior direito da área."/>
+
+				<Propriedade nome="variavel" rotulo="Variável do arquivo" tipo="texto" padrao="imagemCapturada" obrigatorio="true" categoria="4 - Saída"
+							 descricao="Recebe o caminho completo do PNG gravado."/>
+
+				<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+							 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+			</Acao>
+
+			<!-- ═══ OCR ══════════════════════════════════════════════════════════ -->
+
+			<!-- Localizar texto -->
+			<Acao nome="ocrLocalizar" grupo="OCR" rotulo="Localizar texto (OCR)" icone="🔎" executor="ocr.localizar"
+				  resumo="{modo}: {texto} → {variavel}"
+				  descricao="Lê a tela com OCR e procura uma frase (ou um número dentro de um intervalo). Guarda a posição X,Y do centro do texto.">
+				<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Localizar Texto" categoria="1 - Geral"
+							 descricao="Título mostrado no cartão do fluxo."/>
+				<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+							 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva. Vazio = lê a tela ao vivo."/>
+
+				<Propriedade nome="modo" rotulo="Modo de busca" tipo="lista" opcoes="Texto|Número em intervalo" padrao="Texto" categoria="2 - Ação"
+							 descricao="Texto: procura a frase abaixo. Número em intervalo: procura um número entre Mínimo e Máximo."/>
+				<Propriedade nome="texto" rotulo="Frase a localizar" tipo="texto" categoria="2 - Ação"
+							 descricao="Usado no modo Texto. Aceita {{variável}}. Acentos são ignorados na comparação."/>
+				<Propriedade nome="exato" rotulo="Correspondência exata" tipo="bool" padrao="False" categoria="2 - Ação"
+							 descricao="Marcado: o texto lido precisa ser igual à frase. Desmarcado: basta conter a frase."/>
+				<Propriedade nome="ignorarCaixa" rotulo="Ignorar maiúsculas" tipo="bool" padrao="True" categoria="2 - Ação"
+							 descricao="Marcado: 'Salvar' = 'SALVAR'."/>
+				<Propriedade nome="numMin" rotulo="Número mínimo" tipo="int" padrao="1" min="-999999999" max="999999999" categoria="2 - Ação"
+							 descricao="Usado no modo Número em intervalo."/>
+				<Propriedade nome="numMax" rotulo="Número máximo" tipo="int" padrao="16" min="-999999999" max="999999999" categoria="2 - Ação"
+							 descricao="Usado no modo Número em intervalo."/>
+				<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
+							 descricao="1 = a primeira (de cima para baixo, da esquerda para a direita), 2 = a segunda, etc."/>
+				<Propriedade nome="confianca" rotulo="Confiança do OCR (0-100)" tipo="int" padrao="60" min="0" max="100" categoria="2 - Ação"
+							 descricao="Ignora textos lidos com confiança menor que esta."/>
+				<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="0" max="3600000" categoria="2 - Ação"
+							 descricao="Quanto tempo continuar lendo a tela até achar. 0 = lê uma vez."/>
+				<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
+							 descricao="Marcado: não achar interrompe o card. Desmarcado: segue e grava vazio/False."/>
+
+				<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto superior esquerdo da área lida. Tudo 0 = tela inteira. Regiões pequenas são bem mais rápidas e precisas."/>
+				<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto superior esquerdo da área lida."/>
+				<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto inferior direito da área lida."/>
+				<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto inferior direito da área lida."/>
+
+				<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" padrao="textoPos" categoria="4 - Saída"
+							 descricao="Recebe a posição X,Y do centro do texto (vazio se não achar)."/>
+				<Propriedade nome="textoVar" rotulo="Variável do texto lido" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe o texto exato que o OCR leu (no modo número, o número encontrado)."/>
+				<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe True ou False."/>
+
+				<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+							 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+			</Acao>
+
+			<!-- Clicar em texto -->
+			<Acao nome="ocrClicar" grupo="OCR" rotulo="Clicar em texto (OCR)" icone="🖱" executor="ocr.clicar"
+				  resumo="{acao}: {modo} {texto}"
+				  descricao="Lê a tela com OCR, acha uma frase (ou número num intervalo) e clica nela. Com 'Imagem de origem' preenchida não clica: só grava a posição.">
+				<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Clicar em Texto" categoria="1 - Geral"
+							 descricao="Título mostrado no cartão do fluxo."/>
+				<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+							 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva. Vazio = lê a tela ao vivo."/>
+				<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+							 descricao="Parte do título da janela a ativar antes de ler. Vazio = não troca de janela."/>
+
+				<Propriedade nome="modo" rotulo="Modo de busca" tipo="lista" opcoes="Texto|Número em intervalo" padrao="Texto" categoria="2 - Ação"
+							 descricao="Texto: procura a frase abaixo. Número em intervalo: procura um número entre Mínimo e Máximo."/>
+				<Propriedade nome="texto" rotulo="Frase a localizar" tipo="texto" categoria="2 - Ação"
+							 descricao="Usado no modo Texto. Aceita {{variável}}. Acentos são ignorados na comparação."/>
+				<Propriedade nome="exato" rotulo="Correspondência exata" tipo="bool" padrao="False" categoria="2 - Ação"
+							 descricao="Marcado: o texto lido precisa ser igual à frase. Desmarcado: basta conter a frase."/>
+				<Propriedade nome="ignorarCaixa" rotulo="Ignorar maiúsculas" tipo="bool" padrao="True" categoria="2 - Ação"
+							 descricao="Marcado: 'Salvar' = 'SALVAR'."/>
+				<Propriedade nome="numMin" rotulo="Número mínimo" tipo="int" padrao="1" min="-999999999" max="999999999" categoria="2 - Ação"
+							 descricao="Usado no modo Número em intervalo."/>
+				<Propriedade nome="numMax" rotulo="Número máximo" tipo="int" padrao="16" min="-999999999" max="999999999" categoria="2 - Ação"
+							 descricao="Usado no modo Número em intervalo."/>
+				<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
+							 descricao="1 = a primeira (de cima para baixo, da esquerda para a direita), 2 = a segunda, etc."/>
+				<Propriedade nome="acao" rotulo="Ação" tipo="lista" opcoes="Clicar|Mover" padrao="Clicar" categoria="2 - Ação"
+							 descricao="Clicar: move e clica. Mover: só leva o cursor até o texto."/>
+				<Propriedade nome="botao" rotulo="Botão" tipo="lista" opcoes="Esquerdo|Direito|Meio" padrao="Esquerdo" categoria="2 - Ação"
+							 descricao="Botão do mouse usado no clique."/>
+				<Propriedade nome="cliques" rotulo="Número de cliques" tipo="int" padrao="1" min="1" max="10" categoria="2 - Ação"
+							 descricao="1 = clique simples, 2 = duplo clique."/>
+				<Propriedade nome="deslocX" rotulo="Deslocamento X" tipo="int" padrao="0" min="-9999" max="9999" categoria="2 - Ação"
+							 descricao="Pixels somados ao centro do texto (negativo = para a esquerda)."/>
+				<Propriedade nome="deslocY" rotulo="Deslocamento Y" tipo="int" padrao="0" min="-9999" max="9999" categoria="2 - Ação"
+							 descricao="Pixels somados ao centro do texto (negativo = para cima)."/>
+				<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="20" min="1" max="100" categoria="2 - Ação"
+							 descricao="Velocidade do movimento do mouse: 1 = mais rápido, 100 = mais lento."/>
+				<Propriedade nome="confianca" rotulo="Confiança do OCR (0-100)" tipo="int" padrao="60" min="0" max="100" categoria="2 - Ação"
+							 descricao="Ignora textos lidos com confiança menor que esta."/>
+				<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="0" max="3600000" categoria="2 - Ação"
+							 descricao="Quanto tempo continuar lendo a tela até achar. 0 = lê uma vez."/>
+				<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
+							 descricao="Marcado: não achar interrompe o card. Desmarcado: nada é clicado e o fluxo segue."/>
+
+				<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto superior esquerdo da área lida. Tudo 0 = tela inteira. Regiões pequenas são bem mais rápidas e precisas."/>
+				<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto superior esquerdo da área lida."/>
+				<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto inferior direito da área lida."/>
+				<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto inferior direito da área lida."/>
+
+				<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe a posição X,Y onde foi clicado (já com o deslocamento)."/>
+				<Propriedade nome="textoVar" rotulo="Variável do texto lido" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe o texto exato que o OCR leu (no modo número, o número encontrado)."/>
+				<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="4 - Saída"
+							 descricao="Opcional. Recebe True ou False."/>
+
+				<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+							 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+			</Acao>
+
+			<!-- Ler texto -->
+			<Acao nome="ocrLer" grupo="OCR" rotulo="Ler texto da tela (OCR)" icone="📖" executor="ocr.ler"
+				  resumo="Ler texto → {variavel}"
+				  descricao="Lê todo o texto de uma região da tela (ou de uma imagem salva) e guarda na variável.">
+				<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Ler Texto" categoria="1 - Geral"
+							 descricao="Título mostrado no cartão do fluxo."/>
+				<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+							 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva. Vazio = lê a tela ao vivo."/>
+
+				<Propriedade nome="juntarCom" rotulo="Juntar linhas com" tipo="lista" opcoes="Espaço|Quebra de linha" padrao="Espaço" categoria="2 - Ação"
+							 descricao="Como unir os trechos lidos, de cima para baixo."/>
+				<Propriedade nome="somenteNumeros" rotulo="Manter só números" tipo="bool" padrao="False" categoria="2 - Ação"
+							 descricao="Marcado: descarta tudo que não for dígito, vírgula, ponto ou sinal de menos (ex.: valores, códigos)."/>
+				<Propriedade nome="confianca" rotulo="Confiança do OCR (0-100)" tipo="int" padrao="50" min="0" max="100" categoria="2 - Ação"
+							 descricao="Ignora trechos lidos com confiança menor que esta."/>
+				<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="2 - Ação"
+							 descricao="0 = lê uma vez. Maior = repete a leitura até aparecer algum texto."/>
+				<Propriedade nome="erroSeVazio" rotulo="Erro se nada for lido" tipo="bool" padrao="False" categoria="2 - Ação"
+							 descricao="Marcado: se o OCR não ler nada, dá erro. Desmarcado: grava texto vazio e segue."/>
+
+				<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto superior esquerdo da área lida. Tudo 0 = tela inteira. Regiões pequenas são bem mais rápidas e precisas."/>
+				<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto superior esquerdo da área lida."/>
+				<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto inferior direito da área lida."/>
+				<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+							 descricao="Canto inferior direito da área lida."/>
+
+				<Propriedade nome="variavel" rotulo="Variável do texto" tipo="texto" padrao="textoLido" obrigatorio="true" categoria="4 - Saída"
+							 descricao="Recebe o texto lido."/>
+
+				<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+							 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+			</Acao>
+
+		</Categoria>
+
 </Acoes>
 
 

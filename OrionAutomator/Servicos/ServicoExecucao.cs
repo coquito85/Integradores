@@ -28,7 +28,7 @@ namespace OrionAutomator.Servicos
     /// </summary>
     public sealed class ServicoExecucao : IDisposable
     {
-        private readonly MotorFluxo _motor = new();
+        private readonly FluxoController _motor = new();
         private readonly AutoItController _autoIt = new();
         private readonly ServicoCatalogo _catalogo;
 
