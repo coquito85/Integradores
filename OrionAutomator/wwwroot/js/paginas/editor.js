@@ -217,6 +217,8 @@ export default {
       ativarAba(abas[(abas.indexOf(ativa) + passo + abas.length) % abas.length]);
     }
 
+    /** Nome do arquivo sem pasta e sem extensao (C:\\Fluxos\\orion2.uax -> orion2). */
+    const nomeDoArquivo = (caminho) => (caminho ?? "").split(/[\\/]/).pop().replace(/\.[^.]*$/, "");
     const mesmoCaminho = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
     const nomeLivre = (base) => {
       const usados = new Set(abas.map((t) => t.fluxo.nome));
@@ -258,6 +260,7 @@ export default {
       if (existente) { ativarAba(existente); app.navegar("editor"); }
       else {
         const f = normalizar(dto, cat());
+        f.nome = nomeDoArquivo(f.caminho) || f.nome || "Novo fluxo";   // a aba mostra o nome do arquivo aberto
         const virgem = ativa && !ativa.sujo && !ativa.fluxo.caminho && ativa.fluxo.nos.length <= 1;
         if (virgem) { ativa.fluxo = f; ativa.vista = null; ativa.estado = {}; ativa.sel = []; const t = ativa; ativa = null; ativarAba(t); app.navegar("editor"); }
         else novaAba(f);
@@ -280,7 +283,9 @@ export default {
       try {
         const r = await chamar("fluxos.salvar", { fluxo: serializar(fluxo), caminho: fluxo.caminho, salvarComo: !!como });
         if (!r.caminho) return false;   // cancelou o dialogo
+        const arquivoNovo = !mesmoCaminho(fluxo.caminho, r.caminho);
         fluxo.caminho = r.caminho;
+        if (arquivoNovo) { fluxo.nome = nomeDoArquivo(r.caminho) || fluxo.nome; nome.value = fluxo.nome; }   // salvou como: o nome acompanha o arquivo
         marcarSujo(false);   // (redesenha a aba: o titulo mostra o caminho)
         atualizarStatus();
         toast("Fluxo salvo.", "ok", 2200);

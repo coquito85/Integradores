@@ -102,6 +102,8 @@
 						 descricao="Down rola para baixo; Up rola para cima."/>
 			<Propriedade nome="cliques" rotulo="Quantidade de cliques da roda" tipo="int" padrao="3" min="1" max="100" categoria="2 - Ação/Posição"
 						 descricao="Quantos 'cliques' da roda serão enviados."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="10" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Velocidade do movimento do mouse: 1 = mais rápido, 100 = mais lento."/>
 
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
@@ -109,8 +111,8 @@
 
 		<!-- ═══ Selecionar palavra ═══════════════════════════════════════════ -->
 		<Acao nome="palavra" rotulo="Selecionar palavra" icone="▣" executor="mouse.palavra"
-			  resumo="Duplo clique em X:{X} Y:{Y}"
-			  descricao="Dá um duplo clique na posição para selecionar a palavra sob o cursor.">
+			  resumo="Cliques ×{cliques} em X:{X} Y:{Y}"
+			  descricao="Clica na posição para selecionar a palavra sob o cursor (2 cliques = palavra, 3 = linha/parágrafo).">
 			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Selecionar Palavra" categoria="1 - Geral"
 						 descricao="Título mostrado no cartão do fluxo."/>
 			<Propriedade nome="posVar" rotulo="Posição de origem (variável)" tipo="texto" categoria="1 - Geral"
@@ -122,6 +124,10 @@
 						 descricao="Coordenada horizontal sobre a palavra."/>
 			<Propriedade nome="Y" rotulo="Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
 						 descricao="Coordenada vertical sobre a palavra."/>
+			<Propriedade nome="cliques" rotulo="Número de cliques" tipo="int" padrao="2" min="1" max="10" categoria="2 - Ação/Posição"
+						 descricao="2 = duplo clique (seleciona a palavra), 3 = triplo clique (seleciona a linha/parágrafo)."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="20" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Velocidade do movimento do mouse: 1 = mais rápido, 100 = mais lento."/>
 
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>

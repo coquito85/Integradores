@@ -1,5 +1,6 @@
 using AutoIt;
 using ExecutorService.Controller;
+using ExecutorService.Engine;
 using ReferenciaFactory.Engine;
 using System.Text.RegularExpressions;
 
@@ -96,7 +97,7 @@ namespace ExecutorService.Acoes
                         string dir = no.Texto("direcao", "Down").Equals("Down", StringComparison.OrdinalIgnoreCase) ? "down" : "up";
                         await AtivarJanelaAsync(no, ctx, ct);
                         ctx.Log($"  🖱 Scroll {dir} ×{cliques} em ({x},{y})");
-                        await ctx.AutoIt.MoveMouseAsync(x, y, 10, ct);
+                        await ctx.AutoIt.MoveMouseAsync(x, y, Velocidade(no.Int("velocidade", 10)), ct);
                         await Task.Run(() => AutoItX.MouseWheel(dir, cliques), ct);
                         break;
                     }
@@ -104,9 +105,12 @@ namespace ExecutorService.Acoes
                 case "mouse.palavra":
                     {
                         var (x, y) = LerPosicao(no, ctx, "Selecionar palavra");
+                        int cliques = Math.Max(1, no.Int("cliques", 2));
+                        int vel = Velocidade(no.Int("velocidade", 20));
                         await AtivarJanelaAsync(no, ctx, ct);
-                        ctx.Log($"  ▣ Selecionar palavra em ({x},{y})");
-                        await ctx.AutoIt.ClickAsync(x, y, "left", 2);
+                        ctx.Log($"  ▣ Selecionar palavra ×{cliques} em ({x},{y}) vel={vel}");
+                        await ctx.AutoIt.MoveMouseAsync(x, y, vel, ct);
+                        await ctx.AutoIt.ClickAsync(x, y, "left", cliques, vel);
                         await Task.Delay(80, ct);
                         break;
                     }
@@ -260,6 +264,10 @@ namespace ExecutorService.Acoes
             var ct = _cts.Token;
             var ctx = new ContextoExecucao(autoIt, m => Log?.Invoke(m));
 
+            // Esc (fisico, em qualquer janela) interrompe o fluxo. Sem log aqui: o callback roda fora da thread da tela;
+            // a mensagem "interrompida pelo usuario" sai no catch abaixo.
+            using var atalhoEsc = new AtalhoGlobalEsc(Parar);
+
             foreach (var n in modelo.Nos) { n.Estado = EstadoNo.Normal; NoAlterado?.Invoke(n); }
             EstadoMudou?.Invoke();
             Log?.Invoke("▶ Executando fluxo...");
@@ -349,7 +357,7 @@ namespace ExecutorService.Acoes
                         if (motivo.Length > 0) throw new Exception(motivo);
                     }
 
-                    await executor.ExecutarAsync(def.Executor, no, ctx, ct);
+                    await ComCancelamento(executor.ExecutarAsync(def.Executor, no, ctx, ct), ct);
                     no.Estado = EstadoNo.Sucesso;
                     NoAlterado?.Invoke(no);
                     return true;
@@ -371,6 +379,20 @@ namespace ExecutorService.Acoes
                 return true;
             }
             throw new Exception($"Fluxo interrompido em '{no.Titulo(def)}'.");
+        }
+
+        /// <summary>
+        /// Espera a acao, mas devolve OperationCanceledException assim que o usuario cancela (Esc/Parar), sem esperar
+        /// terminar passos do AutoIt que nao aceitam token (clicar, arrastar, digitar). A acao em curso e so abandonada.
+        /// </summary>
+        private static async Task ComCancelamento(Task tarefa, CancellationToken ct)
+        {
+            var cancelado = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var reg = ct.Register(() => cancelado.TrySetResult());
+            if (await Task.WhenAny(tarefa, cancelado.Task) == tarefa) { await tarefa; return; }
+
+            _ = tarefa.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);   // observa o erro da acao abandonada
+            throw new OperationCanceledException(ct);
         }
 
         private static NoFluxo? EncontrarInicio(ModeloFluxo modelo, CatalogoAcoes catalogo)

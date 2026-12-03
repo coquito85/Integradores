@@ -61,12 +61,12 @@
 
 /* canvas */
 .canvas { position: relative; background: var(--canvas-fundo); overflow: hidden; min-height: 0; outline: none; touch-action: none; }
-.canvas svg { width: 100%; height: 100%; display: block; cursor: default; }
-.canvas.panando svg { cursor: grabbing; }
-.canvas.pan-espaco svg { cursor: grab; }
+.canvas > svg { width: 100%; height: 100%; display: block; cursor: default; }
+.canvas.panando > svg { cursor: grabbing; }
+.canvas.pan-espaco > svg { cursor: grab; }
 .canvas.arrastando-acao { box-shadow: inset 0 0 0 2px var(--primaria); }
 .canvas .dica { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--texto-desabilitado); text-align: center; font-size: 13px; }
-.canvas .dica div { display: grid; gap: 8px; justify-items: center; }
+.canvas .dica > div { display: grid; gap: 8px; justify-items: center; }
 
 .no { cursor: grab; }
 .no.movendo { cursor: grabbing; }
