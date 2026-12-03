@@ -1,5 +1,4 @@
-﻿
-using ExecutorService.Acoes;
+﻿using ExecutorService.Acoes;
 using ExecutorService.Engine;
 using ExecutorService.Executores;
 using ExecutorService.Model;
@@ -90,7 +89,7 @@ namespace ExecutorService.Controller
 
         private static NoFluxo? ProximoDe(NoFluxo atual, DefinicaoAcao def, ModeloFluxo modelo)
         {
-            if (!Laco.EhRepeticao(def.Executor) && !Condicao.EhCondicao(def.Executor)) 
+            if (!Laco.EhRepeticao(def.Executor) && !Condicao.EhCondicao(def.Executor))
                 return modelo.Buscar(atual.ProximoId);
             var saidas = atual.Saidas();
             return saidas.Count > 1 ? modelo.Buscar(saidas[1]) : null;
@@ -205,6 +204,21 @@ namespace ExecutorService.Controller
                         Marcar(atual, EstadoNo.Erro);
                         throw;
                     }
+                    atual = c.Modelo.Buscar(atual.ProximoId);
+                    continue;
+                }
+
+                // ── Aguardar ação manual: pausa o motor até o usuário clicar em Retomar (ou F6) ──
+                if (def.Executor.Equals("fluxo.pausaManual", StringComparison.OrdinalIgnoreCase))
+                {
+                    Log?.Invoke($"▶ {atual.Titulo(def)}");
+                    Marcar(atual, EstadoNo.Executando);
+                    string msg = atual.Texto("mensagem", "Execute a ação manualmente e clique em Retomar.");
+                    Log?.Invoke($"  ✋ Aguardando ação manual: {msg}");
+                    _pausado = true;
+                    EstadoMudou?.Invoke();
+                    while (_pausado) await Task.Delay(100, ct);
+                    Marcar(atual, EstadoNo.Sucesso);
                     atual = c.Modelo.Buscar(atual.ProximoId);
                     continue;
                 }

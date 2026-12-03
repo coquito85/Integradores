@@ -352,7 +352,7 @@
 		</Acao>
 	</Categoria>
 	<Categoria nome="Laços de Repetição">
-	
+
 		<!-- ═══ For (contador) ═══ -->
 		<Acao nome="for" grupo="Laços" rotulo="For  (contador)" icone="↻" executor="laco.for"
 			  resumo="{variavel}: {de} → {ate} (passo {passo})"
@@ -452,7 +452,50 @@
 		</Acao>
 
 	</Categoria>
- 
+
+	<Categoria nome="Fluxo">
+
+		<!-- ═══ Controle ═════════════════════════════════════════════════════ -->
+		<Acao nome="inicio" grupo="Controle" rotulo="Início" icone="▶" executor="fluxo.inicio" cor="#2E7D32"
+		      descricao="Ponto de partida do fluxo. Só pode existir um por fluxo; a execução começa por ele.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Início" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+		</Acao>
+
+		<Acao nome="fim" rotulo="Fim" icone="■" executor="fluxo.fim" cor="#A32D2D"
+		      descricao="Encerra a execução do fluxo neste ponto.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Fim" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+		</Acao>
+
+		<Acao nome="aguardar" rotulo="Aguardar" icone="⏳" executor="fluxo.aguardar" cor="#854F0B"
+		      resumo="{tempoMs} ms"
+		      descricao="Espera um tempo fixo antes de seguir para o próximo card.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="tempoMs" rotulo="Tempo (ms)" tipo="int" padrao="1000" min="0" max="3600000" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Tempo de espera em milissegundos (1000 = 1 segundo). Aceita até 1 hora."/>
+		</Acao>
+
+		<Acao nome="pausaManual" rotulo="Aguardar ação manual" icone="✋" executor="fluxo.pausaManual"
+		      resumo="{mensagem}"
+		      descricao="Pausa o fluxo até você executar algo manualmente e clicar em Retomar (ou F6).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar ação manual" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="mensagem" rotulo="Mensagem" tipo="texto" padrao="Execute a ação manualmente e clique em Retomar." categoria="2 - Ação"
+						 descricao="Aparece no log enquanto o fluxo espera."/>
+		</Acao>
+
+		<Acao nome="comentario" grupo="Anotação" rotulo="Comentário" icone="💬" executor="fluxo.comentario"
+		      resumo="{texto}"
+		      descricao="Anotação no fluxo. Não executa nada; serve só para documentar.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Comentário" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Texto da anotação."/>
+		</Acao>
+	</Categoria>
+
 	<Categoria nome="Imagem / OCR" cor="#0F6E56">
 
 		<!-- ═══ IMAGEM ═══════════════════════════════════════════════════════ -->
@@ -772,4 +815,3 @@
 	</Categoria>
 
 </Acoes>
- 
