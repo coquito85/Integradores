@@ -110,6 +110,7 @@
 .aresta-ordem.sel circle { stroke: var(--texto); stroke-width: 2.5; }
 .aresta-ordem circle { fill: var(--cor-ordem); stroke: #fff; stroke-width: 1.5; cursor: pointer; }
 .aresta-ordem text { fill: #fff; font-size: 10px; font-weight: 700; font-family: var(--fonte-ui); pointer-events: none; }
+.no.escolhendo .corpo { stroke: var(--primaria); stroke-width: 2.5; }
 .aresta-grupo.religando { opacity: .35; }
 .canvas.religando svg, .canvas.religando .no, .canvas.religando .porta-area { cursor: crosshair; }
 .aresta-temp { fill: none; stroke: var(--primaria); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }

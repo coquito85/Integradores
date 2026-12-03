@@ -149,15 +149,13 @@ export function podeConectar(f, de, para, cat) {
   return { ok: true };
 }
 
-/** Nova saida de "de" (entra no fim da ordem). Cada no tem uma unica entrada: a anterior de "para" e desfeita. */
+/** Nova saida de "de" (entra no fim da ordem). Um cartao pode ter varias entradas: as ligacoes anteriores de "para" continuam. */
 export function conectar(f, de, para) {
-  tirarEntradas(f, para, de);
   if (!de.proximos.includes(para.id)) de.proximos.push(para.id);
 }
 
 /** "Mover para outro card": troca o destino mantendo a posicao na ordem de execucao. */
 export function religarDestino(f, de, antigoId, novo) {
-  tirarEntradas(f, novo, de);
   const i = de.proximos.indexOf(antigoId);
   if (i >= 0) de.proximos[i] = novo.id; else de.proximos.push(novo.id);
 }
@@ -172,10 +170,6 @@ export function moverOrdem(de, paraId, dir) {
   if (i < 0 || j < 0 || j >= de.proximos.length) return false;
   [de.proximos[i], de.proximos[j]] = [de.proximos[j], de.proximos[i]];
   return true;
-}
-
-function tirarEntradas(f, para, exceto) {
-  for (const outro of f.nos) if (outro !== exceto && outro.proximos.includes(para.id)) removerConexao(outro, para.id);
 }
 
 // ── Texto do cartao ─────────────────────────────────────────────────────────────

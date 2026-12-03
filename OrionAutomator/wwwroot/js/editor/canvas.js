@@ -61,6 +61,7 @@ export class Canvas {
     this.estado = {};         // id -> "executando" | "sucesso" | "erro"
     this.interacao = null;
     this.espaco = false;
+    this.escolher = null;     // {resolve, excluirId, teclaEsc, sobre} enquanto o usuario escolhe um cartao (ex.: "usar posicao de outro card")
     this.religar = null;      // {de, teclaEsc} enquanto o usuario escolhe o novo destino de uma conexao
     this.numeros = new Map(); // id -> numero na sequencia de execucao
     this.dicaTimer = null; this.dicaDe = null;
@@ -218,6 +219,38 @@ export class Canvas {
     const aviso = excluir(f, no, this.o.catalogo());
     if (aviso) return this.o.aoAviso(aviso);
     this.selecionar(null); this.render(); this.o.aoAlterar();
+  }
+
+  // ── Escolher um cartao clicando nele (ex.: copiar a posicao de outro card) ────────
+  /** Espera o clique em um cartao. Resolve {no, x, y} (x/y = ponto do clique na tela) ou null se cancelar (Esc / botao direito / fundo). */
+  escolherNo({ excluirId = null, aviso = "Clique no card desejado (Esc cancela)." } = {}) {
+    this.#cancelarEscolha(null);
+    this.#cancelarReligacao();
+    return new Promise((resolve) => {
+      const teclaEsc = (e) => { if (e.key === "Escape") { e.preventDefault(); this.#cancelarEscolha(null); } };
+      this.escolher = { resolve, excluirId, teclaEsc, sobre: null };
+      document.addEventListener("keydown", teclaEsc, true);
+      this.host.classList.add("religando");
+      this.o.aoAviso(aviso);
+    });
+  }
+
+  #cancelarEscolha(resultado) {
+    const c = this.escolher;
+    if (!c) return;
+    document.removeEventListener("keydown", c.teclaEsc, true);
+    this.escolher = null;
+    this.host.classList.remove("religando");
+    this.gNos.querySelectorAll(".no.escolhendo").forEach((g) => g.classList.remove("escolhendo"));
+    c.resolve(resultado);
+  }
+
+  #moverEscolha(e) {
+    const c = this.escolher, no = this.#noEm(e), id = no && no.id !== c.excluirId ? no.id : null;
+    if (id === c.sobre) return;
+    c.sobre = id;
+    this.gNos.querySelectorAll(".no.escolhendo").forEach((g) => g.classList.remove("escolhendo"));
+    if (id) this.gNos.querySelector(`.no[data-id="${id}"]`)?.classList.add("escolhendo");
   }
 
   // ── Conexao (laco): selecionar, excluir e mover o destino para outro card ─────
@@ -560,6 +593,12 @@ export class Canvas {
   #baixo(e) {
     this.#esconderDica();
     this.host.focus({ preventScroll: true });
+    if (this.escolher) {   // aguardando o cartao escolhido: o proximo clique decide
+      e.preventDefault();
+      const no = e.button === 0 ? this.#noEm(e) : null;
+      this.#cancelarEscolha(no && no.id !== this.escolher.excluirId ? { no, x: e.clientX, y: e.clientY } : null);
+      return;
+    }
     if (this.religar) {   // aguardando o novo destino da conexao: o proximo clique decide
       e.preventDefault();
       if (e.button === 0) this.#concluirReligacao(this.#noEm(e)); else this.#cancelarReligacao();
@@ -642,6 +681,7 @@ export class Canvas {
 
   #mover(e) {
     const i = this.interacao;
+    if (this.escolher && !i) return this.#moverEscolha(e);
     if (this.religar && !i) return this.#moverReligacao(e);
     if (!i) return this.#dicaPorta(e);
     if (i.tipo === "pan") {
@@ -740,6 +780,6 @@ export class Canvas {
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); this.copiar(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); this.colar(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); this.selecionarTudo(); }
-    else if (e.key === "Escape") { this.#cancelarReligacao(); this.selecionar(null); }
+    else if (e.key === "Escape") { this.#cancelarReligacao(); this.#cancelarEscolha(null); this.selecionar(null); }
   }
 }

@@ -2,7 +2,7 @@
 import { h } from "../util.js";
 import { icone } from "../icones.js";
 import { chamar } from "../bridge.js";
-import { falhou, toast } from "../ui.js";
+import { falhou, toast, menu } from "../ui.js";
 import { valor, definirValor, validar, tituloNo, paresCaptura, MAX_DESCRICAO } from "./modelo.js";
 
 // ── Grupos (acordeao) ───────────────────────────────────────────────────────────
@@ -35,7 +35,7 @@ function agrupar(props) {
   return grupos.sort((a, b) => (a.num ?? 1000 + a.ordem) - (b.num ?? 1000 + b.ordem));
 }
 
-export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura }) {
+export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolherCard }) {
   const corpo = h("div", { class: "ed-painel-corpo" });
   const acoes = h("div", { class: "prop-acoes oculto" });
   const rodape = h("div", { class: "ed-rodape-prop" }, "Selecione um nó para editar.");
@@ -112,13 +112,40 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura }) {
     } catch (e) { falhou(e); }
   }
 
+  /** "Posicao de outro card": clique no card de origem e os valores X/Y dele sao copiados para este. */
+  async function usarDeOutro(par) {
+    const alvoNo = no;
+    try {
+      const r = await escolherCard?.({ excluirId: alvoNo.id, aviso: "⌖ Clique no card cuja posição será usada aqui (Esc cancela)." });
+      if (!r || no !== alvoNo) return;
+      const origem = r.no, pares = paresCaptura(catalogo().buscar(origem.acao));
+      const nome = tituloNo(catalogo().buscar(origem.acao), origem);
+      const copiar = (p) => {
+        const x = valor(origem, p.x), y = valor(origem, p.y);
+        definirValor(alvoNo, par.x, x); definirValor(alvoNo, par.y, y);
+        aoAlterar(alvoNo); mostrar(alvoNo);
+        toast(`Posição de “${nome}” aplicada: X ${x}, Y ${y}`, "ok", 3000);
+      };
+      if (!pares.length) return toast(`O card “${nome}” não tem posição (X/Y).`, "aviso");
+      if (pares.length === 1) return copiar(pares[0]);
+      menu(r.x, r.y, [   // card de origem com mais de uma posicao (ex.: origem e destino): escolhe qual
+        { cabecalho: `Qual posição de “${nome}”?` },
+        ...pares.map((p) => ({ texto: `${rotuloPar(p)}  (X ${valor(origem, p.x)}, Y ${valor(origem, p.y)})`, aoClicar: () => copiar(p) })),
+      ]);
+    } catch (e) { falhou(e); }
+  }
+  const rotuloPar = (par) => par.rotulo.replace(/^Capturar /, "").replace(/^./, (c) => c.toUpperCase());
+
   function desenharAcoes(def) {
     acoes.replaceChildren();
     const pares = def ? paresCaptura(def) : [];
     acoes.classList.toggle("oculto", !pares.length);
     for (const par of pares)
-      acoes.append(h("button", { class: "btn primario", disabled: somenteLeitura(), onclick: () => capturar(par),
-        title: "Minimiza o Orion; clique no ponto desejado da tela (Esc cancela)." }, icone("alvo", 16), par.rotulo));
+      acoes.append(
+        h("button", { class: "btn primario", disabled: somenteLeitura(), onclick: () => capturar(par),
+          title: "Minimiza o Orion; clique no ponto desejado da tela (Esc cancela)." }, icone("alvo", 16), par.rotulo),
+        h("button", { class: "btn", disabled: somenteLeitura(), onclick: () => usarDeOutro(par),
+          title: "Copia os valores X/Y de outro card do fluxo: clique nele no canvas." }, icone("trocar", 16), `${rotuloPar(par)} de outro card`));
   }
 
   function mostrar(n) {

@@ -59,6 +59,7 @@ export default {
     const props = criarPropriedades({
       catalogo: cat, somenteLeitura: ro,
       aoAlterar: (no) => { canvas.atualizarNo(no); marcarSujo(); },
+      escolherCard: (opc) => canvas.escolherNo(opc),
     });
 
     const areaCanvas = h("div", { class: "canvas", "aria-label": "Canvas do fluxo" });
