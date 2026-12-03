@@ -87,9 +87,11 @@ namespace ExecutorService.Controller
         }
 
         /// <summary>Próximo nó depois de "atual": num laço a 1ª saída é o corpo, então o caminho normal é a 2ª ("depois").</summary>
+
         private static NoFluxo? ProximoDe(NoFluxo atual, DefinicaoAcao def, ModeloFluxo modelo)
         {
-            if (!Laco.EhRepeticao(def.Executor)) return modelo.Buscar(atual.ProximoId);
+            if (!Laco.EhRepeticao(def.Executor) && !Condicao.EhCondicao(def.Executor)) 
+                return modelo.Buscar(atual.ProximoId);
             var saidas = atual.Saidas();
             return saidas.Count > 1 ? modelo.Buscar(saidas[1]) : null;
         }
@@ -145,7 +147,41 @@ namespace ExecutorService.Controller
                     atual = ProximoDe(atual, def, c.Modelo);
                     continue;
                 }
+                // ── condições: 1ª saída = ✓ Sim, 2ª saída = ✗ Não (Else If = outra condição ligada na 2ª) ──
+                if (Condicao.EhCondicao(def.Executor))
+                {
+                    Log?.Invoke($"▶ {atual.Titulo(def)}");
+                    Marcar(atual, EstadoNo.Executando);
+                    NoFluxo? destino;
+                    try
+                    {
+                        ValidarPropriedades(atual, def);
 
+                        var saidas = atual.Saidas();
+                        if (saidas.Count == 0)
+                            throw new Exception($"A condição '{atual.Titulo(def)}' não tem saída: ligue a 1ª saída (✓ Sim).");
+                        if (saidas.Count > 2)
+                            c.Ctx.Log("  ⚠ Uma condição usa só 2 saídas (✓ Sim e ✗ Não); as outras são ignoradas.");
+
+                        string a = c.Ctx.Resolver(atual.Texto("valorA"));
+                        string b = c.Ctx.Resolver(atual.Texto("valorB"));
+                        bool verdadeiro = AvaliadorCondicao.Avaliar(a, atual.Texto("operador", "igual a"), b);
+                        c.Ctx.Log($"  ❓ '{a}' {atual.Texto("operador", "igual a")} '{b}' → {(verdadeiro ? "VERDADEIRO (✓ Sim)" : "FALSO (✗ Não)")}");
+
+                        int indice = verdadeiro ? 0 : 1;
+                        destino = indice < saidas.Count ? c.Modelo.Buscar(saidas[indice]) : null;
+                        if (destino == null)
+                            c.Ctx.Log($"  ℹ Sem ligação na saída {(verdadeiro ? "✓ Sim" : "✗ Não")}: o fluxo termina aqui.");
+                        Marcar(atual, EstadoNo.Sucesso);
+                    }
+                    catch (Exception ex) when (ex is not SinalLaco and not OperationCanceledException)
+                    {
+                        Marcar(atual, EstadoNo.Erro);
+                        throw;
+                    }
+                    atual = destino;   // segue pelo ramo escolhido (mesma cadeia: a detecção de ciclo continua valendo)
+                    continue;
+                }
                 // ── Próximo loop / Sair do loop (com condição opcional) ──
                 if (Laco.EhSinal(def.Executor))
                 {

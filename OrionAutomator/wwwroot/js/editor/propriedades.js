@@ -1,7 +1,7 @@
 // Painel direito do editor: propriedades do no selecionado, geradas a partir do catalogo (Acoes.xml).
 import { h } from "../util.js";
 import { icone } from "../icones.js";
-import { chamar } from "../bridge.js";
+import { chamar, emWebView } from "../bridge.js";
 import { falhou, toast, menu } from "../ui.js";
 import { valor, definirValor, validar, tituloNo, paresCaptura, MAX_DESCRICAO, lerReferencia, montarReferencia, referenciasDe } from "./modelo.js";
 
@@ -35,29 +35,34 @@ function agrupar(props) {
     return grupos.sort((a, b) => (a.num ?? 1000 + a.ordem) - (b.num ?? 1000 + b.ordem));
 }
 
-/**
- * Pre-visualizacao de um campo "arquivo" de imagem (filtro que comeca com "Imagens"). Pede os bytes ao C#
- * (canal "sistema.lerImagem" → data URI), porque a pagina so enxerga a pasta wwwroot. Sem o canal, mostra um aviso.
- */
-function previa(getCaminho) {
-    const img = h("img", { class: "prop-previa-img", alt: "", hidden: true });
-    const vazio = h("span", { class: "prop-previa-vazio" }, "Sem imagem");
-    let seq = 0, t = 0;
-    const atualizar = async () => {
-        const meu = ++seq, c = (getCaminho() || "").trim();
-        img.hidden = true; vazio.hidden = false;
-        if (!c) { vazio.textContent = "Sem imagem"; return; }
-        if (c.includes("{{")) { vazio.textContent = "Caminho dinâmico (variável)"; return; }
-        try {
-            const r = await chamar("sistema.lerImagem", { caminho: c });
-            if (meu !== seq) return;
-            if (r?.dados) { img.src = r.dados; img.hidden = false; vazio.hidden = true; }
-            else vazio.textContent = "Imagem não encontrada";
-        } catch { if (meu === seq) vazio.textContent = "Pré-visualização indisponível"; }
+// ── Campo de IMAGEM (propriedade "imagem" do tipo arquivo, cards Localizar/Clicar/Aguardar/Sumir imagem) ──
+// Captura: window.chrome.webview.hostObjects.orionCaptura.Capturar() (PonteCapturaImagem) → JSON {caminho,largura,altura}|{cancelado}|{erro}.
+// Previa: https://previa.orion/?p=CAMINHO (PreviaImagemWeb.Ligar no ShellForm; exige previa.orion no img-src da CSP).
+const ehCampoImagem = (p) => p.tipo === "arquivo" && p.nome.toLowerCase() === "imagem";
+
+async function capturarImagem() {
+    const ponte = window.chrome?.webview?.hostObjects?.orionCaptura;
+    if (!ponte) {
+        if (emWebView) throw new Error("A captura de imagem não está registrada no C# (orionCaptura).");
+        return { caminho: "C:\\Capturas\\template_exemplo.png" };   // navegador/mock
+    }
+    const r = JSON.parse(await ponte.Capturar());
+    if (r.erro) throw new Error(r.erro);
+    return r;
+}
+
+function previaImagem(caminho) {
+    const caixa = h("div", { class: "previa-imagem" });
+    const atualizar = (c) => {
+        c = (c ?? "").trim();
+        caixa.replaceChildren();
+        if (!c || /\{\{/.test(c) || !emWebView) { caixa.append(h("span", null, c ? "Pré-visualização indisponível" : "Nenhuma imagem")); return; }
+        const img = h("img", { alt: "Pré-visualização", src: `https://previa.orion/?p=${encodeURIComponent(c)}&t=${Date.now()}` });
+        img.onerror = () => { caixa.replaceChildren(h("span", null, "Pré-visualização indisponível")); };
+        caixa.append(img);
     };
-    const el = h("div", { class: "campo prop-previa-wrap" }, h("label", null, "Pré-visualização"), h("div", { class: "prop-previa" }, img, vazio));
-    setTimeout(atualizar, 0);
-    return { el, atualizar, agendar() { clearTimeout(t); t = setTimeout(atualizar, 350); } };
+    atualizar(caminho);
+    return { el: caixa, atualizar };
 }
 
 export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolherCard, buscarCard, numeroCard }) {
@@ -79,7 +84,7 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
         };
         const gravar = (v, ctl) => { definirValor(no, p.nome, v); checar(ctl); aoAlterar(no); };
         const descrever = () => { rodape.textContent = p.descricao || p.rotulo; };
-        let ctl, extra = null, prev = null;
+        let ctl, extra = null, previa = null;
 
         // valor DINAMICO: aponta para uma propriedade de outro card (resolvida na execucao)
         const ref = p.tipo === "bool" || p.tipo === "lista" ? null : lerReferencia(atual);
@@ -121,15 +126,31 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
                 oninput: (e) => gravar(e.target.value, ctl)
             });
             if (p.tipo === "arquivo") {
-                if (/^imagens/i.test(p.filtro || "")) { prev = previa(() => ctl.value); ctl.addEventListener("input", () => prev.agendar()); }
                 extra = h("button", {
                     class: "btn", disabled: ro, title: "Procurar arquivo…", onclick: async () => {
                         try {
                             const r = await chamar("sistema.escolherArquivo", { titulo: p.rotulo, filtro: p.filtro });
-                            if (r.caminho) { ctl.value = r.caminho; gravar(r.caminho, ctl); prev?.atualizar(); }
+                            if (r.caminho) { ctl.value = r.caminho; gravar(r.caminho, ctl); previa?.atualizar(r.caminho); }
                         } catch (e) { falhou(e); }
                     }
                 }, icone("pasta", 16));
+            }
+            if (ehCampoImagem(p)) {
+                previa = previaImagem(atual);
+                ctl.addEventListener("input", () => { clearTimeout(previa.t); previa.t = setTimeout(() => previa.atualizar(ctl.value), 350); });
+                const aplicar = (c) => { ctl.value = c; gravar(c, ctl); previa.atualizar(c); };
+                const btnPasta = extra;
+                const btnCapturar = h("button", {
+                    class: "btn", disabled: ro, title: "Capturar imagem da tela: arraste o retângulo sobre o que será procurado.", onclick: async () => {
+                        try {
+                            const r = await capturarImagem();
+                            if (!r || r.cancelado) return;
+                            aplicar(r.caminho);
+                            toast(`Imagem capturada (${r.largura ?? "?"}×${r.altura ?? "?"})`, "ok", 2400);
+                        } catch (e) { falhou(e); }
+                    }
+                }, icone("busca", 16));
+                extra = h("div", { class: "linha-botoes" }, btnCapturar, btnPasta);
             }
         }
         ctl.addEventListener("focus", descrever);
@@ -155,7 +176,8 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
             h("div", { class: "campo" },
                 h("label", { class: p.obrigatorio ? "prop-obrig" : "" }, p.rotulo, contador),
                 extra ? h("div", { class: "linha-campo" }, ctl, extra) : ctl,
-                prev?.el,
+                previa ? h("div", { class: "previa-rotulo" }, "Pré-visualização") : null,
+                previa?.el,
                 erro));
     }
 

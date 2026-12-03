@@ -1,12 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Acoes de MOUSE do catalogo (categoria "Teclado / Mouse").
-  Uso 1 (recomendado p/ testar): salvar como  Config\Acoes.xml  ao lado do .exe  -> mescla por "nome" com o embutido.
-  Uso 2 (definitivo): substituir as <Acao> de mouse dentro de ReferenciaStandard\Resources\OrionAutomator\Acoes.xml.
-  Os nomes das propriedades (X, Y, posVar, botao, cliques, velocidade, janelaAlvo, DeX, DeY, ParaX, ParaY,
-  AteX, AteY, direcao) sao os lidos pelo MouseExecutor; nao renomear sem ajustar o executor.
-  Sem "cor": herda a cor da categoria ja existente.
--->
+
 <Acoes versao="1">
 	<Categoria nome="Teclado / Mouse">
 
@@ -331,19 +324,35 @@
 		</Acao>
 
 	</Categoria>
+	<Categoria nome="Condições">
+		<Acao nome="if" grupo="Condição" rotulo="If / Else" icone="?" executor="fluxo.if"
+					  resumo="{valorA} {operador} {valorB}"
+					  descricao="Testa uma condição. Se for verdadeira segue pela 1ª saída (✓ Sim); se for falsa, pela 2ª (✗ Não).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="If" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Primeiro valor da comparação. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador" rotulo="Operador" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio" categoria="2 - Ação"
+						 descricao="Se A e B forem números, compara como número (1.234,5 = 1234.5); senão compara como texto, sem diferenciar maiúsculas."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" categoria="2 - Ação"
+						 descricao="Segundo valor da comparação. Não é usado em 'está vazio' e 'não está vazio'."/>
+		</Acao>
 
-
-	<!--
-  Cards de LAÇOS (grupo "Laços" da categoria "Fluxo").
-  Como ligar no editor:  1ª saída do laço = ↻ CORPO (o que se repete);  2ª saída = ➜ DEPOIS (o que segue quando o laço termina).
-  Dentro do corpo, "Próximo loop" e "Sair do loop" aceitam uma condição opcional (padrão: sempre).
-  Nomes das propriedades lidos pelo motor (Lacos.cs / MotorFluxo): variavel, de, ate, passo, modo, valorA, operador, valorB,
-  contadorVar, listaVar, lista, separador, separadorTexto, aparar, ignorarVazios, itemVar, indiceVar, maxIteracoes, intervaloMs.
-  Os nomes das ações abaixo (for, while, foreach, proximo, sair) precisam ser os mesmos do Acoes.xml embutido; se lá forem outros,
-  troque o atributo nome daqui para casar (a mescla é por nome) ou apague as ações antigas de laço do embutido.
--->
-	<Categoria nome="Fluxo">
-
+		<Acao nome="elseif" grupo="Condição" rotulo="Else If" icone="?:" executor="fluxo.elseif"
+		  resumo="{valorA} {operador} {valorB}"
+		  descricao="Outra condição, testada só quando o If anterior deu falso. Ligue-o na 2ª saída (✗ Não) do If ou de outro Else If.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Else If" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Primeiro valor da comparação. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador" rotulo="Operador" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio" categoria="2 - Ação"
+						 descricao="Se A e B forem números, compara como número; senão compara como texto, sem diferenciar maiúsculas."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" categoria="2 - Ação"
+						 descricao="Segundo valor da comparação. Não é usado em 'está vazio' e 'não está vazio'."/>
+		</Acao>
+	</Categoria>
+	<Categoria nome="Laços de Repetição">
+	
 		<!-- ═══ For (contador) ═══ -->
 		<Acao nome="for" grupo="Laços" rotulo="For  (contador)" icone="↻" executor="laco.for"
 			  resumo="{variavel}: {de} → {ate} (passo {passo})"
@@ -443,26 +452,7 @@
 		</Acao>
 
 	</Categoria>
-
-
-
-
-	<!--
-  Acoes de IMAGEM e OCR (categoria "Imagem / OCR").
-  Uso 1 (testar): mesclar dentro de Config\Acoes.xml ao lado do .exe (a mescla e por "nome").
-  Uso 2 (definitivo): colar a <Categoria> dentro de ReferenciaStandard\Resources\OrionAutomator\Acoes.xml.
-
-  Convencoes (iguais as dos cards de mouse/variavel):
-    - "variavel", "origemVar", "encontradoVar" guardam so o NOME da variavel, sem chaves.
-    - posicao encontrada e gravada como "X,Y" (centro do alvo + deslocamento): serve direto no campo
-      "Posição de origem (variável)" (posVar) dos cards Clique / Mover / Scroll.
-    - Regiao (DeX,DeY → AteX,AteY; tudo 0 = tela inteira) so existe em "Ler texto (OCR)" e "Capturar tela", onde ela e o ponto
-      da acao. Os botoes "Capturar origem" / "Capturar fim" do editor aparecem sozinhos por causa desses nomes.
-      Os demais cards procuram na tela inteira, como no UIAutomator original (o executor aceita a regiao se um dia voltar ao XML).
-    - Nomes lidos pelo VisaoExecutor: imagem, origemVar, confianca, timeoutMs, erroSeNaoEncontrar, variavel, encontradoVar,
-      acao, botao, cliques, velocidade, deslocX, deslocY, janelaAlvo, DeX, DeY, AteX, AteY,
-      modo, texto, exato, ignorarCaixa, numMin, numMax, ocorrencia, textoVar, juntarCom, somenteNumeros, erroSeVazio, destino.
--->
+ 
 	<Categoria nome="Imagem / OCR" cor="#0F6E56">
 
 		<!-- ═══ IMAGEM ═══════════════════════════════════════════════════════ -->
@@ -782,4 +772,4 @@
 	</Categoria>
 
 </Acoes>
-
+ 

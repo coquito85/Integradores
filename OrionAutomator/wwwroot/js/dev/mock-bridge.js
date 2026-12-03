@@ -17,6 +17,13 @@ const acoes = [
     cat("fim", "Fim", "⏹", "fluxo.fim", FLUXO, "Fluxo", "", [TITULO]),
     cat("aguardar", "Aguardar", "⏱", "fluxo.aguardar", FLUXO, "Fluxo", "{tempoMs} ms", [TITULO, P("tempoMs", "Tempo (ms)", "int", "1000", { min: 0, max: 3600000, obrigatorio: true, categoria: "Espera" }), EMERRO]),
     cat("comentario", "Comentário", "💬", "fluxo.comentario", FLUXO, "Fluxo", "{texto}", [TITULO, P("texto", "Texto", "textoLongo", "")]),
+    // Condições: 1ª saída = ✓ Sim, 2ª saída = ✗ Não (Else If liga na 2ª do If)
+    cat("if", "If / Else", "?", "fluxo.if", FLUXO, "Fluxo", "{valorA} {operador} {valorB}", [TITULO,
+        P("valorA", "Valor A", "texto", "", { obrigatorio: true }),
+        P("operador", "Operador", "lista", "igual a", { opcoes: ["igual a", "diferente de", "maior que", "maior ou igual a", "menor que", "menor ou igual a", "contém", "não contém", "começa com", "termina com", "está vazio", "não está vazio"] }), P("valorB", "Valor B", "texto", "")]),
+    cat("elseif", "Else If", "?:", "fluxo.elseif", FLUXO, "Fluxo", "{valorA} {operador} {valorB}", [TITULO,
+        P("valorA", "Valor A", "texto", "", { obrigatorio: true }),
+        P("operador", "Operador", "lista", "igual a", { opcoes: ["igual a", "diferente de", "maior que", "maior ou igual a", "menor que", "menor ou igual a", "contém", "não contém", "começa com", "termina com", "está vazio", "não está vazio"] }), P("valorB", "Valor B", "texto", "")]),
     // Laços: 1ª saída = ↻ corpo, 2ª saída = ➜ depois (ver Acoes.Lacos.xml)
     cat("for", "For  (contador)", "↻", "laco.for", FLUXO, "Fluxo", "{variavel}: {de} → {ate} (passo {passo})", [TITULO,
         P("variavel", "Variável do contador", "texto", "i", { obrigatorio: true }), P("de", "De", "texto", "1", { obrigatorio: true }),

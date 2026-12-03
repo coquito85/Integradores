@@ -1,4 +1,4 @@
-using OrionAutomator.Ponte;
+﻿using OrionAutomator.Ponte;
 using OrionAutomator.Servicos;
 
 using ExecutorService.Model;
@@ -14,9 +14,8 @@ namespace OrionAutomator.App
     /// nativa, abrir dialogos de arquivo e rodar o motor de automacao (AutoIt). Todas as telas (Fluxos, Editor,
     /// Historico, Conta) estao em wwwroot\ e conversam com o C# pela ponte (Ponte\Canais.cs).
     /// </summary>
-    public sealed class ShellForm : Form
+    public sealed partial class ShellForm : Form
     {
-        private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
         private readonly PonteJs _ponte;
         private readonly ServicoTema _tema = new();
         private readonly ServicoConta _conta = new();
@@ -24,16 +23,12 @@ namespace OrionAutomator.App
         private readonly ServicoFluxos _fluxos;
         private readonly ServicoExecucao _execucao;
         private readonly ServicoCaptura _captura = new();
-        private readonly System.Windows.Forms.Timer _tmrRegras = new();
 
         private bool _sujo;
 
         public ShellForm()
         {
-            Text = "Orion Automator";
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(1360, 820);
-            MinimumSize = new Size(1040, 640);
+            InitializeComponent();   // controles e propriedades da janela: ShellForm.Designer.cs
 
             _catalogo.Recarregar(_tema.Ui);
             _ponte = new PonteJs(this);
@@ -41,7 +36,6 @@ namespace OrionAutomator.App
             _execucao = new ServicoExecucao(_catalogo);
 
             AplicarCoresNativas();
-            Controls.Add(_web);
 
             LigarEventos();
         }
@@ -112,6 +106,10 @@ namespace OrionAutomator.App
                 Captura = _captura,
                 Janela = this
             });
+
+            // captura de imagem (cards Localizar/Clicar/Aguardar imagem) e pre-visualizacao https://previa.orion/?p=CAMINHO
+            core.AddHostObjectToScript("orionCaptura", new PonteCapturaImagem(this));
+            PreviaImagemWeb.Ligar(core);
 
             core.Navigate(Hospedagem.UrlInicial);
         }
@@ -228,7 +226,6 @@ namespace OrionAutomator.App
             TemaManager.TemaAlterado -= OnTemaAlterado;
             AgendamentoStore.Instance.Atualizado -= OnAgendamentoAtualizado;
             _tmrRegras.Stop();
-            _tmrRegras.Dispose();
             _execucao.Dispose();
             base.OnFormClosed(e);
         }

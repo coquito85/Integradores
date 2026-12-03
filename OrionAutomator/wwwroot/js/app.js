@@ -96,6 +96,7 @@ function aplicarLateral(recolhida, gravar = true) {
 }
 
 function iniciarLateral() {
+    if (!document.getElementById("lateral-alterna")) { console.warn("#lateral-alterna ausente no index.html"); app.lateral = { recolher() {}, expandir() {}, alternar() {} }; return; }
     document.getElementById("lateral-alterna").append(icone("painelEsq", 19));
     aplicarLateral(lateralRecolhida(), false);
     const alternar = () => aplicarLateral(!document.getElementById("app").classList.contains("lateral-recolhida"));
