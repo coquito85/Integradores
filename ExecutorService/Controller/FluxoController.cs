@@ -87,6 +87,7 @@ namespace ExecutorService.Controller
 
         /// <summary>Próximo nó depois de "atual": num laço a 1ª saída é o corpo, então o caminho normal é a 2ª ("depois").</summary>
 
+    
         private static NoFluxo? ProximoDe(NoFluxo atual, DefinicaoAcao def, ModeloFluxo modelo)
         {
             if (!Laco.EhRepeticao(def.Executor) && !Condicao.EhCondicao(def.Executor))
@@ -94,7 +95,6 @@ namespace ExecutorService.Controller
             var saidas = atual.Saidas();
             return saidas.Count > 1 ? modelo.Buscar(saidas[1]) : null;
         }
-
         private static void ValidarPropriedades(NoFluxo no, DefinicaoAcao def)
         {
             foreach (var p in def.Propriedades)
@@ -157,6 +157,7 @@ namespace ExecutorService.Controller
                         ValidarPropriedades(atual, def);
 
                         var saidas = atual.Saidas();
+                        c.Ctx.Log($"  🔎 Saídas de '{atual.Titulo(def)}': {saidas.Count} → [{string.Join(", ", saidas)}]");                       
                         if (saidas.Count == 0)
                             throw new Exception($"A condição '{atual.Titulo(def)}' não tem saída: ligue a 1ª saída (✓ Sim).");
                         if (saidas.Count > 2)

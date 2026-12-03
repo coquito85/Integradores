@@ -12,23 +12,7 @@ namespace ExecutorService.Acoes
     public sealed class ProximoLacoSinal : SinalLaco { public ProximoLacoSinal() : base("Próximo loop") { } }
     public sealed class SairLacoSinal : SinalLaco { public SairLacoSinal() : base("Sair do loop") { } }
 
-    // ══ Saídas do nó ══════════════════════════════════════════════════════════
-    public static class NoFluxoSaidas
-    {
-        private static readonly PropertyInfo? Prop = typeof(NoFluxo).GetProperty("Proximos");
-
-        /// <summary>
-        /// Saídas do nó em ordem de execução. Num laço: [0] = corpo (↻ repete), [1] = depois (➜ segue ao terminar).
-        /// ÚNICO ponto que sabe como o NoFluxo guarda as saídas: se a propriedade da lista não se chamar "Proximos",
-        /// ajuste aqui (sem ela, só a 1ª saída existe e o laço avisa que falta o "depois").
-        /// </summary>
-        public static IReadOnlyList<string> Saidas(this NoFluxo no)
-        {
-            if (Prop?.GetValue(no) is IEnumerable<string> lista)
-                return lista.Where(s => !string.IsNullOrEmpty(s)).ToList();
-            return string.IsNullOrEmpty(no.ProximoId) ? Array.Empty<string>() : new[] { no.ProximoId };
-        }
-    }
+   
 
     // ══ Texto / número ════════════════════════════════════════════════════════
     internal static class TextoUtil

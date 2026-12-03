@@ -28,7 +28,8 @@ namespace ExecutorService.Executores
                 }
                 await MouseExecutor.AtivarJanelaAsync(no, ctx, ct);
                 ctx.Log($"  ⌨ Digitar {texto.Length} caractere(s)");
-                await ctx.AutoIt.TypeTextAsync(texto, no.Int("atraso", 30));
+                //await ctx.AutoIt.TypeTextAsync(texto, no.Int("atraso", 30));
+                await ctx.AutoIt.TypeTextAsync(texto, no.Int("atraso", 30), ct);
                 return;
             }
 

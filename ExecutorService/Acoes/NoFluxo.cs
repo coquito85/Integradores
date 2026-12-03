@@ -1,5 +1,6 @@
  
 using System.Globalization;
+using System.Reflection;
 
 
 namespace ExecutorService.Acoes
@@ -47,10 +48,15 @@ namespace ExecutorService.Acoes
         public string Descricao => Texto("descricao").Trim();
 
         /// <summary>Copia o no (novo Id, sem conexao de saida). Usado por Duplicar e Colar.</summary>
+    
         public NoFluxo Clonar(Point novaPosicao)
         {
             var copia = new NoFluxo { AcaoId = AcaoId, Posicao = novaPosicao };
-            foreach (var v in Valores) copia.Valores[v.Key] = v.Value;
+            foreach (var v in Valores)
+            {
+                if (v.Key.Equals(NoFluxoSaidasExt.ChaveSaidasExtras, StringComparison.OrdinalIgnoreCase)) continue;
+                copia.Valores[v.Key] = v.Value;
+            }
             return copia;
         }
 
@@ -80,6 +86,53 @@ namespace ExecutorService.Acoes
         }
     }
 
- 
+    public static class NoFluxoSaidasExt
+    {
+        /// <summary>Chave em Valores com as saídas a partir da 2ª (uma por linha).</summary>
+        public const string ChaveSaidasExtras = "_saidas";
+
+        /// <summary>
+        /// Grava a lista de saídas na ordem: a 1ª vai em ProximoId (compatível com .uax antigos),
+        /// as demais em Valores["_saidas"]. Ids vazios são mantidos no meio (ex.: só o ✗ Não ligado);
+        /// vazios no fim são descartados.
+        /// IMPORTANTE: precisa casar com a forma como o seu Saidas() lê. Ajuste aqui se for diferente.
+        /// </summary>
+        public static void DefinirSaidas(this NoFluxo no, IEnumerable<string?>? saidas)
+        {
+            var lista = (saidas ?? Enumerable.Empty<string?>()).Select(s => s ?? "").ToList();
+            while (lista.Count > 0 && lista[^1].Length == 0) lista.RemoveAt(lista.Count - 1);
+
+            no.ProximoId = lista.Count > 0 && lista[0].Length > 0 ? lista[0] : null;
+
+            if (lista.Count > 1)
+                no.Valores[ChaveSaidasExtras] = string.Join("\n", lista.Skip(1));
+            else
+                no.Valores.Remove(ChaveSaidasExtras);
+        }
+    }
+
+    // ══ Saídas do nó ══════════════════════════════════════════════════════════
+    public static class NoFluxoSaidas
+    {
+        /// <summary>
+        /// Saídas do nó em ordem de execução. Num laço: [0] = corpo (↻ repete), [1] = depois (➜ segue ao terminar).
+        /// Numa condição: [0] = ✓ Sim, [1] = ✗ Não.
+        /// A 1ª fica em ProximoId (compatível com .uax antigos); as demais em Valores["_saidas"], uma por linha.
+        /// A 1ª pode ser "" quando só a 2ª está ligada (ex.: If com só o ✗ Não); vazios no fim são descartados.
+        /// </summary>
+        public static IReadOnlyList<string> Saidas(this NoFluxo no)
+        {
+            var lista = new List<string> { no.ProximoId ?? "" };
+
+            string extras = no.Texto(NoFluxoSaidasExt.ChaveSaidasExtras);
+            if (extras.Length > 0)
+                lista.AddRange(extras.Split('\n'));
+
+            while (lista.Count > 0 && lista[^1].Length == 0) lista.RemoveAt(lista.Count - 1);
+            return lista;
+        }
+    }
 
 }
+
+ 

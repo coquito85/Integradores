@@ -9,22 +9,13 @@ using System.Text.RegularExpressions;
 
 namespace ExecutorService.Acoes
 {
-    /// <summary>Um trecho de texto lido pelo OCR. Caixa em coordenadas de TELA (ou da imagem, quando a origem é um arquivo).</summary>
     public sealed record TextoOcr(string Texto, double Confianca, System.Drawing.Rectangle Caixa)
     {
         public System.Drawing.Point Centro => new(Caixa.X + Caixa.Width / 2, Caixa.Y + Caixa.Height / 2);
     }
 
-    /// <summary>
-    /// Visão computacional do Orion: localizar imagem (OpenCV template matching) e ler texto (PaddleOCR).
-    /// Portado do ScreenVision do UIAutomator, mantendo a lógica já calibrada de busca (rápida + passada tolerante).
-    /// Tudo aqui é síncrono e bloqueante: o VisaoExecutor chama dentro de Task.Run.
-    /// Pacotes NuGet: OpenCvSharp4, OpenCvSharp4.Extensions, OpenCvSharp4.runtime.win, Sdcb.PaddleOCR, Sdcb.PaddleInference,
-    /// Sdcb.PaddleInference.runtime.win64.mkl, Sdcb.PaddleOCR.Models.Local.
-    /// </summary>
     public static class VisaoTela
     {
-        // ── Parâmetros do template matching (os mesmos do projeto antigo) ───
         private static readonly double[] Escalas = { 1.00, 0.95, 0.90, 0.85, 0.80, 0.75, 0.70, 0.65, 0.60 };
         private static readonly double[] EscalaRapida = { 1.00 };
         private static readonly double[] EscalasCinza = { 1.00, 0.95, 0.90, 0.85, 0.80 };
@@ -33,35 +24,51 @@ namespace ExecutorService.Acoes
         private const int TolBorda = 25, FolgaBorda = 2, LadoMinBorda = 16, AreaMinBorda = 600;
         private const int IntervaloMs = 300;
 
-        // ── Parâmetros do OCR ───────────────────────────────────────────────
-        // Imagem pequena (região): 1 passada em escala 1.0 — mais precisa. Imagem grande (tela cheia): 2x2 seções a 0.6 — como antes.
         private const long AreaMaxPassadaUnica = 700_000;
         private const double EscalaOcrSecoes = 0.6;
 
-        private static PaddleOcrAll? _ocr;
-        private static readonly object _trava = new();
+        private static volatile PaddleOcrAll? _ocr;
+        private static readonly object _travaInicio = new();
+        private static readonly object _travaRun = new();
 
         private static PaddleOcrAll Ocr()
         {
-            if (_ocr != null) return _ocr;
-            lock (_trava)
+            var atual = _ocr;
+            if (atual != null) return atual;
+
+            lock (_travaInicio)
             {
-                _ocr ??= new PaddleOcrAll(LocalFullModels.ChineseV5, PaddleDevice.Mkldnn())
+                _ocr ??= CriarOcr();
+                return _ocr;
+            }
+        }
+
+        private static PaddleOcrAll CriarOcr()
+        {
+            try
+            {
+                return new PaddleOcrAll(LocalFullModels.ChineseV5, PaddleDevice.Mkldnn())
                 {
                     AllowRotateDetection = false,
                     Enable180Classification = false,
                 };
             }
-            return _ocr;
+            catch (DllNotFoundException ex)
+            {
+                throw new Exception("O OCR não pôde iniciar: faltam as DLLs nativas do Paddle (paddle_inference_c, mklml, libiomp5md). " +
+                    "Verifique o pacote Sdcb.PaddleInference.runtime.win64.mkl no projeto do .exe, a plataforma x64 e o " +
+                    "VC++ Redistributable 2015-2022 (x64). Detalhe: " + ex.Message, ex);
+            }
         }
 
-        // ══ IMAGEM ═════════════════════════════════════════════════════════
+        public static void Aquecer()
+        {
+            var ocr = Ocr();
+            using var m = new Mat(48, 320, MatType.CV_8UC3, Scalar.White);
+            Cv2.PutText(m, "warm up 123", new OpenCvSharp.Point(8, 32), HersheyFonts.HersheySimplex, 0.9, Scalar.Black, 2);
+            lock (_travaRun) ocr.Run(m);
+        }
 
-        /// <summary>
-        /// Procura o modelo na tela (ou numa imagem salva). Devolve o CENTRO em coordenadas de tela, ou null.
-        /// soRapido = só a busca rápida (escala 100% em cor), sem a passada tolerante final: usado para "sumir".
-        /// Com origemEstatica, as coordenadas são relativas à imagem de origem.
-        /// </summary>
         public static System.Drawing.Point? LocalizarImagem(string caminhoModelo, double confianca, int timeoutMs,
             System.Drawing.Rectangle? regiao, string? origemEstatica, CancellationToken ct, Action<string>? log = null, bool soRapido = false)
         {
@@ -72,7 +79,6 @@ namespace ExecutorService.Acoes
             using var cheio = Cv2.ImRead(caminhoModelo, ImreadModes.Color);
             if (cheio.Empty()) throw new Exception($"Não foi possível carregar a imagem: {caminhoModelo}");
 
-            // Remove a margem uniforme; dx/dy compensam o centro para o clique continuar no centro do ORIGINAL.
             using var modelo = AparaBordaUniforme(cheio, out int dx, out int dy);
             if (modelo.Width != cheio.Width || modelo.Height != cheio.Height)
                 log?.Invoke($"   ✂ [{nome}] borda uniforme removida: {cheio.Width}x{cheio.Height} → {modelo.Width}x{modelo.Height}");
@@ -82,7 +88,6 @@ namespace ExecutorService.Acoes
 
             using Mat? cinza = modelo.Width * modelo.Height >= AreaMinCinza ? ParaCinza(modelo) : null;
 
-            // Origem estática: uma única passada tolerante, sem timeout.
             if (!string.IsNullOrWhiteSpace(origemEstatica))
             {
                 if (!File.Exists(origemEstatica)) throw new FileNotFoundException("Imagem de origem não encontrada.", origemEstatica);
@@ -96,13 +101,12 @@ namespace ExecutorService.Acoes
 
             int offX = regiao?.X ?? 0, offY = regiao?.Y ?? 0;
 
-            // Fase 1: busca rápida repetida durante todo o timeout.
             var limite = timeoutMs > 0 ? DateTime.UtcNow.AddMilliseconds(timeoutMs) : DateTime.UtcNow;
             double melhorRapida = 0;
             int tentativa = 0;
             do
             {
-                if (ct.IsCancellationRequested) return null;
+                ct.ThrowIfCancellationRequested();
                 tentativa++;
                 var sw = System.Diagnostics.Stopwatch.StartNew();
 
@@ -117,13 +121,13 @@ namespace ExecutorService.Acoes
                     return new System.Drawing.Point(offX + a.X, offY + a.Y);
                 }
 
-                if (timeoutMs > 0 && ct.WaitHandle.WaitOne(IntervaloMs) && ct.IsCancellationRequested) return null;
+                if (timeoutMs > 0 && ct.WaitHandle.WaitOne(IntervaloMs)) ct.ThrowIfCancellationRequested();
             }
             while (timeoutMs > 0 && DateTime.UtcNow < limite);
 
-            if (ct.IsCancellationRequested || soRapido) return null;
+            ct.ThrowIfCancellationRequested();
+            if (soRapido) return null;
 
-            // Fase 2: UMA passada tolerante no fim (várias escalas + cinza) — cobre diferença de DPI/antialiasing.
             using (var tela = CapturarMat(regiao))
             {
                 var t = CasarTolerante(tela, modelo, cinza, confianca);
@@ -137,7 +141,6 @@ namespace ExecutorService.Acoes
             return null;
         }
 
-        /// <summary>Espera a imagem SUMIR. true = sumiu; false = ainda está na tela ao fim do timeout.</summary>
         public static bool AguardarSumir(string caminhoModelo, double confianca, int timeoutMs,
             System.Drawing.Rectangle? regiao, CancellationToken ct, Action<string>? log = null)
         {
@@ -153,14 +156,12 @@ namespace ExecutorService.Acoes
             return false;
         }
 
-        // ══ OCR ════════════════════════════════════════════════════════════
-
-        /// <summary>Lê todos os textos da região da tela (ou da imagem de origem), já em ordem de leitura.</summary>
         public static List<TextoOcr> LerTextos(System.Drawing.Rectangle? regiao, string? origemEstatica, double confMin, CancellationToken ct)
         {
             bool estatica = !string.IsNullOrWhiteSpace(origemEstatica);
             if (estatica && !File.Exists(origemEstatica)) throw new FileNotFoundException("Imagem de origem não encontrada.", origemEstatica);
 
+            ct.ThrowIfCancellationRequested();
             using Mat src = estatica ? Cv2.ImRead(origemEstatica!, ImreadModes.Color) : CapturarMat(regiao);
             if (src.Empty()) throw new Exception("Imagem vazia ou inválida para o OCR.");
 
@@ -169,11 +170,15 @@ namespace ExecutorService.Acoes
 
             void Rodar(Mat parte, int offX, int offY, double escala)
             {
+                ct.ThrowIfCancellationRequested();
+
                 using var uso = new Mat();
                 if (escala == 1.0) parte.CopyTo(uso);
                 else Cv2.Resize(parte, uso, new OpenCvSharp.Size(), escala, escala, InterpolationFlags.Area);
 
-                PaddleOcrResult res = Ocr().Run(uso);
+                PaddleOcrResult res;
+                lock (_travaRun) res = Ocr().Run(uso);
+
                 foreach (PaddleOcrResultRegion r in res.Regions)
                 {
                     string t = r.Text?.Trim() ?? "";
@@ -185,7 +190,6 @@ namespace ExecutorService.Acoes
                         baseX + offX + (int)(b.X / escala), baseY + offY + (int)(b.Y / escala),
                         (int)(b.Width / escala), (int)(b.Height / escala));
 
-                    // seções se sobrepõem um pouco: descarta o mesmo texto lido duas vezes no mesmo lugar
                     if (achados.Any(a => a.Texto == t && a.Caixa.IntersectsWith(caixa))) continue;
                     achados.Add(new TextoOcr(t, r.Score, caixa));
                 }
@@ -196,14 +200,12 @@ namespace ExecutorService.Acoes
             else
                 foreach (var (mat, ox, oy) in Dividir(src, 2, 2))
                 {
-                    using (mat) { ct.ThrowIfCancellationRequested(); Rodar(mat, ox, oy, EscalaOcrSecoes); }
+                    using (mat) Rodar(mat, ox, oy, EscalaOcrSecoes);
                 }
 
-            // ordem de leitura: de cima para baixo (linhas de ~12 px) e da esquerda para a direita
             return achados.OrderBy(a => a.Caixa.Y / 12).ThenBy(a => a.Caixa.X).ToList();
         }
 
-        /// <summary>Repete a leitura até algum texto casar (ou o timeout acabar). ocorrencia: 1 = primeira.</summary>
         public static TextoOcr? ProcurarTexto(Func<string, bool> casa, double confMin, int timeoutMs, System.Drawing.Rectangle? regiao,
             string? origemEstatica, int ocorrencia, CancellationToken ct, Action<string>? log = null)
         {
@@ -216,7 +218,11 @@ namespace ExecutorService.Acoes
             {
                 ct.ThrowIfCancellationRequested();
                 tentativa++;
+
+                var sw = System.Diagnostics.Stopwatch.StartNew();
                 ultimos = LerTextos(regiao, origemEstatica, confMin, ct);
+                log?.Invoke($"   ⏱ leitura {tentativa}: {sw.ElapsedMilliseconds} ms");
+
                 var certos = ultimos.Where(t => casa(t.Texto)).ToList();
                 if (certos.Count >= Math.Max(1, ocorrencia))
                 {
@@ -224,6 +230,7 @@ namespace ExecutorService.Acoes
                     log?.Invoke($"   📊 OCR achou \"{r.Texto}\" ({r.Confianca:P0}) na tentativa {tentativa}");
                     return r;
                 }
+
                 if (!estatica && timeoutMs > 0 && ct.WaitHandle.WaitOne(IntervaloMs)) ct.ThrowIfCancellationRequested();
             }
             while (!estatica && timeoutMs > 0 && DateTime.UtcNow < limite);
@@ -233,7 +240,6 @@ namespace ExecutorService.Acoes
             return null;
         }
 
-        /// <summary>Compara sem acentos e sem pontuação; minúsculas só se ignorarCaixa.</summary>
         public static string Normalizar(string s, bool ignorarCaixa = true)
         {
             var d = (s ?? "").Normalize(NormalizationForm.FormD);
@@ -258,8 +264,6 @@ namespace ExecutorService.Acoes
             if (min > max) (min, max) = (max, min);
             return lido => int.TryParse(lido.Trim(), out int n) && n >= min && n <= max;
         }
-
-        // ══ CAPTURA ════════════════════════════════════════════════════════
 
         public static string CapturarParaArquivo(System.Drawing.Rectangle? regiao, string destino)
         {
@@ -289,8 +293,6 @@ namespace ExecutorService.Acoes
             mat.Dispose();
             return bgr;
         }
-
-        // ══ Internos (template matching) ═══════════════════════════════════
 
         private static Mat ParaCinza(Mat src)
         {

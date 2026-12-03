@@ -7,14 +7,15 @@ namespace ExecutorService.Model
 {
     public sealed class ModeloFluxo
     {
-        public const int VersaoArquivo = 1;   // "ignorado"/"pausa" sao Valores do no ("_ignorado"/"_pausa"): o formato do arquivo nao mudou
+        // Continua 1: o formato só ganhou elementos <Saida> opcionais; arquivos antigos abrem normalmente.
+        public const int VersaoArquivo = 1;
 
         public string Nome { get; set; } = "Novo fluxo";
         public List<NoFluxo> Nos { get; } = new();
 
         public NoFluxo? Buscar(string? id) => id == null ? null : Nos.FirstOrDefault(n => n.Id == id);
 
-        public int TotalConexoes => Nos.Count(n => n.ProximoId != null && Buscar(n.ProximoId) != null);
+        public int TotalConexoes => Nos.Sum(n => n.Saidas().Count(s => !string.IsNullOrEmpty(s) && Buscar(s) != null));
 
         // ── Arquivo ─────────────────────────────────────────────────────────
         public void Salvar(string caminho)
@@ -53,13 +54,20 @@ namespace ExecutorService.Model
         public NoFluxo? Duplicar(string id, Point deslocamento) =>
             Colar(CopiarComoXml(new[] { id }), deslocamento).FirstOrDefault();
 
-        /// <summary>Excluir: remove o no e religa A → X → B em A → B (igual ao editor JS).</summary>
+        /// <summary>Excluir: remove o no e religa A → X → B em A → B, em TODAS as saídas de A (If/laços incluídos).</summary>
         public bool Excluir(string id)
         {
             var no = Buscar(id);
             if (no == null) return false;
             Nos.Remove(no);
-            foreach (var n in Nos.Where(n => n.ProximoId == id)) n.ProximoId = no.ProximoId;
+
+            string substituto = no.ProximoId ?? "";
+            foreach (var n in Nos)
+            {
+                var saidas = n.Saidas().ToList();
+                if (!saidas.Contains(id)) continue;
+                n.DefinirSaidas(saidas.Select(s => s == id ? substituto : s));
+            }
             return true;
         }
 
@@ -72,8 +80,8 @@ namespace ExecutorService.Model
         }
 
         /// <summary>
-        /// Colar: cria novos nos (novos Ids) a partir do texto copiado. Conexoes entre os nos copiados sao mantidas;
-        /// as que apontavam para fora da selecao sao descartadas. Texto invalido = lista vazia.
+        /// Colar: cria novos nos (novos Ids) a partir do texto copiado. Conexoes entre os nos copiados sao mantidas
+        /// (todas as saídas, na ordem); as que apontavam para fora da selecao viram vazias. Texto invalido = lista vazia.
         /// </summary>
         public List<NoFluxo> Colar(string? xml, Point deslocamento)
         {
@@ -85,19 +93,19 @@ namespace ExecutorService.Model
             if (area == null || area.Name.LocalName != "AreaOrion") return criados;
 
             var mapa = new Dictionary<string, string>();   // id antigo → id novo
-            var pares = new List<(NoFluxo no, string? proximoAntigo)>();
+            var pares = new List<(NoFluxo no, List<string> saidasAntigas)>();
             foreach (var e in area.Elements("No"))
             {
                 var no = NoDeXml(e, novoId: true);
                 string antigo = (string?)e.Attribute("id") ?? "";
                 if (antigo.Length > 0) mapa[antigo] = no.Id;
                 no.Posicao = new Point(no.Posicao.X + deslocamento.X, no.Posicao.Y + deslocamento.Y);
-                pares.Add((no, (string?)e.Attribute("proximo")));
+                pares.Add((no, LerSaidasXml(e)));
             }
 
-            foreach (var (no, proximoAntigo) in pares)
+            foreach (var (no, saidasAntigas) in pares)
             {
-                no.ProximoId = proximoAntigo != null && mapa.TryGetValue(proximoAntigo, out var novo) ? novo : null;
+                no.DefinirSaidas(saidasAntigas.Select(s => s.Length > 0 && mapa.TryGetValue(s, out var novo) ? novo : ""));
                 Nos.Add(no);
                 criados.Add(no);
             }
@@ -105,14 +113,31 @@ namespace ExecutorService.Model
         }
 
         // ── XML ─────────────────────────────────────────────────────────────
-        private static XElement NoParaXml(NoFluxo n) =>
-            new XElement("No",
+        // A "_saidas" fica fora dos <Valor>: o arquivo guarda as saídas como atributo "proximo" (1ª) + <Saida> (demais).
+        private static XElement NoParaXml(NoFluxo n)
+        {
+            var saidas = n.Saidas().ToList();
+            string? primeira = saidas.Count > 0 && !string.IsNullOrEmpty(saidas[0]) ? saidas[0] : null;
+
+            return new XElement("No",
                 new XAttribute("id", n.Id),
                 new XAttribute("acao", n.AcaoId),
                 new XAttribute("x", n.Posicao.X),
                 new XAttribute("y", n.Posicao.Y),
-                n.ProximoId != null ? new XAttribute("proximo", n.ProximoId) : null,
-                n.Valores.Select(v => new XElement("Valor", new XAttribute("nome", v.Key), v.Value)));
+                primeira != null ? new XAttribute("proximo", primeira) : null,
+                saidas.Skip(1).Select(s => new XElement("Saida", s ?? "")),
+                n.Valores
+                    .Where(v => !v.Key.Equals(NoFluxoSaidasExt.ChaveSaidasExtras, StringComparison.OrdinalIgnoreCase))
+                    .Select(v => new XElement("Valor", new XAttribute("nome", v.Key), v.Value)));
+        }
+
+        /// <summary>Saídas do elemento: atributo "proximo" (ou "" se ausente, p/ manter a posição) + cada &lt;Saida&gt;.</summary>
+        private static List<string> LerSaidasXml(XElement e)
+        {
+            var lista = new List<string> { (string?)e.Attribute("proximo") ?? "" };
+            foreach (var s in e.Elements("Saida")) lista.Add(s.Value ?? "");
+            return lista;
+        }
 
         private static NoFluxo NoDeXml(XElement e, bool novoId)
         {
@@ -120,11 +145,13 @@ namespace ExecutorService.Model
             {
                 Id = novoId ? Guid.NewGuid().ToString("N") : (string?)e.Attribute("id") ?? Guid.NewGuid().ToString("N"),
                 AcaoId = (string?)e.Attribute("acao") ?? "",
-                Posicao = new Point((int?)e.Attribute("x") ?? 0, (int?)e.Attribute("y") ?? 0),
-                ProximoId = novoId ? null : (string?)e.Attribute("proximo")
+                Posicao = new Point((int?)e.Attribute("x") ?? 0, (int?)e.Attribute("y") ?? 0)
             };
             foreach (var v in e.Elements("Valor"))
                 if ((string?)v.Attribute("nome") is { Length: > 0 } nome) no.Valores[nome] = v.Value;
+
+            // Ao colar, as saídas são remapeadas depois (Colar); ao abrir, valem como estão no arquivo.
+            if (!novoId) no.DefinirSaidas(LerSaidasXml(e));
             return no;
         }
 

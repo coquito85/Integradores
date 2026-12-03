@@ -11,6 +11,7 @@ namespace OrionAutomator.Servicos
     internal static class Conversor
     {
         public const int MaximoNos = 5000;
+        private const int MaximoSaidas = 8;   // proteção contra lixo vindo do JS
 
         // ── Cores ───────────────────────────────────────────────────────────
         public static string Hex(Color c) =>
@@ -53,11 +54,25 @@ namespace OrionAutomator.Servicos
                 p.Categoria, p.Descricao, p.Filtro, p.Obrigatorio)).ToList());
 
         // ── Fluxo ───────────────────────────────────────────────────────────
+        /// <summary>Envia TODAS as saídas, na ordem (Proximos), e mantém Proximo = 1ª saída por compatibilidade.</summary>
         public static FluxoDto Fluxo(ModeloFluxo m, string? caminho) => new(
             m.Nome, caminho,
-            m.Nos.Select(n => new NoDto(
-                n.Id, n.AcaoId, n.Posicao.X, n.Posicao.Y, n.ProximoId,
-                new Dictionary<string, string>(n.Valores))).ToList());
+            m.Nos.Select(n =>
+            {
+                var saidas = n.Saidas().Select(s => s ?? "").ToList();
+                string? primeira = saidas.Count > 0 && saidas[0].Length > 0 ? saidas[0] : null;
+
+                return new NoDto(
+                    Id: n.Id,
+                    Acao: n.AcaoId,
+                    X: n.Posicao.X,
+                    Y: n.Posicao.Y,
+                    Proximo: primeira,
+                    Proximos: saidas,
+                    Valores: n.Valores
+                        .Where(v => !v.Key.Equals(NoFluxoSaidasExt.ChaveSaidasExtras, StringComparison.OrdinalIgnoreCase))
+                        .ToDictionary(v => v.Key, v => v.Value));
+            }).ToList());
 
         /// <summary>DTO (vindo do JS, nao confiavel) → modelo. Valida o minimo para o motor nao receber lixo.</summary>
         public static ModeloFluxo Modelo(FluxoDto dto)
@@ -77,13 +92,24 @@ namespace OrionAutomator.Servicos
                 {
                     Id = n.Id,
                     AcaoId = n.Acao ?? "",
-                    Posicao = new Point(n.X, n.Y),
-                    ProximoId = string.IsNullOrWhiteSpace(n.Proximo) ? null : n.Proximo
+                    Posicao = new Point(n.X, n.Y)
                 };
+
                 if (n.Valores != null)
                     foreach (var (k, v) in n.Valores)
-                        if (!string.IsNullOrEmpty(k)) no.Valores[k] = v ?? "";
+                        if (!string.IsNullOrEmpty(k)
+                            && !k.Equals(NoFluxoSaidasExt.ChaveSaidasExtras, StringComparison.OrdinalIgnoreCase))
+                            no.Valores[k] = v ?? "";
 
+                // Lista completa (✓ Sim / ✗ Não, corpo / depois). Se o JS antigo só mandar Proximo, vira a 1ª saída.
+                List<string> saidas = n.Proximos is { } lista && lista.Any()
+                    ? lista.Select(s => string.IsNullOrWhiteSpace(s) ? "" : s).ToList()
+                    : new List<string> { string.IsNullOrWhiteSpace(n.Proximo) ? "" : n.Proximo };
+
+                if (saidas.Count > MaximoSaidas)
+                    throw new PonteException($"Fluxo inválido: o nó '{n.Id}' tem saídas demais (máximo {MaximoSaidas}).");
+
+                no.DefinirSaidas(saidas);
                 modelo.Nos.Add(no);
             }
             return modelo;

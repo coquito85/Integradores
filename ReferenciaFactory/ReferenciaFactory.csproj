@@ -17,6 +17,7 @@
 		<PackageReference Include="ClosedXML" Version="0.105.1" />
 		<PackageReference Include="Microsoft.ML" Version="6.0.0" />
 		<PackageReference Include="PdfPig" Version="0.1.16" />
+		<PackageReference Include="Sdcb.PaddleInference.runtime.win64.mkl" Version="3.3.1.70" />
 		<PackageReference Include="Sdcb.PaddleOCR" Version="3.3.1" />
 		<PackageReference Include="Sdcb.PaddleOCR.Models.Local" Version="3.3.1" />
 		<PackageReference Include="System.Data.OleDb" Version="11.0.0" />

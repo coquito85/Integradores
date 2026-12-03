@@ -1,3 +1,4 @@
+using ExecutorService.Acoes;
 using OrionAutomator.App;
 
 namespace OrionAutomator
@@ -19,7 +20,8 @@ namespace OrionAutomator
                 return;
             }
 
-            // Uma unica janela: Fluxos, Editor, Historico e Conta sao paginas HTML dentro do WebView2.
+            _ = Task.Run(() => { try { VisaoTela.Aquecer(); } catch { } });
+
             Application.Run(new ShellForm());
         }
 
