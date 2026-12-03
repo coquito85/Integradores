@@ -2,6 +2,7 @@
 using ReferenciaFactory.Collections;
 using ReferenciaStandard.Helpers;
 using ReferenciaStandard.Repository;
+using System.IO;
 
 namespace ExecutorService.Model
 {

@@ -1,6 +1,6 @@
 using AutoIt;
 using ExecutorService.Acoes;
- 
+using System.IO;
 using System.Text.RegularExpressions;
 
 namespace ExecutorService.Executores

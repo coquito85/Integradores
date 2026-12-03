@@ -3,7 +3,10 @@
 	<PropertyGroup>
 		<TargetFramework>netstandard2.0</TargetFramework>
 	</PropertyGroup>
-
+	<ItemGroup>
+		<Reference Include="UIAutomationClient" />
+		<Reference Include="UIAutomationTypes" />
+	</ItemGroup>
 	<ItemGroup>
 		<None Remove="Resources\ReferenciaFactory\Configuracoes\Tema_Classico.xml" />
 		<None Remove="Resources\ReferenciaFactory\Configuracoes\Tema_Grafite.xml" />

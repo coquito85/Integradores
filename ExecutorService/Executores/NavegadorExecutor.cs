@@ -1,12 +1,12 @@
 ﻿using ExecutorService.Acoes;
-using ExecutorService.Executores;
-using OrionAutomator.Browser;
+using OrionAutomator.Engine;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Automation;
 
-namespace ExecutorService.Browser
+
+namespace ExecutorService.Executores
 {
     /// <summary>
     /// Ações de navegador SEM Selenium: abre o navegador normal e age na janela real via UI Automation.

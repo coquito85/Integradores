@@ -8,7 +8,10 @@
 		<!-- DPAPI (SecretBox) e OleDb sao so Windows; o aplicativo ja e Windows, entao o aviso de plataforma nao ajuda -->
 		<NoWarn>$(NoWarn);CA1416</NoWarn>
 	</PropertyGroup>
-
+	<ItemGroup>
+		<Reference Include="UIAutomationClient" />
+		<Reference Include="UIAutomationTypes" />
+	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="AutoItX.NetCore" Version="3.3.16.1" />
 		<PackageReference Include="Microsoft.ML" Version="6.0.0" />

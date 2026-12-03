@@ -52,6 +52,7 @@ namespace ExecutorService.Executores
             .Registrar(new LacoExecutor())
             .Registrar(new VariavelExecutor())
             .Registrar(new VisaoExecutor())
+            .Registrar(new NavegadorExecutor())
             .Registrar(new JanelaExecutor());
     }
 }

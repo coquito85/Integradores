@@ -4,7 +4,7 @@ using System.Text;
 using System.Windows.Automation;
 
 
-namespace OrionAutomator.Browser
+namespace OrionAutomator.Engine
 {
     public static class BrowserUrlReader
     {

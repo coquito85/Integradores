@@ -3,6 +3,7 @@ using OpenCvSharp.Extensions;
 using Sdcb.PaddleInference;
 using Sdcb.PaddleOCR;
 using Sdcb.PaddleOCR.Models.Local;
+using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
