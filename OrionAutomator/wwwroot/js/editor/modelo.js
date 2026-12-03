@@ -19,7 +19,7 @@ export function definirValor(no, nome, v) {
 export function novoNo(def, x, y) {
   const valores = {};
   for (const p of def.propriedades) valores[p.nome] = p.padrao;
-  return { id: uuid(), acao: def.id, x, y, proximo: null, valores, estado: "normal" };
+  return { id: uuid(), acao: def.id, x, y, proximos: [], valores, estado: "normal" };
 }
 
 export function novoFluxo(cat, nome = "Novo fluxo") {
@@ -39,8 +39,13 @@ export function normalizar(fluxo, cat) {
       const p = def?.propriedades.find((x) => x.nome.toLowerCase() === k.toLowerCase());
       v[p ? p.nome : k] = val ?? "";
     }
+    for (const k of Object.keys(v))   // descricao antiga mais longa que o limite: corta
+      if (k.toLowerCase() === "descricao" && v[k].length > MAX_DESCRICAO) v[k] = v[k].slice(0, MAX_DESCRICAO);
     no.valores = v;
-    no.proximo = no.proximo || null;
+    // saidas: lista ordenada (ordem de execucao). Arquivos/C# antigos mandam so "proximo".
+    const lista = Array.isArray(no.proximos) ? no.proximos : no.proximo ? [no.proximo] : [];
+    no.proximos = [...new Set(lista.filter(Boolean))];
+    delete no.proximo;
   }
   return fluxo;
 }
@@ -50,7 +55,7 @@ export function serializar(fluxo) {
   return {
     nome: fluxo.nome,
     caminho: fluxo.caminho ?? null,
-    nos: fluxo.nos.map((n) => ({ id: n.id, acao: n.acao, x: Math.round(n.x), y: Math.round(n.y), proximo: n.proximo, valores: { ...n.valores } })),
+    nos: fluxo.nos.map((n) => ({ id: n.id, acao: n.acao, x: Math.round(n.x), y: Math.round(n.y), proximo: n.proximos[0] ?? null, proximos: [...n.proximos], valores: { ...n.valores } })),
   };
 }
 
@@ -61,21 +66,37 @@ export const ehInicio = (cat, no) => executor(cat, no) === "fluxo.inicio";
 export const ehFim = (cat, no) => executor(cat, no) === "fluxo.fim";
 
 export const inicioDe = (f, cat) => f.nos.find((n) => ehInicio(cat, n)) ?? f.nos[0] ?? null;
-export const totalConexoes = (f) => f.nos.filter((n) => n.proximo && buscar(f, n.proximo)).length;
+export const totalConexoes = (f) => f.nos.reduce((t, n) => t + n.proximos.filter((id) => buscar(f, id)).length, 0);
 
-/** Nos na ordem em que o motor executa (a partir do Inicio ou de "desde"; para num ciclo). */
+/** Destinos de um no, na ordem de execucao. */
+export const destinos = (f, no) => no.proximos.map((id) => buscar(f, id)).filter(Boolean);
+
+/** Nos alcancaveis, em largura a partir do Inicio ou de "desde" (cada no aparece uma vez; ciclos nao repetem). */
 export function cadeia(f, cat, desde = null) {
-  const out = [], vistos = new Set();
-  let atual = desde ?? inicioDe(f, cat);
-  while (atual && !vistos.has(atual.id)) { vistos.add(atual.id); out.push(atual); atual = buscar(f, atual.proximo); }
+  const out = [], vistos = new Set(), fila = [];
+  const ini = desde ?? inicioDe(f, cat);
+  if (ini) fila.push(ini);
+  while (fila.length) {
+    const n = fila.shift();
+    if (vistos.has(n.id)) continue;
+    vistos.add(n.id); out.push(n);
+    for (const d of destinos(f, n)) if (!vistos.has(d.id)) fila.push(d);
+  }
   return out;
 }
 
-/** Numero de cada no = posicao na sequencia de execucao a partir do Inicio (espelho de FlowCanvas.UpdateNodeOrder).
- *  Nos soltos (fora da cadeia) nao entram no mapa: ficam sem numero. */
+/** Numero de cada no = profundidade a partir do Inicio (espelho de FlowCanvas.UpdateNodeOrder: irmaos recebem o mesmo numero).
+ *  Nos soltos (fora do fluxo) nao entram no mapa: ficam sem numero. */
 export function numerarNos(f, cat) {
-  const m = new Map();
-  cadeia(f, cat).forEach((n, i) => m.set(n.id, i + 1));
+  const m = new Map(), ini = inicioDe(f, cat);
+  if (!ini) return m;
+  const fila = [[ini, 1]];
+  while (fila.length) {
+    const [n, ordem] = fila.shift();
+    if (m.has(n.id)) continue;
+    m.set(n.id, ordem);
+    for (const d of destinos(f, n)) if (!m.has(d.id)) fila.push([d, ordem + 1]);
+  }
   return m;
 }
 
@@ -87,13 +108,18 @@ export function conectarAoFim(f, novo, cat) {
   if (ehInicio(cat, novo)) return;
   const fim = ultimoDaCadeia(f, cat);
   if (!fim || fim === novo || ehFim(cat, fim)) return;
-  fim.proximo = novo.id;
+  fim.proximos.push(novo.id);
 }
 
-/** Remove o no e religa A → X → B em A → B. Devolve um aviso (texto) se nao puder. */
+/** Remove o no e religa A → X → B em A → B (na mesma posicao de A.proximos). Devolve um aviso se nao puder. */
 export function excluir(f, no, cat) {
   if (ehInicio(cat, no)) return "⊘ O nó de Início não pode ser excluído.";
-  for (const a of f.nos) if (a.proximo === no.id) a.proximo = no.proximo;
+  for (const a of f.nos) {
+    const i = a.proximos.indexOf(no.id);
+    if (i < 0) continue;
+    const novos = no.proximos.filter((id) => id !== a.id && !a.proximos.includes(id));
+    a.proximos.splice(i, 1, ...novos);
+  }
   f.nos.splice(f.nos.indexOf(no), 1);
   return null;
 }
@@ -110,25 +136,54 @@ export function podeConectar(f, de, para, cat) {
   if (de === para) return { ok: false, motivo: "Um nó não pode ligar a si mesmo." };
   if (ehFim(cat, de)) return { ok: false, motivo: "Nada vem depois do nó Fim." };
   if (ehInicio(cat, para)) return { ok: false, motivo: "Nada vem antes do nó Início." };
+  if (de.proximos.includes(para.id)) return { ok: false, motivo: "Já existe uma conexão igual para esse card." };
   // ciclo: seguindo a partir de "para" nao pode chegar em "de" (o motor nao suporta lacos)
-  const vistos = new Set();
-  for (let n = para; n && !vistos.has(n.id); n = buscar(f, n.proximo)) {
+  const vistos = new Set(), pilha = [para];
+  while (pilha.length) {
+    const n = pilha.pop();
     if (n === de) return { ok: false, motivo: "Essa ligação criaria um laço (ainda não suportado)." };
+    if (vistos.has(n.id)) continue;
     vistos.add(n.id);
+    pilha.push(...destinos(f, n));
   }
   return { ok: true };
 }
 
+/** Nova saida de "de" (entra no fim da ordem). Cada no tem uma unica entrada: a anterior de "para" e desfeita. */
 export function conectar(f, de, para) {
-  for (const outro of f.nos) if (outro !== de && outro.proximo === para.id) outro.proximo = null;   // uma entrada por no
-  de.proximo = para.id;
+  tirarEntradas(f, para, de);
+  if (!de.proximos.includes(para.id)) de.proximos.push(para.id);
+}
+
+/** "Mover para outro card": troca o destino mantendo a posicao na ordem de execucao. */
+export function religarDestino(f, de, antigoId, novo) {
+  tirarEntradas(f, novo, de);
+  const i = de.proximos.indexOf(antigoId);
+  if (i >= 0) de.proximos[i] = novo.id; else de.proximos.push(novo.id);
+}
+
+export function removerConexao(de, paraId) {
+  de.proximos = de.proximos.filter((id) => id !== paraId);
+}
+
+/** Muda a ordem de execucao de uma saida (dir = -1 antes, +1 depois). Devolve false se nao deu. */
+export function moverOrdem(de, paraId, dir) {
+  const i = de.proximos.indexOf(paraId), j = i + dir;
+  if (i < 0 || j < 0 || j >= de.proximos.length) return false;
+  [de.proximos[i], de.proximos[j]] = [de.proximos[j], de.proximos[i]];
+  return true;
+}
+
+function tirarEntradas(f, para, exceto) {
+  for (const outro of f.nos) if (outro !== exceto && outro.proximos.includes(para.id)) removerConexao(outro, para.id);
 }
 
 // ── Texto do cartao ─────────────────────────────────────────────────────────────
 export const tituloNo = (def, no) => valor(no, "titulo").trim() || def?.rotulo || no.acao;
 
-/** Linha de baixo do cartao: a descricao digitada pelo usuario; se vazia, o resumo automatico do catalogo. */
-export const linhaNo = (def, no) => valor(no, "descricao").trim() || resumoNo(def, no);
+/** Descricao curta do cartao (opcional). Aparece EM ADICAO ao resumo da acao, nunca no lugar dele. */
+export const MAX_DESCRICAO = 20;
+export const descricaoNo = (no) => valor(no, "descricao").trim().slice(0, MAX_DESCRICAO);
 
 // ── Marcas do menu de contexto (ficam em valores com "_": o C# grava no XML e repassa sem mudar a ponte) ──
 const K_IGNORADO = "_ignorado", K_PAUSA = "_pausa";
@@ -165,6 +220,7 @@ export function validar(p, v) {
   v = v ?? "";
   if (p.obrigatorio && !v.trim()) return `'${p.rotulo}' é obrigatório.`;
   if (v.length === 0) return "";
+  if (p.nome.toLowerCase() === "descricao" && v.length > MAX_DESCRICAO) return `'${p.rotulo}' aceita no máximo ${MAX_DESCRICAO} caracteres.`;
 
   const intervalo = (n) => {
     if (p.min != null && n < p.min) return `'${p.rotulo}' deve ser ≥ ${p.min}.`;

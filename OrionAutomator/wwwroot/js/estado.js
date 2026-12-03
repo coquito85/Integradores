@@ -46,6 +46,6 @@ function garantirDescricao(acao) {
   props.splice(i + 1, 0, {
     nome: "descricao", rotulo: "Descrição do card", tipo: "texto", padrao: "", opcoes: [], min: null, max: null,
     categoria: i >= 0 ? props[i].categoria : props[0]?.categoria ?? "Geral", filtro: "", obrigatorio: false,
-    descricao: "O que este cartão faz (ex.: clicar no botão Enter). Aparece abaixo do nome no cartão.",
+    descricao: "Nota curta (até 20 caracteres) que aparece abaixo da ação no cartão. Não substitui o resumo da ação.",
   });
 }

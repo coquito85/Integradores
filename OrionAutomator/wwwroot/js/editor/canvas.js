@@ -1,11 +1,14 @@
 // Canvas do editor em SVG: nos, ligacoes, pan/zoom, arrastar, ligar pela porta de saida, soltar acoes do catalogo.
 import { limitar } from "../util.js";
 import { LARGURA as W, ALTURA as H, GRADE, buscar, novoNo, conectarAoFim, excluir, organizarVertical,
-         podeConectar, conectar, numerarNos, tituloNo, linhaNo, ehInicio, ehFim, ehIgnorado, temPausa,
+         podeConectar, conectar, religarDestino, removerConexao, moverOrdem, destinos, numerarNos, tituloNo, resumoNo, descricaoNo, ehInicio, ehFim, ehIgnorado, temPausa,
          alternarIgnorado, alternarPausa } from "./modelo.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const ZMIN = 0.25, ZMAX = 3;
+
+/** Cores da ordem de execucao quando um card tem varias saidas (mesma paleta do FlowCanvas.OrderColors). */
+const CORES_ORDEM = ["#e04f4f", "#2980b9", "#279b5c", "#9b59b6", "#e67e22", "#009696", "#c7821e", "#787878"];
 
 /** Texto do tooltip das portas (mesmos textos do FlowCanvas.GetPortTooltipText): primeira linha em negrito. */
 const DICA_PORTA = {
@@ -54,7 +57,7 @@ export class Canvas {
     this.vista = { x: 40, y: 40, z: 1 };
     this.sel = null;          // id do no selecionado (so quando ha exatamente 1; com varios fica null)
     this.multi = new Set();   // ids de todos os nos selecionados
-    this.selAresta = null;    // id do no de origem da ligacao selecionada
+    this.selAresta = null;    // {de, para} (ids) da ligacao selecionada
     this.estado = {};         // id -> "executando" | "sucesso" | "erro"
     this.interacao = null;
     this.espaco = false;
@@ -80,8 +83,9 @@ export class Canvas {
     this.forte = svg("rect", { width: "100%", height: "100%", fill: "url(#g-forte)" });
     this.gArestas = svg("g");
     this.gNos = svg("g");
+    this.gOrdem = svg("g");   // bolinhas de ordem das conexoes: acima dos cartoes
     this.temp = svg("path", { class: "aresta-temp", d: "" });
-    this.mundo = svg("g", {}, this.gArestas, this.gNos, this.temp);
+    this.mundo = svg("g", {}, this.gArestas, this.gNos, this.gOrdem, this.temp);
     this.svg.append(this.defs, this.fina, this.forte, this.mundo);
 
     host.tabIndex = 0;
@@ -94,23 +98,8 @@ export class Canvas {
     this.svg.addEventListener("pointerleave", () => this.#esconderDica());
     this.svg.addEventListener("pointerup", (e) => this.#soltar(e));
     this.svg.addEventListener("pointercancel", (e) => this.#soltar(e, true));
-    this.svg.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      if (this.religar) return this.#cancelarReligacao();   // botao direito cancela o "mover conexao"
-      const ar = e.target.closest?.(".aresta-grupo");
-      if (ar) {   // clique direito no laco: menu da conexao
-        host.focus({ preventScroll: true });
-        const f = this.o.fluxo(), de = buscar(f, ar.dataset.de);
-        const para = buscar(f, de?.proximo);
-        if (!de || !para) return;
-        this.#selecionarAresta(de.id, ar);
-        return this.o.aoMenuAresta?.(de, para, e.clientX, e.clientY);
-      }
-      const g = e.target.closest?.(".no");
-      host.focus({ preventScroll: true });
-      if (g && !this.multi.has(g.dataset.id)) this.selecionar(g.dataset.id);
-      this.o.aoMenu?.(g ? buscar(this.o.fluxo(), g.dataset.id) : null, e.clientX, e.clientY);
-    });
+    // o menu abre ao SOLTAR o botao direito sem ter arrastado (arrastar com o direito = mover a vista, ver #baixo)
+    this.svg.addEventListener("contextmenu", (e) => e.preventDefault());
     this.svg.addEventListener("wheel", (e) => this.#roda(e), { passive: false });
     this.svg.addEventListener("dblclick", (e) => { if (e.target === this.svg || e.target === this.fina || e.target === this.forte) this.ajustarVista(); });
     host.addEventListener("keydown", (e) => this.#tecla(e));
@@ -212,8 +201,8 @@ export class Canvas {
     const f = this.o.fluxo();
     if (!f || this.o.somenteLeitura()) return;
     if (this.selAresta) {
-      const de = buscar(f, this.selAresta);
-      if (de) de.proximo = null;
+      const de = buscar(f, this.selAresta.de);
+      if (de) removerConexao(de, this.selAresta.para);
       this.selAresta = null; this.render(); this.o.aoAlterar(); return;
     }
     if (this.multi.size > 1) {   // varios: o Inicio fica (nao pode ser excluido); os demais sao religados A → X → B
@@ -232,26 +221,40 @@ export class Canvas {
   }
 
   // ── Conexao (laco): selecionar, excluir e mover o destino para outro card ─────
-  #selecionarAresta(deId, grupo) {
+  #selecionarAresta(deId, paraId) {
     this.selecionar(null);
-    this.selAresta = deId;
-    (grupo ?? this.gArestas.querySelector(`.aresta-grupo[data-de="${deId}"]`))?.classList.add("sel");
+    this.selAresta = { de: deId, para: paraId };
+    this.#arestasEl().forEach((g) =>
+      g.classList.toggle("sel", g.dataset.de === deId && g.dataset.para === paraId));
   }
 
-  excluirAresta(de) {
+  #arestasEl() { return [...this.gArestas.children, ...this.gOrdem.children]; }
+
+  #grupoAresta(deId, paraId) {
+    return [...this.gArestas.querySelectorAll(".aresta-grupo")].find((g) => g.dataset.de === deId && g.dataset.para === paraId);
+  }
+
+  excluirAresta(de, paraId) {
     if (!de || this.o.somenteLeitura()) return;
-    de.proximo = null; this.selAresta = null;
+    removerConexao(de, paraId); this.selAresta = null;
     this.render(); this.o.aoAlterar();
   }
 
+  /** "Mover para antes/depois": muda a ordem de execucao das saidas do card. */
+  moverOrdemAresta(de, paraId, dir) {
+    if (!de || this.o.somenteLeitura() || !moverOrdem(de, paraId, dir)) return;
+    this.selAresta = { de: de.id, para: paraId };
+    this.#desenharArestas(); this.o.aoAlterar();
+  }
+
   /** "Mover para outro card": a conexao passa a seguir o cursor ate o clique no novo destino (Esc/botao direito cancela). */
-  iniciarReligacao(de) {
-    if (!de?.proximo || this.o.somenteLeitura()) return;
+  iniciarReligacao(de, paraId) {
+    if (!de || !de.proximos.includes(paraId) || this.o.somenteLeitura()) return;
     this.#cancelarReligacao();
-    this.religar = { de, teclaEsc: (e) => { if (e.key === "Escape") { e.preventDefault(); this.#cancelarReligacao(); } } };
+    this.religar = { de, paraId, teclaEsc: (e) => { if (e.key === "Escape") { e.preventDefault(); this.#cancelarReligacao(); } } };
     document.addEventListener("keydown", this.religar.teclaEsc, true);
     this.host.classList.add("religando");
-    this.gArestas.querySelector(`.aresta-grupo[data-de="${de.id}"]`)?.classList.add("religando");
+    this.#grupoAresta(de.id, paraId)?.classList.add("religando");
     this.o.aoAviso("⇄ Clique no card que será o novo destino da conexão (Esc cancela).");
   }
 
@@ -267,13 +270,13 @@ export class Canvas {
   }
 
   #concluirReligacao(alvo) {
-    const { de } = this.religar, f = this.o.fluxo();
+    const { de, paraId } = this.religar, f = this.o.fluxo();
     this.#cancelarReligacao();
-    if (!alvo || alvo === de || alvo.id === de.proximo) return;   // mesmo destino: nada a fazer (como no original)
+    if (!alvo || alvo === de || alvo.id === paraId) return;   // mesmo destino: nada a fazer (como no original)
     const r = podeConectar(f, de, alvo, this.o.catalogo());
-    if (!r.ok) return this.o.aoAviso("⊘ " + r.motivo);
-    conectar(f, de, alvo);
-    this.selAresta = de.id;
+    if (!r.ok) return this.o.aoAviso((r.motivo.startsWith("Já existe") ? "⚠ " : "⊘ ") + r.motivo);
+    religarDestino(f, de, paraId, alvo);
+    this.selAresta = { de: de.id, para: alvo.id };
     this.render(); this.o.aoAlterar();
   }
 
@@ -287,38 +290,86 @@ export class Canvas {
   }
 
   // ── Menu de contexto: duplicar, copiar, colar, ignorar, ponto de pausa ──────────
-  #criarDe(acao, valores, pos) {
+  /** Cartoes alvo de copiar/duplicar: a selecao multipla (se "no" faz parte dela) ou so o cartao. O Inicio nunca entra. */
+  #alvos(no) {
     const f = this.o.fluxo(), cat = this.o.catalogo();
-    const def = cat.buscar(acao);
-    if (!f || !def || this.o.somenteLeitura()) return null;
-    const no = novoNo(def, Math.round(pos.x / GRADE) * GRADE, Math.round(pos.y / GRADE) * GRADE);
-    no.valores = { ...valores };
-    f.nos.push(no);
-    conectarAoFim(f, no, cat);   // como adicionar(): entra no fim da sequencia
-    this.selecionar(no.id);
+    if (!f) return [];
+    const lista = no && !(this.multi.size > 1 && this.multi.has(no.id))
+      ? [no]
+      : this.multi.size > 1 ? f.nos.filter((n) => this.multi.has(n.id)) : [buscar(f, this.sel)].filter(Boolean);
+    return lista.filter((n) => !ehInicio(cat, n));
+  }
+
+  /** Foto dos cartoes: posicoes relativas e as ligacoes ENTRE eles (com a ordem das saidas). Ligacoes para fora ficam de fora. */
+  #empacotar(nos) {
+    const ids = new Set(nos.map((n) => n.id));
+    const x0 = Math.min(...nos.map((n) => n.x)), y0 = Math.min(...nos.map((n) => n.y));
+    const x1 = Math.max(...nos.map((n) => n.x + W)), y1 = Math.max(...nos.map((n) => n.y + H));
+    return {
+      x0, y0, largura: x1 - x0, altura: y1 - y0, vezes: 0,
+      nos: nos.map((n) => ({ id: n.id, acao: n.acao, dx: n.x - x0, dy: n.y - y0, valores: { ...n.valores },
+        proximos: n.proximos.filter((id) => ids.has(id)) })),
+    };
+  }
+
+  /** Cria os cartoes da foto em "pos" (canto superior esquerdo) com ids novos, refazendo as ligacoes entre eles. */
+  #criarGrupo(dados, pos) {
+    const f = this.o.fluxo(), cat = this.o.catalogo();
+    if (!f || this.o.somenteLeitura()) return [];
+    const mapa = new Map(), criados = [];
+    for (const d of dados.nos) {
+      const def = cat.buscar(d.acao);
+      if (!def) continue;
+      const no = novoNo(def, Math.round((pos.x + d.dx) / GRADE) * GRADE, Math.round((pos.y + d.dy) / GRADE) * GRADE);
+      no.valores = { ...d.valores };
+      mapa.set(d.id, no); criados.push(no);
+    }
+    if (!criados.length) return [];
+    for (const d of dados.nos) {
+      const no = mapa.get(d.id);
+      if (no) no.proximos = d.proximos.map((id) => mapa.get(id)?.id).filter(Boolean);
+    }
+    f.nos.push(...criados);
+    if (criados.length === 1) conectarAoFim(f, criados[0], cat);   // um cartao so entra no fim da sequencia; um grupo fica como foi copiado
+    this.selecionarVarios(criados.map((n) => n.id));
     this.render();
-    this.mostrarNo(no);
+    this.mostrarNo(criados[0]);
     this.o.aoAlterar();
-    return no;
+    return criados;
+  }
+
+  /** Canto superior esquerdo do retangulo que envolve os cartoes dados. */
+  #aoLado(nos, dados) {
+    return { x: Math.max(...nos.map((n) => n.x + W)) + GRADE * 2, y: Math.min(...nos.map((n) => n.y)) };
   }
 
   duplicar(no) {
-    if (!no || ehInicio(this.o.catalogo(), no)) return null;
-    return this.#criarDe(no.acao, no.valores, { x: no.x + W + GRADE * 2, y: no.y });
+    const nos = this.#alvos(no);
+    if (!nos.length) return null;
+    const dados = this.#empacotar(nos);
+    return this.#criarGrupo(dados, this.#aoLado(nos, dados));
   }
 
   copiar(no) {
-    no ??= buscar(this.o.fluxo(), this.sel);
-    if (!no || ehInicio(this.o.catalogo(), no)) return false;
-    areaTransf = { acao: no.acao, valores: { ...no.valores } };
+    const nos = this.#alvos(no);
+    if (!nos.length) return false;
+    areaTransf = this.#empacotar(nos);
     return true;
   }
 
-  colar() {
+  /** Cola ao lado da selecao atual, ou (com "ponto" em coordenadas de tela, ex.: clique direito no fundo) naquele ponto. */
+  colar(ponto = null) {
     if (!areaTransf) return null;
-    const base = buscar(this.o.fluxo(), this.sel);
-    const pos = base ? { x: base.x + W + GRADE * 2, y: base.y } : { x: 40, y: 40 };
-    return this.#criarDe(areaTransf.acao, areaTransf.valores, pos);
+    const f = this.o.fluxo();
+    let pos;
+    if (ponto) {
+      const p = this.#mundoDe({ clientX: ponto.x, clientY: ponto.y });
+      pos = { x: p.x, y: p.y };
+    } else {
+      const sel = f.nos.filter((n) => this.multi.has(n.id));
+      pos = sel.length ? this.#aoLado(sel) : { x: areaTransf.x0 + GRADE * 2 * ++areaTransf.vezes, y: areaTransf.y0 + GRADE * 2 * areaTransf.vezes };
+    }
+    return this.#criarGrupo(areaTransf, pos);
   }
 
   alternarIgnorado(no) {
@@ -344,7 +395,7 @@ export class Canvas {
     if (this.sel === id && !this.selAresta && this.multi.size === (id ? 1 : 0)) return;
     this.sel = id; this.selAresta = null; this.multi = new Set(id ? [id] : []);
     this.#marcarSel();
-    this.gArestas.querySelectorAll(".aresta-grupo").forEach((g) => g.classList.remove("sel"));
+    this.#arestasEl().forEach((g) => g.classList.remove("sel"));
     this.o.aoSelecionar(buscar(this.o.fluxo(), id));
   }
 
@@ -354,7 +405,7 @@ export class Canvas {
     if (ids.length <= 1) return this.selecionar(ids[0] ?? null);
     this.multi = new Set(ids); this.sel = null; this.selAresta = null;
     this.#marcarSel();
-    this.gArestas.querySelectorAll(".aresta-grupo").forEach((g) => g.classList.remove("sel"));
+    this.#arestasEl().forEach((g) => g.classList.remove("sel"));
     this.o.aoSelecionar(null);
   }
 
@@ -374,7 +425,7 @@ export class Canvas {
   // ── Desenho ───────────────────────────────────────────────────────────────────
   render() {
     const f = this.o.fluxo(), cat = this.o.catalogo();
-    this.gNos.replaceChildren(); this.gArestas.replaceChildren();
+    this.gNos.replaceChildren(); this.gArestas.replaceChildren(); this.gOrdem.replaceChildren();
     if (!f) return;
     if (this.sel && !buscar(f, this.sel)) this.sel = null;
     for (const id of [...this.multi]) if (!buscar(f, id)) this.multi.delete(id);
@@ -395,15 +446,18 @@ export class Canvas {
     const inicio = ehInicio(cat, no), fim = ehFim(cat, no);
     const est = this.estado[no.id];
 
-    const ign = ehIgnorado(no), pausa = temPausa(no);
+    const ign = ehIgnorado(no), pausa = temPausa(no), desc = descricaoNo(no);
     const g = svg("g", { class: `no ${this.multi.has(no.id) ? "sel" : ""} ${est ? "est-" + est : ""} ${ign ? "ignorado" : ""}`, "data-id": no.id, transform: `translate(${no.x} ${no.y})` });
     g.append(
       svg("rect", { class: "corpo", width: W, height: H, rx: 7 }),
       svg("g", { "clip-path": "url(#clip-no)" }, svg("rect", { width: 5, height: H, fill: cor })),
       svg("rect", { x: 14, y: 15, width: 34, height: 34, rx: 8, style: `fill:color-mix(in srgb, ${cor} 20%, var(--fundo))` }),
       svg("text", { class: "emoji", x: 31, y: 33, "text-anchor": "middle", "dominant-baseline": "central" }, def?.icone || "❔"),
-      svg("text", { class: "titulo", x: 58, y: 29 }, ajustar(tituloNo(def, no), "700 13px 'Segoe UI', sans-serif", W - 58 - 32)),
-      svg("text", { class: "resumo", x: 58, y: 47 }, ajustar((ign ? "⊘ ignorado · " : "") + linhaNo(def, no), "11px 'Segoe UI', sans-serif", W - 58 - 12)));
+      svg("text", { class: "titulo", x: 58, y: desc ? 24 : 29 }, ajustar(tituloNo(def, no), "700 13px 'Segoe UI', sans-serif", W - 58 - 32)),
+      // a linha da ACAO (ex.: "Clique (Esquerdo) em X:0 Y:0") sempre aparece; a descricao do usuario vem abaixo dela
+      svg("text", { class: "resumo", x: 58, y: desc ? 40 : 47 }, ajustar((ign ? "⊘ ignorado · " : "") + resumoNo(def, no), "11px 'Segoe UI', sans-serif", W - 58 - 12)));
+    if (desc) g.append(svg("text", { class: "descricao-no", x: 58, y: 55, style: `fill:color-mix(in srgb, ${cor} 75%, var(--texto))` },
+      ajustar(desc, "italic 10.5px 'Segoe UI', sans-serif", W - 58 - 12)));
     g.append(...this.#badge(this.numeros.get(no.id)));
     if (pausa) g.append(svg("circle", { class: "marca-pausa", cx: W - 14, cy: 32, r: 5 }, svg("title", {}, "Ponto de pausa (F9)")));
     if (!inicio) g.append(svg("circle", { class: "porta", cx: W / 2, cy: 0, r: 5 }), svg("circle", { class: "porta-area entrada-hit", "data-porta": "entrada", cx: W / 2, cy: 0, r: 11 }));
@@ -468,16 +522,38 @@ export class Canvas {
     return `M${x1} ${y1}C${x1} ${y1 + dy} ${x2} ${y2 - dy} ${x2} ${y2}`;
   }
 
+  /** Ponto da curva (t de 0 a 1) da porta de baixo de "a" ate a de cima de "b" (para a bolinha de ordem). */
+  #pontoNaCurva(a, b, t) {
+    const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y - 8;
+    const dy = Math.max(30, Math.abs(y2 - y1) / 2), c1 = y1 + dy, c2 = y2 - dy, u = 1 - t;
+    return { x: u ** 3 * x1 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x2,
+             y: u ** 3 * y1 + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t ** 3 * y2 };
+  }
+
+  /** Uma curva por saida. Com 2+ saidas cada uma ganha cor e a bolinha com a ordem de execucao (1, 2, 3…). */
   #desenharArestas() {
-    const f = this.o.fluxo();
-    this.gArestas.replaceChildren();
+    const f = this.o.fluxo(), selos = [];
+    this.gArestas.replaceChildren(); this.gOrdem.replaceChildren();
     for (const de of f.nos) {
-      const para = buscar(f, de.proximo);
-      if (!para) continue;
-      const d = this.#caminho(de, para);
-      this.gArestas.append(svg("g", { class: `aresta-grupo ${this.selAresta === de.id ? "sel" : ""}`, "data-de": de.id },
-        svg("path", { class: "aresta-area", d }), svg("path", { class: "aresta", d, "marker-end": "url(#seta)" })));
+      const varias = de.proximos.length > 1;
+      de.proximos.forEach((id, i) => {
+        const para = buscar(f, id);
+        if (!para) return;
+        const d = this.#caminho(de, para), cor = CORES_ORDEM[i % CORES_ORDEM.length];
+        const sel = this.selAresta?.de === de.id && this.selAresta?.para === id;
+        const g = svg("g", { class: `aresta-grupo ${varias ? "ordem" : ""} ${sel ? "sel" : ""}`, "data-de": de.id, "data-para": id, style: varias ? `--cor-ordem:${cor}` : null },
+          svg("path", { class: "aresta-area", d }), svg("path", { class: "aresta", d, "marker-end": "url(#seta)" }));
+        if (varias) {
+          const c = this.#pontoNaCurva(de, para, 0.5);
+          // as bolinhas ficam numa camada acima de todas as curvas (a area clicavel de outra curva nao pode cobri-las)
+          selos.push(svg("g", { class: `aresta-ordem ${sel ? "sel" : ""}`, "data-de": de.id, "data-para": id, transform: `translate(${c.x} ${c.y})`, style: `--cor-ordem:${cor}` },
+            svg("circle", { r: 9 }), svg("text", { "text-anchor": "middle", "dominant-baseline": "central" }, String(i + 1)),
+            svg("title", {}, `Executa em ${i + 1}º lugar`)));
+        }
+        this.gArestas.append(g);
+      });
     }
+    this.gOrdem.append(...selos);
   }
 
   // ── Ponteiro ──────────────────────────────────────────────────────────────────
@@ -495,6 +571,13 @@ export class Canvas {
     const f = this.o.fluxo();
     if (!f) return;
 
+    // botao direito: arrastar move a vista (cursor de mao); soltar sem arrastar abre o menu de contexto
+    if (e.button === 2) {
+      e.preventDefault();
+      this.interacao = { tipo: "pan", direito: true, moveu: false, alvo, x: e.clientX, y: e.clientY, v0: { ...this.vista }, id: e.pointerId };
+      this.svg.setPointerCapture(e.pointerId);
+      return;
+    }
     // pan: botao do meio, Espaco, ou arrastar o fundo
     if (e.button === 1 || (e.button === 0 && this.espaco)) { e.preventDefault(); return this.#iniciarPan(e); }
     if (e.button !== 0) return;
@@ -523,10 +606,9 @@ export class Canvas {
       this.svg.setPointerCapture(e.pointerId);
       return;
     }
-    const ar = alvo.closest?.(".aresta-grupo");
+    const ar = alvo.closest?.(".aresta-grupo, .aresta-ordem");
     if (ar) {
-      this.selecionar(null);
-      this.selAresta = ar.dataset.de; ar.classList.add("sel");
+      this.#selecionarAresta(ar.dataset.de, ar.dataset.para);
       return;
     }
     // fundo: arrastar com o botao pressionado desenha o retangulo de selecao (pan = botao do meio ou Espaco+arrastar)
@@ -536,6 +618,20 @@ export class Canvas {
     this.interacao = { tipo: "marquee", x0: e.clientX - r.left, y0: e.clientY - r.top, base: aditivo ? new Set(this.multi) : new Set(),
       ativo: false, ids: new Set(this.multi), id: e.pointerId };
     this.svg.setPointerCapture(e.pointerId);
+  }
+
+  /** Menu de clique direito: laco, cartao ou fundo. */
+  #abrirMenu(alvo, cx, cy) {
+    const ar = alvo?.closest?.(".aresta-grupo, .aresta-ordem");
+    if (ar) {   // laco (ou bolinha de ordem): menu da conexao
+      const f = this.o.fluxo(), de = buscar(f, ar.dataset.de), para = buscar(f, ar.dataset.para);
+      if (!de || !para) return;
+      this.#selecionarAresta(de.id, para.id);
+      return this.o.aoMenuAresta?.(de, para, cx, cy);
+    }
+    const g = alvo?.closest?.(".no");
+    if (g && !this.multi.has(g.dataset.id)) this.selecionar(g.dataset.id);
+    this.o.aoMenu?.(g ? buscar(this.o.fluxo(), g.dataset.id) : null, cx, cy);
   }
 
   #iniciarPan(e) {
@@ -549,6 +645,10 @@ export class Canvas {
     if (this.religar && !i) return this.#moverReligacao(e);
     if (!i) return this.#dicaPorta(e);
     if (i.tipo === "pan") {
+      if (i.direito && !i.moveu) {
+        if (Math.hypot(e.clientX - i.x, e.clientY - i.y) < 4) return;   // tolerancia: ainda e um clique
+        i.moveu = true; this.host.classList.add("panando");
+      }
       this.vista.x = i.v0.x + e.clientX - i.x; this.vista.y = i.v0.y + e.clientY - i.y; this.#aplicarVista();
     } else if (i.tipo === "mover") {
       const p = this.#mundoDe(e), dx = p.x - i.px, dy = p.y - i.py;
@@ -600,7 +700,9 @@ export class Canvas {
     try { this.svg.releasePointerCapture(i.id); } catch { /* ja liberado */ }
     this.host.classList.remove("panando");
 
-    if (i.tipo === "mover") {
+    if (i.tipo === "pan") {
+      if (i.direito && !i.moveu && !cancelado) { this.host.focus({ preventScroll: true }); this.#abrirMenu(i.alvo, e.clientX, e.clientY); }
+    } else if (i.tipo === "mover") {
       i.itens.forEach((it) => it.g?.classList.remove("movendo"));
       if (i.moveu && !cancelado) {   // encaixa na grade ao soltar, como no WinForms
         for (const it of i.itens) {

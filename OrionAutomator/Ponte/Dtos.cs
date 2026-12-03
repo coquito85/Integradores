@@ -4,7 +4,11 @@ namespace OrionAutomator.Ponte
     // sabe nada de JSON; a conversao fica toda em Servicos\Conversor.cs.
 
     // ── Fluxo ───────────────────────────────────────────────────────────────
-    public sealed record NoDto(string Id, string Acao, int X, int Y, string? Proximo, Dictionary<string, string>? Valores);
+    /// <summary>
+    /// Proximo = primeira saida (compatibilidade). Proximos = TODAS as saidas na ORDEM DE EXECUCAO (um card pode ter varias;
+    /// a ordem e o numero mostrado na conexao). Se vier null/vazio, vale Proximo.
+    /// </summary>
+    public sealed record NoDto(string Id, string Acao, int X, int Y, string? Proximo, Dictionary<string, string>? Valores, List<string>? Proximos = null);
     public sealed record FluxoDto(string Nome, string? Caminho, List<NoDto> Nos);
 
     // ── Catalogo de acoes ───────────────────────────────────────────────────

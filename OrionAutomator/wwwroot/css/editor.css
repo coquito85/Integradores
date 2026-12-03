@@ -78,6 +78,8 @@
 .no.est-executando .corpo { animation: pulso 1s ease-in-out infinite; }
 @keyframes pulso { 50% { stroke-opacity: .45; } }
 .no .titulo { fill: var(--texto); font-weight: 700; font-size: 13px; font-family: var(--fonte-ui); }
+.no .descricao-no { font-style: italic; font-size: 10.5px; font-family: var(--fonte-ui); pointer-events: none; }
+.prop-campo .contador { float: right; font-size: 10.5px; opacity: .7; font-variant-numeric: tabular-nums; }
 .no .resumo { fill: var(--texto-secundario); font-size: 11px; font-family: var(--fonte-ui); }
 .no .emoji { font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; font-size: 16px; }
 .porta { fill: var(--superficie); stroke: var(--primaria); stroke-width: 2; }
@@ -102,7 +104,12 @@
 .canvas .dica-porta strong { font-weight: 600; }
 .aresta { fill: none; stroke: var(--texto-secundario); stroke-width: 2; }
 .aresta-area { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+.aresta-grupo.ordem .aresta { stroke: var(--cor-ordem); }
 .aresta-grupo:hover .aresta, .aresta-grupo.sel .aresta { stroke: var(--primaria); }
+.aresta-grupo.ordem:hover .aresta, .aresta-grupo.ordem.sel .aresta { stroke: var(--cor-ordem); stroke-width: 3.5; }
+.aresta-ordem.sel circle { stroke: var(--texto); stroke-width: 2.5; }
+.aresta-ordem circle { fill: var(--cor-ordem); stroke: #fff; stroke-width: 1.5; cursor: pointer; }
+.aresta-ordem text { fill: #fff; font-size: 10px; font-weight: 700; font-family: var(--fonte-ui); pointer-events: none; }
 .aresta-grupo.religando { opacity: .35; }
 .canvas.religando svg, .canvas.religando .no, .canvas.religando .porta-area { cursor: crosshair; }
 .aresta-temp { fill: none; stroke: var(--primaria); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }

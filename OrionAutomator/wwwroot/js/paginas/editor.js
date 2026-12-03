@@ -242,12 +242,27 @@ export default {
 
     // ── Menu de clique direito no cartao ───────────────────────────────────
     function menuContexto(no, x, y) {
-      const colar = { texto: "Colar", icone: "colar", atalho: "Ctrl+V", desabilitado: ro() || !temAreaTransf(), aoClicar: () => canvas.colar() };
-      if (!no) return menu(x, y, [colar]);   // clique no fundo: so Colar
+      const colarNoPonto = { texto: "Colar", icone: "colar", atalho: "Ctrl+V", desabilitado: ro() || !temAreaTransf(), aoClicar: () => canvas.colar({ x, y }) };
+      if (!no) return menu(x, y, [colarNoPonto]);   // clique no fundo: so Colar, no ponto clicado
+
+      const colar = { ...colarNoPonto, aoClicar: () => canvas.colar() };   // pelo cartao: ao lado da selecao
+      const travado = ro();
+      const grupo = canvas.multi.size > 1 && canvas.multi.has(no.id);
+
+      if (grupo) {   // varios cartoes selecionados: duplicar/copiar/excluir levam o grupo todo (ligacoes entre eles incluidas)
+        const semInicio = [...canvas.multi].some((id) => { const n = fluxo.nos.find((x) => x.id === id); return n && !ehInicio(cat(), n); });
+        return menu(x, y, [
+          { cabecalho: `${canvas.multi.size} cards selecionados` },
+          { texto: "Duplicar", icone: "duplicar", desabilitado: travado || !semInicio, aoClicar: () => canvas.duplicar(no) },
+          { texto: "Copiar", icone: "copiar", atalho: "Ctrl+C", desabilitado: !semInicio, aoClicar: () => canvas.copiar(no) },
+          colar,
+          "-",
+          { texto: "Excluir", icone: "lixeira", perigo: true, desabilitado: travado || !semInicio, aoClicar: () => canvas.excluirSelecao() },
+        ]);
+      }
 
       const def = cat().buscar(no.acao);
       const inicio = ehInicio(cat(), no);
-      const travado = ro();
       menu(x, y, [
         { cabecalho: tituloNo(def, no) },
         { texto: "Duplicar", icone: "duplicar", desabilitado: travado || inicio, aoClicar: () => canvas.duplicar(no) },
@@ -268,11 +283,18 @@ export default {
     function menuAresta(de, para, x, y) {
       const travado = ro();
       const nome = (n) => tituloNo(cat().buscar(n.acao), n);
+      const idx = de.proximos.indexOf(para.id), varias = de.proximos.length > 1;
       menu(x, y, [
         { cabecalho: `${nome(de)}  →  ${nome(para)}` },
-        { texto: "Mover para outro card", icone: "trocar", desabilitado: travado, aoClicar: () => canvas.iniciarReligacao(de) },
+        // varias saidas: a ordem em que cada uma executa pode ser trocada (o numero na bolinha da conexao)
+        ...(varias ? [
+          { texto: "Mover para antes (executa mais cedo)", icone: "subir", desabilitado: travado || idx <= 0, aoClicar: () => canvas.moverOrdemAresta(de, para.id, -1) },
+          { texto: "Mover para depois (executa mais tarde)", icone: "descer", desabilitado: travado || idx >= de.proximos.length - 1, aoClicar: () => canvas.moverOrdemAresta(de, para.id, +1) },
+          "-",
+        ] : []),
+        { texto: "Mover para outro card", icone: "trocar", desabilitado: travado, aoClicar: () => canvas.iniciarReligacao(de, para.id) },
         "-",
-        { texto: "Excluir conexão", icone: "lixeira", perigo: true, desabilitado: travado, aoClicar: () => canvas.excluirAresta(de) },
+        { texto: "Excluir conexão", icone: "lixeira", perigo: true, desabilitado: travado, aoClicar: () => canvas.excluirAresta(de, para.id) },
       ]);
     }
 

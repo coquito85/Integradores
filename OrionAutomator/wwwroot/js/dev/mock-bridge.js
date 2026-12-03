@@ -112,8 +112,13 @@ export function instalar(receber) {
     "execucao.parar": () => { fim("⛔ Execução interrompida pelo usuário."); return null; },
     "execucao.iniciar": ({ fluxo, inicioId }) => {
       const ordem = []; const m = new Map(fluxo.nos.map((n) => [n.id, n]));
-      for (let n = inicioId ? m.get(inicioId) : fluxo.nos.find((x) => x.acao === "inicio"); n && !ordem.includes(n); n = m.get(n.proximo))
+      const fila = [inicioId ? m.get(inicioId) : fluxo.nos.find((x) => x.acao === "inicio")];
+      while (fila.length) {   // em largura, seguindo todas as saidas na ordem
+        const n = fila.shift();
+        if (!n || ordem.includes(n)) continue;
         if (!/true/i.test(n.valores?._ignorado ?? "")) ordem.push(n);
+        fila.push(...(n.proximos ?? []).map((id) => m.get(id)));
+      }
       let i = 0; pausado = false;
       const hora = () => new Date().toTimeString().slice(0, 8);
       const log = (mensagem) => emitir("execucao.log", { mensagem, hora: hora() });

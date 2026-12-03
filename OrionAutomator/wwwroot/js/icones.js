@@ -12,6 +12,8 @@ const P = {
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
   pausa: '<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>',
   parar: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
+  subir: '<path d="M6 15l6-7 6 7z" fill="currentColor"/>',
+  descer: '<path d="M6 9l6 7 6-7z" fill="currentColor"/>',
   trocar: '<path d="M4 8h14M14 4l4 4-4 4"/><path d="M20 16H6M10 12l-4 4 4 4"/>',
   lixeira: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
   busca: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',

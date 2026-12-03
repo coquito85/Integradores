@@ -3,7 +3,7 @@ import { h } from "../util.js";
 import { icone } from "../icones.js";
 import { chamar } from "../bridge.js";
 import { falhou, toast } from "../ui.js";
-import { valor, definirValor, validar, tituloNo, paresCaptura } from "./modelo.js";
+import { valor, definirValor, validar, tituloNo, paresCaptura, MAX_DESCRICAO } from "./modelo.js";
 
 // ── Grupos (acordeao) ───────────────────────────────────────────────────────────
 // "1 - Geral" e "Geral" sao a MESMA secao: compara-se pelo nome sem o prefixo numerico e sem acentos.
@@ -70,6 +70,7 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura }) {
       ctl = h("textarea", { class: "entrada", value: atual, disabled: ro, oninput: (e) => gravar(e.target.value, ctl) });
     } else {
       ctl = h("input", { class: "entrada", type: "text", value: atual, disabled: ro, spellcheck: false,
+        maxLength: p.nome.toLowerCase() === "descricao" ? MAX_DESCRICAO : undefined,
         inputMode: p.tipo === "int" ? "numeric" : p.tipo === "numero" ? "decimal" : "text",
         oninput: (e) => gravar(e.target.value, ctl) });
       if (p.tipo === "arquivo") {
@@ -84,9 +85,16 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura }) {
     ctl.addEventListener("focus", descrever);
     checar(ctl);
 
+    // "Descricao do card": limite de 20 caracteres com contador
+    let contador = null;
+    if (p.nome.toLowerCase() === "descricao") {
+      contador = h("span", { class: "contador" }, `${atual.length}/${MAX_DESCRICAO}`);
+      ctl.addEventListener("input", () => { contador.textContent = `${ctl.value.length}/${MAX_DESCRICAO}`; });
+    }
+
     return h("div", { class: "prop-campo", onmouseenter: descrever },
       h("div", { class: "campo" },
-        h("label", { class: p.obrigatorio ? "prop-obrig" : "" }, p.rotulo),
+        h("label", { class: p.obrigatorio ? "prop-obrig" : "" }, p.rotulo, contador),
         extra ? h("div", { class: "linha-campo" }, ctl, extra) : ctl,
         erro));
   }
