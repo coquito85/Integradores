@@ -48,9 +48,9 @@ namespace ExecutorService.Executores
         public static RegistroExecutores Padrao() => new RegistroExecutores()
             .Registrar(new MouseExecutor())
             .Registrar(new TecladoExecutor())
-            .Registrar(new FluxoBasicoExecutor())           
-            .Registrar(new LacoExecutor());
+            .Registrar(new FluxoBasicoExecutor())
+            .Registrar(new LacoExecutor())          
+            .Registrar(new VariavelExecutor())
+            .Registrar(new VisaoExecutor());
     }
-
-
 }

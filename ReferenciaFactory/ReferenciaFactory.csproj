@@ -12,6 +12,8 @@
 	<ItemGroup>
 		<PackageReference Include="AutoItX.NetCore" Version="3.3.16.1" />
 		<PackageReference Include="Microsoft.ML" Version="6.0.0" />
+		<PackageReference Include="Sdcb.PaddleOCR" Version="3.3.1" />
+		<PackageReference Include="Sdcb.PaddleOCR.Models.Local" Version="3.3.1" />
 		<PackageReference Include="System.Data.OleDb" Version="11.0.0" />
 	</ItemGroup>
 

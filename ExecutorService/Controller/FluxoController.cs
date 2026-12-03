@@ -1,4 +1,4 @@
-﻿using AutoIt;
+﻿
 using ExecutorService.Acoes;
 using ExecutorService.Engine;
 using ExecutorService.Executores;

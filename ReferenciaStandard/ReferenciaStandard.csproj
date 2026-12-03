@@ -28,7 +28,9 @@
 		<PackageReference Include="Microsoft.CSharp" Version="4.7.0" />
 		<PackageReference Include="Microsoft.NETCore.Platforms" Version="7.0.4" />
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-		<PackageReference Include="System.Text.Json" Version="10.0.0" />
+		<PackageReference Include="OpenCvSharp4" Version="4.14.0.20261127" />
+		<PackageReference Include="OpenCvSharp4.Extensions" Version="4.14.0.20261127" />
+		<PackageReference Include="System.Text.Json" Version="11.0.0" />
 	</ItemGroup>
 
 </Project>
