@@ -7,6 +7,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 using ExecutorService.Tema;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace OrionAutomator.App
 {
@@ -26,6 +27,21 @@ namespace OrionAutomator.App
         private readonly ServicoCaptura _captura = new();
 
         private bool _sujo;
+
+        private const int GWL_EXSTYLE = -20;
+        private const int WS_EX_NOACTIVATE = 0x08000000;
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+        private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+        private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        private volatile bool _pip;
+        private Rectangle _limitesAntesPip;
+        private FormWindowState _estadoAntesPip;
+        private Size _minimoAntesPip;
+        private bool _topoAntesPip;
 
         public ShellForm()
         {
@@ -111,6 +127,7 @@ namespace OrionAutomator.App
             // captura de imagem (cards Localizar/Clicar/Aguardar imagem) e pre-visualizacao https://previa.orion/?p=CAMINHO
             core.AddHostObjectToScript("orionCaptura", new PonteCapturaImagem(this));
             PreviaImagemWeb.Ligar(core);
+            core.AddHostObjectToScript("orionJanela", new PonteJanela(ModoPip));
 
             core.Navigate(Hospedagem.UrlInicial);
         }
@@ -171,6 +188,7 @@ namespace OrionAutomator.App
             _execucao.Log += m => _ponte.Emitir("execucao.log", new { mensagem = m, hora = DateTime.Now.ToString("HH:mm:ss") });
             _execucao.NoAlterado += n => _ponte.Emitir("execucao.no", new { id = n.Id, estado = n.Estado.ToString().ToLowerInvariant() });
             _execucao.EstadoMudou += () => _ponte.Emitir("execucao.estado", new { emExecucao = _execucao.EmExecucao, pausado = _execucao.Pausado });
+            _execucao.EstadoMudou += () => { if (_pip && !_execucao.EmExecucao) ModoPip(false); };
         }
 
         private void OnTemaAlterado(object? sender, EventArgs e)
@@ -189,6 +207,54 @@ namespace OrionAutomator.App
         }
 
         private void OnAgendamentoAtualizado(string caminho) => _ponte.Emitir("agenda.atualizada", new { caminho });
+
+        // ══ Picture in Picture ═══════════════════════════════════════════════
+        private void ModoPip(bool ativo)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke(new Action(() => ModoPip(ativo))); return; }
+            if (ativo == _pip) return;
+            if (ativo && !_execucao.EmExecucao) return;
+
+            if (ativo) EntrarPip(); else SairPip();
+        }
+
+        private void EntrarPip()
+        {
+            _estadoAntesPip = WindowState;
+            _limitesAntesPip = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            _minimoAntesPip = MinimumSize;
+            _topoAntesPip = TopMost;
+
+            var area = Screen.FromRectangle(_limitesAntesPip).WorkingArea;
+            var tamanho = LogicalToDeviceUnits(new Size(420, 340));
+            int margem = LogicalToDeviceUnits(16);
+
+            if (WindowState != FormWindowState.Normal) WindowState = FormWindowState.Normal;
+            MinimumSize = Size.Empty;
+            Bounds = new Rectangle(area.Right - tamanho.Width - margem, area.Bottom - tamanho.Height - margem, tamanho.Width, tamanho.Height);
+            TopMost = true;
+            SemFoco(true);
+            _pip = true;
+        }
+
+        private void SairPip()
+        {
+            _pip = false;
+            SemFoco(false);
+            TopMost = _topoAntesPip;
+            MinimumSize = _minimoAntesPip;
+            Bounds = _limitesAntesPip;
+            if (_estadoAntesPip == FormWindowState.Maximized) WindowState = FormWindowState.Maximized;
+            Activate();
+        }
+
+        private void SemFoco(bool ativo)
+        {
+            if (!IsHandleCreated) return;
+            int estilo = GetWindowLong(Handle, GWL_EXSTYLE);
+            SetWindowLong(Handle, GWL_EXSTYLE, ativo ? estilo | WS_EX_NOACTIVATE : estilo & ~WS_EX_NOACTIVATE);
+        }
 
         // ══ Janela nativa ════════════════════════════════════════════════════
         private void AplicarCoresNativas()

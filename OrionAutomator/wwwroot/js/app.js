@@ -5,6 +5,7 @@ import { aplicarTema } from "./tema.js";
 import { h, trocar, iniciais } from "./util.js";
 import { icone } from "./icones.js";
 import { falhou, toast } from "./ui.js";
+import { iniciarPip } from "./pip.js";
 
 import fluxos from "./paginas/fluxos.js";
 import editor from "./paginas/editor.js";
@@ -96,7 +97,7 @@ function aplicarLateral(recolhida, gravar = true) {
 }
 
 function iniciarLateral() {
-    if (!document.getElementById("lateral-alterna")) { console.warn("#lateral-alterna ausente no index.html"); app.lateral = { recolher() {}, expandir() {}, alternar() {} }; return; }
+    if (!document.getElementById("lateral-alterna")) { console.warn("#lateral-alterna ausente no index.html"); app.lateral = { recolher() { }, expandir() { }, alternar() { } }; return; }
     document.getElementById("lateral-alterna").append(icone("painelEsq", 19));
     aplicarLateral(lateralRecolhida(), false);
     const alternar = () => aplicarLateral(!document.getElementById("app").classList.contains("lateral-recolhida"));
@@ -121,6 +122,7 @@ async function boot() {
     document.getElementById("marca-icone").append(icone("orbita", 22));
     document.getElementById("conta-card").addEventListener("click", () => navegar("conta"));
     desenharNav(); desenharConta(); desenharAviso();
+    iniciarPip();
 
     // eventos do C#
     ouvir("tema.alterado", async (t) => {
