@@ -97,6 +97,10 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
       }
     }
     ctl.addEventListener("focus", descrever);
+    if (p.nome.toLowerCase() === "posvar" && ctl.tagName === "INPUT") {   // o motor ja envolve o nome em {{ }}: digitar so o nome
+      ctl.placeholder = "nome da variável, sem chaves (ex.: posBotao)";
+      ctl.title = "Digite só o nome (sem {{ }}). A variável precisa conter a posição no formato X,Y.";
+    }
     checar(ctl);
 
     // "Descricao do card": limite de 20 caracteres com contador

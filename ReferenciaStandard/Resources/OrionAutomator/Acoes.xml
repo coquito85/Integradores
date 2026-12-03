@@ -67,19 +67,19 @@
 			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
 						 descricao="Parte do título da janela a ativar antes de arrastar. Vazio = não troca de janela."/>
 
-			<Propriedade nome="DeX" rotulo="De X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Origem"
+			<Propriedade nome="DeX" rotulo="Origem De X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
 						 descricao="Coordenada horizontal onde o arrasto começa."/>
-			<Propriedade nome="DeY" rotulo="De Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Origem"
+			<Propriedade nome="DeY" rotulo="Origem De Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
 						 descricao="Coordenada vertical onde o arrasto começa."/>
 
-			<Propriedade nome="ParaX" rotulo="Para X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Destino"
+			<Propriedade nome="ParaX" rotulo="Destino Para X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
 						 descricao="Coordenada horizontal onde o botão é solto."/>
-			<Propriedade nome="ParaY" rotulo="Para Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Destino"
+			<Propriedade nome="ParaY" rotulo="Destino Para Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
 						 descricao="Coordenada vertical onde o botão é solto."/>
-			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="5" min="1" max="100" categoria="3 - Destino"
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="5" min="1" max="100" categoria="2 - Ação/Posição"
 						 descricao="Velocidade do arrasto: 1 = mais rápido, 100 = mais lento."/>
 
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
@@ -136,19 +136,19 @@
 			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
 						 descricao="Parte do título da janela a ativar antes de selecionar. Vazio = não troca de janela."/>
 
-			<Propriedade nome="DeX" rotulo="De X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Início da seleção"
+			<Propriedade nome="DeX" rotulo="Início De X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
 						 descricao="Coordenada horizontal do início do texto."/>
-			<Propriedade nome="DeY" rotulo="De Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Início da seleção"
+			<Propriedade nome="DeY" rotulo="Início De Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
 						 descricao="Coordenada vertical do início do texto."/>
 
-			<Propriedade nome="AteX" rotulo="Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Fim da seleção"
+			<Propriedade nome="AteX" rotulo="Fim Até X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
 						 descricao="Coordenada horizontal do fim do texto."/>
-			<Propriedade nome="AteY" rotulo="Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Fim da seleção"
+			<Propriedade nome="AteY" rotulo="Fim Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
 						 descricao="Coordenada vertical do fim do texto."/>
-			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="5" min="1" max="100" categoria="3 - Fim da seleção"
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="5" min="1" max="100" categoria="2 - Ação/Posição"
 						 descricao="Velocidade do arrasto: 1 = mais rápido, 100 = mais lento."/>
 
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
