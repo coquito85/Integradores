@@ -264,9 +264,11 @@ namespace ExecutorService.Acoes
             var ct = _cts.Token;
             var ctx = new ContextoExecucao(autoIt, m => Log?.Invoke(m));
 
-            // Esc (fisico, em qualquer janela) interrompe o fluxo. Sem log aqui: o callback roda fora da thread da tela;
-            // a mensagem "interrompida pelo usuario" sai no catch abaixo.
-            using var atalhoEsc = new AtalhoGlobalEsc(Parar);
+            // Atalhos globais durante a execucao (como no original): Esc/F7 = parar, F6 = pausar/retomar.
+            Action pausarOuRetomar = () => { if (_pausado) Retomar(); else Pausar(); };
+            GlobalHook.StopRequested += Parar;
+            GlobalHook.PauseRequested += pausarOuRetomar;
+            GlobalHook.Install();
 
             foreach (var n in modelo.Nos) { n.Estado = EstadoNo.Normal; NoAlterado?.Invoke(n); }
             EstadoMudou?.Invoke();
@@ -330,6 +332,9 @@ namespace ExecutorService.Acoes
             catch (Exception ex) { Log?.Invoke($"❌ Erro: {ex.Message}"); }
             finally
             {
+                GlobalHook.StopRequested -= Parar;
+                GlobalHook.PauseRequested -= pausarOuRetomar;
+                GlobalHook.Uninstall();
                 EmExecucao = false;
                 _pausado = false;
                 _cts?.Dispose();

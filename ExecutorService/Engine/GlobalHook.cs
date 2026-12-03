@@ -17,7 +17,8 @@
                 CaptureKeyboard = true,
                 CaptureScroll = false,
                 TrackWindowFocus = false,
-                DetectPauses = false
+                DetectPauses = false,
+                IgnoreInjected = true   // Esc/F6/F7 enviados pelo proprio fluxo (AutoIt) nao contam; so o teclado fisico
             };
 
             _hook.EventCaptured += OnEvent;

@@ -121,6 +121,8 @@ namespace ExecutorService.Engine
         public bool CaptureScroll { get; set; } = false;
         public bool DetectPauses { get; set; } = true;
         public bool TrackWindowFocus { get; set; } = true;
+        /// <summary>Ignora teclas sinteticas (SendInput/AutoIt). Padrao false: o gravador continua vendo tudo.</summary>
+        public bool IgnoreInjected { get; set; } = false;
 
         public GlobalInputHook()
         {
@@ -229,6 +231,7 @@ namespace ExecutorService.Engine
                     if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
                     {
                         var kb = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+                        if (IgnoreInjected && (kb.flags & 0x10) != 0) goto done;   // LLKHF_INJECTED
                         var key = (Keys)kb.vkCode;
 
                         bool ctrl = (Control.ModifierKeys & Keys.Control) != 0;
@@ -240,8 +243,8 @@ namespace ExecutorService.Engine
                             key == Keys.LShiftKey || key == Keys.RShiftKey)
                             goto done;
 
-                      
-   
+
+
                         string keyChar = GetKeyChar(kb.vkCode, kb.scanCode);
 
                         CheckWindowFocus();
