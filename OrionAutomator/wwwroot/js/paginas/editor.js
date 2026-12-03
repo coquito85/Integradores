@@ -4,11 +4,11 @@ import { chamar, ouvir } from "../bridge.js";
 import { app, permitido, onApp } from "../estado.js";
 import { h, limitar, uuid } from "../util.js";
 import { icone } from "../icones.js";
-import { toast, falhou, confirmar, menu } from "../ui.js";
+import { toast, falhou, confirmar, menu, escolherTipoFluxo } from "../ui.js";
 import { Canvas, temAreaTransf } from "../editor/canvas.js";
 import { criarCatalogo } from "../editor/catalogo.js";
 import { criarPropriedades } from "../editor/propriedades.js";
-import { novoFluxo, normalizar, serializar, totalConexoes, problemas, tituloNo, ehInicio, ehIgnorado, temPausa } from "../editor/modelo.js";
+import { TIPOS_FLUXO, tipoDe, novoFluxo, normalizar, serializar, totalConexoes, problemas, tituloNo, ehInicio, ehIgnorado, temPausa } from "../editor/modelo.js";
 
 const pref = (k, p) => { try { return Number(localStorage.getItem("orion." + k)) || p; } catch { return p; } };
 const gravarPref = (k, v) => { try { localStorage.setItem("orion." + k, String(Math.round(v))); } catch { /* sem storage */ } };
@@ -53,8 +53,12 @@ export default {
     const bMais = btn("zoomMais", "", () => canvas.zoomMais(), { soIcone: true, dica: "Aumentar zoom" });
     const lblZoom = h("button", { class: "ed-zoom btn fantasma pequeno", title: "Zoom 100%", onclick: () => canvas.zoom100() }, "100%");
 
+    // Tipo do fluxo: Assistida (RPA) x Não assistida (botao compacto que abre um menu)
+    const bTipo = h("button", { type: "button", class: "btn pequeno ed-tipo", "aria-haspopup": "menu",
+      onclick: () => { const r = bTipo.getBoundingClientRect(); menuTipo(r.left, r.bottom + 4); } });
+
     const barra = h("div", { class: "ed-barra", role: "toolbar", "aria-label": "Ferramentas do editor" },
-      nome, marcaSujo, h("span", { class: "sep" }),
+      nome, marcaSujo, bTipo, h("span", { class: "sep" }),
       bNovo, bAbrir, bSalvar, bSalvarComo, h("span", { class: "sep" }),
       bExec, bPausa, bParar, h("span", { class: "sep" }),
       bOrg, h("span", { class: "ed-espaco" }), bAjustar, bMenos, lblZoom, bMais);
@@ -241,16 +245,41 @@ export default {
       bPausa.replaceChildren(icone(exec.pausado ? "play" : "pausa", 16), exec.pausado ? "Retomar" : "Pausar");
       bOrg.disabled = !nos || !temFluxo;
       nome.disabled = !nos || !temFluxo;
+      bTipo.disabled = !nos || !temFluxo;
+      bTipo.classList.toggle("oculto", !temFluxo);
+      if (temFluxo) {
+        const t = tipoDe(fluxo);
+        bTipo.title = `Tipo do fluxo: ${t.rotulo}. ${t.descricao}`;
+        bTipo.replaceChildren(icone(t.icone, 15), h("span", { class: "rot" }, t.rotulo), icone("chevron", 14));
+        bTipo.setAttribute("aria-label", `Tipo do fluxo: ${t.rotulo}`);
+      }
       dica.classList.toggle("oculto", temFluxo);
       canvas.host.classList.toggle("sem-fluxo", !temFluxo);
       desenharAbas();
     }
 
     // ── Abrir / novo / salvar ──────────────────────────────────────────────
+    function menuTipo(x, y) {
+      menu(x, y, [
+        { cabecalho: "Tipo do fluxo" },
+        ...TIPOS_FLUXO.map((t) => ({ texto: t.rotulo + (t.id === fluxo?.tipo ? "  ✓" : ""), icone: t.icone, dica: t.descricao, aoClicar: () => definirTipo(t.id) })),
+      ]);
+    }
+
+    function definirTipo(id) {
+      if (!fluxo || ro() || fluxo.tipo === id) return;
+      fluxo.tipo = id;
+      marcarSujo();
+      atualizarStatus();
+      log(`Tipo do fluxo alterado para ${tipoDe(id).rotulo}.`, "");
+    }
+
     async function novo() {
       if (ro()) return;
+      const tipo = await escolherTipoFluxo(fluxo?.tipo);
+      if (!tipo) return;   // cancelou
       try { await chamar("fluxos.novo"); } catch (e) { return falhou(e); }
-      novaAba(novoFluxo(cat(), nomeLivre("Novo fluxo")));
+      novaAba(novoFluxo(cat(), nomeLivre("Novo fluxo"), tipo));
     }
 
     /** Abre em uma aba nova (ou ativa a aba que ja tem esse arquivo). Uma aba "virgem" (novo e intacto) e reaproveitada. */
@@ -308,6 +337,7 @@ export default {
       }
 
       canvas.limparEstados();
+      log(`Tipo: ${tipoDe(fluxo).rotulo}`, "");
       abaExec = ativa;
       try { await chamar("execucao.iniciar", { fluxo: serializar(fluxo), inicioId }); } catch (e) { falhou(e); }
     }

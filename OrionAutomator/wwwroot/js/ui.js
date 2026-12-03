@@ -1,6 +1,7 @@
 // Pecas de interface compartilhadas: toast, modal de confirmacao, menu de contexto.
 import { h } from "./util.js";
 import { icone } from "./icones.js";
+import { TIPOS_FLUXO, TIPO_PADRAO } from "./editor/modelo.js";
 
 // ── Toast ─────────────────────────────────────────────────────────────────────
 const ICONE_TOAST = { ok: "ok", erro: "alerta", aviso: "alerta", info: "info" };
@@ -46,6 +47,43 @@ export function confirmar({ titulo, mensagem, ok = "Confirmar", cancelar = "Canc
     raiz.append(veu);
     document.addEventListener("keydown", tecla, true);
     (perigo && bCancelar ? bCancelar : bOk).focus();
+  });
+}
+
+// ── Escolha do tipo de fluxo ──────────────────────────────────────────────────
+/** escolherTipoFluxo(atual?) → Promise<"assistida" | "naoAssistida" | null> (null = cancelou) */
+export function escolherTipoFluxo(atual = TIPO_PADRAO) {
+  return new Promise((resolve) => {
+    const raiz = document.getElementById("modal-root");
+    const anterior = document.activeElement;
+    let escolhido = atual;
+
+    const fechar = (v) => { veu.remove(); document.removeEventListener("keydown", tecla, true); anterior?.focus?.(); resolve(v); };
+    const tecla = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(null); }
+      else if (e.key === "Enter" && !e.target.closest?.(".opcao-tipo")) { e.preventDefault(); e.stopPropagation(); fechar(escolhido); }
+    };
+
+    const opcoes = TIPOS_FLUXO.map((t) => h("button", {
+      type: "button", class: "opcao-tipo", role: "radio", "aria-checked": String(t.id === escolhido), "data-tipo": t.id,
+      onclick: () => { escolhido = t.id; opcoes.forEach((o) => o.setAttribute("aria-checked", String(o.dataset.tipo === escolhido))); },
+      ondblclick: () => fechar(t.id),
+    },
+      h("span", { class: "opcao-tipo-icone" }, icone(t.icone, 22)),
+      h("span", { class: "opcao-tipo-texto" }, h("b", null, t.rotulo), h("span", null, t.descricao))));
+
+    const veu = h("div", { class: "veu", onmousedown: (e) => { if (e.target === veu) fechar(null); } },
+      h("div", { class: "modal modal-tipo", role: "dialog", "aria-modal": "true", "aria-label": "Tipo do fluxo" },
+        h("h2", null, "Qual o tipo do fluxo?"),
+        h("p", null, "Você pode mudar isso depois, na barra do editor."),
+        h("div", { class: "opcoes-tipo", role: "radiogroup", "aria-label": "Tipo do fluxo" }, opcoes),
+        h("div", { class: "rodape" },
+          h("button", { class: "btn", onclick: () => fechar(null) }, "Cancelar"),
+          h("button", { class: "btn primario", onclick: () => fechar(escolhido) }, "Criar fluxo"))));
+
+    raiz.append(veu);
+    document.addEventListener("keydown", tecla, true);
+    opcoes.find((o) => o.dataset.tipo === escolhido)?.focus();
   });
 }
 

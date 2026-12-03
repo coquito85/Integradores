@@ -82,3 +82,21 @@ input[type="date"].entrada, input[type="time"].entrada { padding: 0 8px; color-s
 .vazio svg { color: var(--texto-desabilitado); }
 .vazio b { color: var(--texto); font-size: 15px; }
 kbd { font-family: var(--fonte-mono); font-size: 11px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--borda); background: var(--superficie-alt); color: var(--texto-secundario); }
+
+/* ── Tipo do fluxo (Assistida RPA / Não assistida) ────────────────────────── */
+.selo.tipo { height: 20px; padding: 0 8px; font-size: 11.5px; font-weight: 600; flex: none; }
+.selo.tipo.assistida { color: var(--primaria); border-color: color-mix(in srgb, var(--primaria) 45%, transparent); background: var(--primaria-suave); }
+.selo.tipo.naoAssistida { color: var(--texto-secundario); }
+.dica-tipo { font-size: 12px; color: var(--texto-secundario); line-height: 1.4; }
+
+/* dialogo "Qual o tipo do fluxo?" */
+.modal-tipo { width: min(520px, calc(100vw - 32px)); }
+.opcoes-tipo { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 4px; }
+.opcao-tipo { display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 14px; border-radius: var(--raio-card); border: 1px solid var(--borda); background: var(--superficie-alt); transition: border-color .12s, background .12s; }
+.opcao-tipo:hover { border-color: color-mix(in srgb, var(--primaria) 55%, transparent); }
+.opcao-tipo[aria-checked="true"] { border-color: var(--primaria); background: var(--primaria-suave); box-shadow: 0 0 0 1px var(--primaria); }
+.opcao-tipo-icone { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--superficie); color: var(--primaria); border: 1px solid var(--borda); }
+.opcao-tipo[aria-checked="true"] .opcao-tipo-icone { background: var(--primaria); color: var(--texto-sobre-primaria); border-color: var(--primaria); }
+.opcao-tipo-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.opcao-tipo-texto b { font-size: 14px; }
+.opcao-tipo-texto span { font-size: 12.5px; color: var(--texto-secundario); line-height: 1.4; }

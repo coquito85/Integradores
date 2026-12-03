@@ -3,6 +3,7 @@ import { chamar, ouvir } from "../bridge.js";
 import { app, permitido, onApp } from "../estado.js";
 import { h, trocar, fmtData, fmtHora, fmtDataHora, fmtDuracao, paraData } from "../util.js";
 import { icone } from "../icones.js";
+import { tipoDe } from "../editor/modelo.js";
 import { toast, falhou, confirmar, menu } from "../ui.js";
 
 // ── Textos das linhas do cartao (porta de TextoAgenda/TextoUltima do WinForms) ──
@@ -102,7 +103,9 @@ export default {
       },
         h("div", { class: "fluxo-icone" }, icone("fluxo", 20)),
         h("div", { class: "fluxo-info" },
-          h("div", { class: "nome", title: f.nome }, f.nome),
+          h("div", { class: "nome-linha" },
+            h("div", { class: "nome", title: f.nome }, f.nome),
+            h("span", { class: `selo tipo ${tipoDe(f).id}`, title: tipoDe(f).descricao }, icone(tipoDe(f).icone, 12), tipoDe(f).curto)),
           h("div", { class: "pasta", title: f.pasta }, h("bdi", null, f.pasta)),
           meta1, meta2),
         h("div", { class: "fluxo-acoes" },
@@ -130,7 +133,7 @@ export default {
 
     // ── Acoes ──────────────────────────────────────────────────────────────
     async function novo() {
-      try { await chamar("fluxos.novo"); await app.editor.novo(); } catch (e) { falhou(e); }
+      try { await app.editor.novo(); } catch (e) { falhou(e); }   // o editor pergunta o tipo e chama "fluxos.novo"
     }
 
     async function abrirArquivo() {
@@ -152,9 +155,12 @@ export default {
 
     async function executar(f) {
       if (!f.existe) return toast("Arquivo não encontrado:\n" + f.caminho, "aviso");
+      const assistida = tipoDe(f).id === "assistida";
       const ok = await confirmar({
         titulo: `Executar "${f.nome}"?`,
-        mensagem: "O Orion vai assumir o mouse e o teclado para executar este fluxo. Deixe a tela de destino visível. Para interromper, use Parar (Shift+F5) no editor.",
+        mensagem: assistida
+          ? "Fluxo assistido (RPA): o Orion vai assumir o mouse e o teclado para executar este fluxo. Deixe a tela de destino visível. Para interromper, use Parar (Shift+F5) no editor."
+          : "Fluxo não assistido: ele será executado sozinho, sem interação do usuário. Para interromper, use Parar (Shift+F5) no editor.",
         ok: "Executar",
       });
       if (!ok) return;
@@ -220,6 +226,10 @@ export default {
       trocar(colunaAgenda,
         h("h2", null, icone("calendario", 18), "Agendamento"),
         h("div", { class: "alvo", title: f.caminho }, f.nome),
+        h("div", { class: `selo tipo ${tipoDe(f).id}`, title: tipoDe(f).descricao }, icone(tipoDe(f).icone, 12), tipoDe(f).rotulo),
+        tipoDe(f).id === "assistida"
+          ? h("div", { class: "dica-tipo" }, "Fluxo assistido: o usuário precisa estar presente no horário agendado.")
+          : null,
         h("div", { class: "campo" }, h("label", null, "Data"), data),
         h("div", { class: "linha2" },
           h("div", { class: "campo" }, h("label", null, "Hora inicial"), ini),

@@ -18,6 +18,8 @@
 .fluxo-info .nome { font-weight: 700; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fluxo-card[aria-selected="true"] .nome { color: var(--primaria); }
 .fluxo-card.ausente .nome { color: var(--perigo); }
+.fluxo-info .nome-linha { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fluxo-info .nome-linha .nome { min-width: 0; }
 .fluxo-info .pasta { font-size: 12px; color: var(--texto-secundario); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
 .fluxo-info .meta { font-size: 12px; color: var(--texto-secundario); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fluxo-info .meta.erro { color: var(--perigo); }

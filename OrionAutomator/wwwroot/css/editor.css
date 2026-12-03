@@ -23,6 +23,10 @@
         background: var(--borda);
     }
 
+.ed-tipo { flex: none; color: var(--primaria); }
+/* janela estreita: so o icone do tipo (o texto continua no tooltip) para a barra nao estourar */
+@media (max-width: 1500px) { .ed-tipo .rot { display: none; } .ed-tipo { padding: 0 9px; } }
+
 .ed-nome {
     background: transparent;
     border: 1px solid transparent;
@@ -32,7 +36,9 @@
     font-size: 15px;
     color: var(--texto);
     padding: 5px 9px;
+    flex: 0 1 240px;
     width: 240px;
+    min-width: 110px;
     max-width: 28vw;
 }
 

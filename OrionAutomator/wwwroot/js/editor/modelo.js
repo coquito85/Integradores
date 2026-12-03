@@ -22,8 +22,23 @@ export function novoNo(def, x, y) {
     return { id: uuid(), acao: def.id, x, y, proximos: [], valores, estado: "normal" };
 }
 
-export function novoFluxo(cat, nome = "Novo fluxo") {
-    const f = { nome, caminho: null, nos: [] };
+// ── Tipo do fluxo ───────────────────────────────────────────────────────────────
+// "assistida"    = RPA assistida: roda com o usuario presente (assume mouse/teclado, ele acompanha e pode intervir).
+// "naoAssistida" = roda sozinha, sem ninguem na frente (ideal para agendamento).
+// Arquivos antigos (.uax sem "tipo") sao tratados como assistidos: e o que eles ja faziam.
+export const TIPOS_FLUXO = [
+    { id: "assistida", rotulo: "Assistida (RPA)", curto: "Assistida", icone: "usuario",
+      descricao: "O usuário acompanha a execução. O Orion assume o mouse e o teclado e o fluxo pode ser interrompido a qualquer momento." },
+    { id: "naoAssistida", rotulo: "Não assistida", curto: "Não assistida", icone: "robo",
+      descricao: "Executa sozinho, sem interação do usuário. Indicado para fluxos agendados que rodam em segundo plano." },
+];
+export const TIPO_PADRAO = "assistida";
+export const tipoValido = (t) => TIPOS_FLUXO.some((x) => x.id === t);
+/** Definicao do tipo (cai no padrao se vier vazio/desconhecido). */
+export const tipoDe = (t) => TIPOS_FLUXO.find((x) => x.id === (typeof t === "object" ? t?.tipo : t)) ?? TIPOS_FLUXO[0];
+
+export function novoFluxo(cat, nome = "Novo fluxo", tipo = TIPO_PADRAO) {
+    const f = { nome, caminho: null, tipo: tipoValido(tipo) ? tipo : TIPO_PADRAO, nos: [] };
     const def = cat.porExecutor("fluxo.inicio");
     if (def) f.nos.push(novoNo(def, 40, 40));
     return f;
@@ -31,6 +46,7 @@ export function novoFluxo(cat, nome = "Novo fluxo") {
 
 /** Arruma um fluxo vindo do C#: chaves de valores na grafia do catalogo e estado inicial. */
 export function normalizar(fluxo, cat) {
+    fluxo.tipo = tipoValido(fluxo.tipo) ? fluxo.tipo : TIPO_PADRAO;
     for (const no of fluxo.nos) {
         no.estado = "normal";
         const def = cat.buscar(no.acao);
@@ -55,6 +71,7 @@ export function serializar(fluxo) {
     return {
         nome: fluxo.nome,
         caminho: fluxo.caminho ?? null,
+        tipo: tipoValido(fluxo.tipo) ? fluxo.tipo : TIPO_PADRAO,
         nos: fluxo.nos.map((n) => ({ id: n.id, acao: n.acao, x: Math.round(n.x), y: Math.round(n.y), proximo: n.proximos[0] ?? null, proximos: [...n.proximos], valores: { ...n.valores } })),
     };
 }

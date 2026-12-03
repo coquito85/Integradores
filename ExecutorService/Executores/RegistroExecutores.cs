@@ -49,8 +49,9 @@ namespace ExecutorService.Executores
             .Registrar(new MouseExecutor())
             .Registrar(new TecladoExecutor())
             .Registrar(new FluxoBasicoExecutor())
-            .Registrar(new LacoExecutor())          
+            .Registrar(new LacoExecutor())
             .Registrar(new VariavelExecutor())
-            .Registrar(new VisaoExecutor());
+            .Registrar(new VisaoExecutor())
+            .Registrar(new JanelaExecutor());
     }
 }

@@ -84,6 +84,7 @@ const regras = () => ({
 const no = (id, acao, x, y, proximo, valores = {}) => ({ id, acao, x, y, proximo, valores });
 const fluxoExemplo = (caminho) => ({
     nome: caminho.split(/[\\/]/).pop().replace(/\.uax$/, ""), caminho,
+    tipo: recentes.find((x) => x.caminho === caminho)?.tipo ?? "assistida",
     nos: [
         no("a1", "inicio", 40, 40, "a2", { titulo: "" }),
         no("a2", "clique", 40, 144, "a3", { X: "640", Y: "360", botao: "Esquerdo", cliques: "1", velocidade: "10", emErro: "Parar" }),
@@ -97,9 +98,9 @@ const fluxoExemplo = (caminho) => ({
 const agora = Date.now(), min = 60000;
 const iso = (t) => new Date(t - new Date().getTimezoneOffset() * min).toISOString().slice(0, 19);
 let recentes = [
-    { caminho: "C:\\Fluxos\\Cadastro de clientes.uax", agenda: { ordem: 1, agendado: true, dataExecucao: iso(agora + 90 * min), dataFim: iso(agora + 100 * min), ultimoInicio: iso(agora - 26 * 60 * min), ultimoFim: iso(agora - 26 * 60 * min + 74000), duracaoSegundos: 74, ultimoStatus: "Sucesso", ultimoErro: false, ultimoDetalhe: "12 etapas", ignoradoEm: null } },
-    { caminho: "C:\\Fluxos\\Importar planilha.uax", agenda: { ordem: 2, agendado: false, dataExecucao: null, dataFim: null, ultimoInicio: iso(agora - 3 * 60 * min), ultimoFim: iso(agora - 3 * 60 * min + 31000), duracaoSegundos: 31, ultimoStatus: "Erro", ultimoErro: true, ultimoDetalhe: "Janela 'Excel' não encontrada", ignoradoEm: null } },
-    { caminho: "D:\\Backup\\Relatório mensal.uax", agenda: null },
+    { caminho: "C:\\Fluxos\\Cadastro de clientes.uax", tipo: "assistida", agenda: { ordem: 1, agendado: true, dataExecucao: iso(agora + 90 * min), dataFim: iso(agora + 100 * min), ultimoInicio: iso(agora - 26 * 60 * min), ultimoFim: iso(agora - 26 * 60 * min + 74000), duracaoSegundos: 74, ultimoStatus: "Sucesso", ultimoErro: false, ultimoDetalhe: "12 etapas", ignoradoEm: null } },
+    { caminho: "C:\\Fluxos\\Importar planilha.uax", tipo: "naoAssistida", agenda: { ordem: 2, agendado: false, dataExecucao: null, dataFim: null, ultimoInicio: iso(agora - 3 * 60 * min), ultimoFim: iso(agora - 3 * 60 * min + 31000), duracaoSegundos: 31, ultimoStatus: "Erro", ultimoErro: true, ultimoDetalhe: "Janela 'Excel' não encontrada", ignoradoEm: null } },
+    { caminho: "D:\\Backup\\Relatório mensal.uax", tipo: "naoAssistida", agenda: null },
 ].map((r) => ({ ...r, nome: r.caminho.split(/[\\/]/).pop().replace(/\.uax$/, ""), pasta: r.caminho.replace(/[\\/][^\\/]*$/, ""), existe: !r.caminho.startsWith("D:") }));
 
 let execTimer = null, pausado = false;
@@ -125,7 +126,7 @@ export function instalar(receber) {
         "fluxos.novo": () => null,
         "fluxos.escolher": () => ({ caminho: "C:\\Fluxos\\Cadastro de clientes.uax" }),
         "fluxos.abrir": ({ caminho }) => fluxoExemplo(caminho),
-        "fluxos.salvar": ({ fluxo, caminho }) => ({ caminho: caminho || `C:\\Fluxos\\${fluxo.nome}.uax`, nome: fluxo.nome }),
+        "fluxos.salvar": ({ fluxo, caminho }) => (recentes.forEach((x) => { if (x.caminho === caminho) x.tipo = fluxo.tipo; }), { caminho: caminho || `C:\\Fluxos\\${fluxo.nome}.uax`, nome: fluxo.nome }),
         "fluxos.remover": ({ caminho }) => { recentes = recentes.filter((r) => r.caminho !== caminho); return null; },
         "fluxos.agenda.obter": ({ caminho }) => {
             const r = recentes.find((x) => x.caminho === caminho), d = new Date(agora + 10 * min);
