@@ -451,8 +451,7 @@ namespace ExecutorService.Executores
 
             var w = janelas[i];
             ctx.Log($"  🪟 Janela #{janela}: [{w.ProcessName}] {w.WindowTitle} ({Handle(w.Handle)})");
-            BrowserUrlReader.ActivateWindow(w.Handle);
-            Thread.Sleep(250);
+            GarantirFoco(ctx, w.Handle);
 
             if (aba > 0)
             {
@@ -460,12 +459,31 @@ namespace ExecutorService.Executores
                 ctx.Log(ok ? $"  ✓ Aba {aba}: {detalhe}" : $"  ⚠ Aba {aba} não selecionada: {detalhe}");
                 if (!ok && Bool(no, "erroSeNaoEncontrar")) throw new Exception(detalhe);
                 Thread.Sleep(300);
-                BrowserUrlReader.ActivateWindow(w.Handle);
+                // a automação UIA (SelectTab) pode devolver o foco ao Orion: reativa e CONFIRMA que o navegador ficou na frente
+                GarantirFoco(ctx, w.Handle);
             }
 
             // a janela escolhida passa a ser a "janela do fluxo" (os cards de página agem nela, na aba ativa)
             ctx.Variaveis[ChaveHandle] = Handle(w.Handle);
             Guardar(no, ctx, "variavel", Handle(w.Handle));
+        }
+
+        /// <summary>
+        /// Traz a janela para a frente e confirma que ela realmente ficou ativa (o fluxo original usava AutoItX.WinActivate,
+        /// que é mais confiável que SetForegroundWindow sozinho). Sem isso, as teclas seguintes (Ctrl+L, Digitar...) vão para o Orion.
+        /// </summary>
+        private static void GarantirFoco(ContextoExecucao ctx, IntPtr hwnd)
+        {
+            BrowserUrlReader.ActivateWindow(hwnd);
+
+            bool ativa = false;
+            try { ativa = ctx.AutoIt.ActivateWindowAsync($"[HANDLE:{Handle(hwnd)}]").GetAwaiter().GetResult(); }
+            catch { /* cai para a conferência abaixo */ }
+
+            if (!ativa) ativa = GetForegroundWindow() == hwnd;
+            if (!ativa) ctx.Log("  ⚠ O navegador não ficou em primeiro plano; as teclas seguintes podem ir para outra janela.");
+
+            Thread.Sleep(250);
         }
 
         private static void UrlExterno(NoFluxo no, ContextoExecucao ctx, CancellationToken ct)
