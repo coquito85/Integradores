@@ -172,6 +172,20 @@ export function moverOrdem(de, paraId, dir) {
   return true;
 }
 
+// ── Referencias entre cartoes (valor DINAMICO) ─────────────────────────────────
+// Um valor pode ser "{no:<idDoCard>.<Propriedade>}" em vez de um literal: na execucao o C# troca pelo valor que o
+// card de origem produziu (ou, se ele nao produziu nada, pelo que esta configurado nele). Ver ReferenciasNo.cs.
+const RE_REF = /\{no:([0-9A-Za-z_]+)\.([A-Za-z_]\w*)\}/g;
+export const ehReferencia = (v) => !!lerReferencia(v);
+export const montarReferencia = (id, prop) => `{no:${id}.${prop}}`;
+export function lerReferencia(v) {
+  const m = /^\s*\{no:([0-9A-Za-z_]+)\.([A-Za-z_]\w*)\}\s*$/.exec(v ?? "");
+  return m ? { id: m[1], prop: m[2] } : null;
+}
+export const referenciasDe = (no) => Object.values(no.valores).flatMap((v) => [...String(v).matchAll(RE_REF)].map((m) => ({ id: m[1], prop: m[2] })));
+/** Ao colar um grupo: referencias a cards DO grupo passam a apontar para as copias; as demais continuam como estao. */
+export const remapearReferencias = (v, mapa) => String(v).replace(RE_REF, (t, id, p) => (mapa.has(id) ? `{no:${mapa.get(id)}.${p}}` : t));
+
 // ── Texto do cartao ─────────────────────────────────────────────────────────────
 export const tituloNo = (def, no) => valor(no, "titulo").trim() || def?.rotulo || no.acao;
 
@@ -198,12 +212,13 @@ export function paresCaptura(def) {
 }
 
 /** Troca {Prop} pelo valor. Bool verdadeiro vira "Rotulo+", falso vira vazio (ex.: Ctrl+Enter). */
-export function resumoNo(def, no) {
+export function resumoNo(def, no, nomeRef = () => "↪") {
   if (!def) return "ação desconhecida";
   if (!def.resumo) return "";
   return def.resumo.replace(/\{([A-Za-z_]\w*)\}/g, (_, nome) => {
     const p = def.propriedades.find((x) => x.nome.toLowerCase() === nome.toLowerCase());
-    const v = valor(no, nome);
+    const ref = lerReferencia(valor(no, nome));
+    const v = ref ? nomeRef(ref) : valor(no, nome);
     if (p?.tipo === "bool") return v.toLowerCase() === "true" ? p.rotulo + "+" : "";
     return v;
   }).trim();
@@ -214,6 +229,7 @@ export function validar(p, v) {
   v = v ?? "";
   if (p.obrigatorio && !v.trim()) return `'${p.rotulo}' é obrigatório.`;
   if (v.length === 0) return "";
+  if (ehReferencia(v)) return "";   // valor dinamico (outro card): e resolvido na execucao
   if (p.nome.toLowerCase() === "descricao" && v.length > MAX_DESCRICAO) return `'${p.rotulo}' aceita no máximo ${MAX_DESCRICAO} caracteres.`;
 
   const intervalo = (n) => {
@@ -239,6 +255,19 @@ export function validar(p, v) {
 }
 
 /** Problemas dos nos que o motor vai executar: [{no, titulo, mensagem}]. Lista vazia = pode rodar. */
+/** Ids dos cartoes dos quais "no" e alcancavel (executam antes dele). */
+function antecessores(f, no) {
+  const preds = new Map();
+  for (const n of f.nos) for (const id of n.proximos) (preds.get(id) ?? preds.set(id, []).get(id)).push(n.id);
+  const vistos = new Set(), pilha = [...(preds.get(no.id) ?? [])];
+  while (pilha.length) {
+    const id = pilha.pop();
+    if (vistos.has(id)) continue;
+    vistos.add(id); pilha.push(...(preds.get(id) ?? []));
+  }
+  return vistos;
+}
+
 export function problemas(f, cat, desde = null) {
   const lista = [];
   if (!desde && !inicioDe(f, cat)) return [{ no: null, titulo: "Fluxo", mensagem: "O fluxo não tem nó de Início." }];
@@ -249,6 +278,12 @@ export function problemas(f, cat, desde = null) {
     for (const p of def.propriedades) {
       const m = validar(p, valor(no, p.nome));
       if (m) lista.push({ no, titulo: tituloNo(def, no), mensagem: m });
+    }
+    for (const r of referenciasDe(no)) {   // posicao/valor vindo de outro card: o card precisa existir e executar ANTES
+      const origem = buscar(f, r.id);
+      if (!origem) lista.push({ no, titulo: tituloNo(def, no), mensagem: `Usa '${r.prop}' de um card que não existe mais (foi excluído?). Desvincule ou escolha outro card.` });
+      else if (origem === no || !antecessores(f, no).has(origem.id))
+        lista.push({ no, titulo: tituloNo(def, no), mensagem: `Usa '${r.prop}' de '${tituloNo(cat.buscar(origem.acao), origem)}', que não executa antes deste card.` });
     }
   }
   return lista;

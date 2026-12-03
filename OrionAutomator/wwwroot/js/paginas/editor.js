@@ -2,7 +2,7 @@
 // A instancia vive o tempo todo (so e escondida ao trocar de pagina): navegar nao perde o fluxo aberto nem a execucao.
 import { chamar, ouvir } from "../bridge.js";
 import { app, permitido, onApp } from "../estado.js";
-import { h, limitar } from "../util.js";
+import { h, limitar, uuid } from "../util.js";
 import { icone } from "../icones.js";
 import { toast, falhou, confirmar, menu } from "../ui.js";
 import { Canvas, temAreaTransf } from "../editor/canvas.js";
@@ -18,8 +18,12 @@ export default {
   persistente: true,
 
   montar(el) {
+    // Abas: cada aba e um fluxo aberto com seu proprio estado (alteracoes, pan/zoom, selecao, cores de execucao).
+    // "fluxo" sempre aponta para o fluxo da aba ativa; o resto do arquivo trabalha so com ele.
+    const abas = [];
+    let ativa = null;      // aba ativa
+    let abaExec = null;    // aba que iniciou a execucao em andamento
     let fluxo = null;
-    let sujo = false;
     let exec = { emExecucao: false, pausado: false };
     let zoomAtual = 1;
 
@@ -33,9 +37,10 @@ export default {
 
     const nome = h("input", { class: "ed-nome", value: "", spellcheck: false, "aria-label": "Nome do fluxo", placeholder: "Nome do fluxo",
       oninput: (e) => { if (fluxo) { fluxo.nome = e.target.value; marcarSujo(); } } });
+    const abasEl = h("div", { class: "ed-abas", role: "tablist", "aria-label": "Fluxos abertos" });
     const marcaSujo = h("span", { class: "ed-sujo oculto", title: "Alterações não salvas" }, "●");
 
-    const bNovo = btn("mais", "Novo", () => novo(), { dica: "Novo fluxo" });
+    const bNovo = btn("mais", "Novo", () => novo(), { dica: "Novo fluxo em nova aba" });
     const bAbrir = btn("pasta", "Abrir", () => escolherEAbrir(), { dica: "Abrir fluxo (Ctrl+O)" });
     const bSalvar = btn("salvar", "Salvar", () => salvar(false), { dica: "Salvar (Ctrl+S)" });
     const bSalvarComo = btn("salvarComo", "", () => salvar(true), { soIcone: true, dica: "Salvar como… (Ctrl+Shift+S)" });
@@ -60,6 +65,8 @@ export default {
       catalogo: cat, somenteLeitura: ro,
       aoAlterar: (no) => { canvas.atualizarNo(no); marcarSujo(); },
       escolherCard: (opc) => canvas.escolherNo(opc),
+      buscarCard: (id) => fluxo?.nos.find((n) => n.id === id),
+      numeroCard: (id) => canvas.numeros.get(id),
     });
 
     const areaCanvas = h("div", { class: "canvas", "aria-label": "Canvas do fluxo" });
@@ -89,7 +96,7 @@ export default {
     const divV2 = h("div", { class: "divisor v", role: "separator", "aria-orientation": "vertical" });
     const divH = h("div", { class: "divisor h", role: "separator", "aria-orientation": "horizontal" });
 
-    const centro = h("div", { class: "ed-centro" }, areaCanvas, divH, painelLog);
+    const centro = h("div", { class: "ed-centro" }, abasEl, areaCanvas, divH, painelLog);
     const corpo = h("div", { class: "ed-corpo" }, catalogo.el, divV1, centro, divV2, props.el);
 
     const stEstado = h("span", { class: "estado" }, "● Pronto");
@@ -135,13 +142,86 @@ export default {
     }
 
     // ── Estado ─────────────────────────────────────────────────────────────
-    function marcarSujo(v = true) {
-      if (!fluxo) return;
-      sujo = v;
-      marcaSujo.classList.toggle("oculto", !sujo);
-      chamar("sistema.sujo", { sujo }).catch(() => {});
-      document.dispatchEvent(new CustomEvent("orion:editor-sujo", { detail: sujo }));
+    const algumaSuja = () => abas.some((t) => t.sujo);
+    /** A janela (C#) e o menu lateral precisam saber se QUALQUER aba tem alteracoes nao salvas. */
+    function notificarSujo() {
+      chamar("sistema.sujo", { sujo: algumaSuja() }).catch(() => {});
+      document.dispatchEvent(new CustomEvent("orion:editor-sujo", { detail: algumaSuja() }));
     }
+
+    function marcarSujo(v = true) {
+      if (!ativa) return;
+      ativa.sujo = v;
+      marcaSujo.classList.toggle("oculto", !v);
+      desenharAbas();
+      notificarSujo();
+    }
+
+    // ── Abas ───────────────────────────────────────────────────────────────
+    function desenharAbas() {
+      abasEl.replaceChildren(
+        ...abas.map((t) => h("div", {
+          class: `aba ${t === ativa ? "ativa" : ""} ${t === abaExec && exec.emExecucao ? "executando" : ""}`, role: "tab", "aria-selected": String(t === ativa),
+          title: t.fluxo.caminho ?? `${t.fluxo.nome} (não salvo)`,
+          onclick: () => ativarAba(t),
+          onauxclick: (e) => { if (e.button === 1) { e.preventDefault(); fechar(t); } },
+        },
+          h("span", { class: "aba-nome" }, t.fluxo.nome || "(sem nome)"),
+          t.sujo ? h("span", { class: "aba-sujo", title: "Alterações não salvas" }, "●") : null,
+          h("button", { class: "aba-fechar", type: "button", title: "Fechar (Ctrl+W)", "aria-label": `Fechar ${t.fluxo.nome}`,
+            onclick: (e) => { e.stopPropagation(); fechar(t); } }, icone("x", 12)))),
+        h("button", { class: "aba-nova", type: "button", title: "Novo fluxo em nova aba", "aria-label": "Novo fluxo", disabled: ro(), onclick: () => novo() }, icone("mais", 14)));
+      abasEl.querySelector(".aba.ativa")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+
+    /** Troca a aba mostrada (null = nenhuma aberta). Guarda o estado da que sai e restaura o da que entra. */
+    function ativarAba(tab) {
+      if (ativa && ativa !== tab) { ativa.vista = { ...canvas.vista }; ativa.estado = canvas.estado; ativa.sel = [...canvas.multi]; }
+      ativa = tab;
+      fluxo = tab?.fluxo ?? null;
+      canvas.limparEstados();
+      canvas.estado = tab?.estado ?? {};
+      canvas.selecionar(null);
+      canvas.render();
+      props.mostrar(null);
+      nome.value = fluxo?.nome ?? "";
+      marcaSujo.classList.toggle("oculto", !tab?.sujo);
+      if (tab?.vista) canvas.definirVista(tab.vista);
+      else if (tab) requestAnimationFrame(() => canvas.ajustarVista());
+      if (tab?.sel?.length) canvas.selecionarVarios(tab.sel);
+      atualizarStatus();
+    }
+
+    function novaAba(f) {
+      const tab = { id: uuid(), fluxo: f, sujo: false, vista: null, estado: {}, sel: [] };
+      abas.push(tab);
+      ativarAba(tab);
+      app.navegar("editor");
+      return tab;
+    }
+
+    async function fechar(tab) {
+      if (abaExec === tab && exec.emExecucao) return toast("Este fluxo está em execução. Pare-o antes de fechar a aba.", "aviso");
+      if (tab.sujo && !(await confirmar({ titulo: "Fechar fluxo?", mensagem: `O fluxo "${tab.fluxo.nome}" tem alterações não salvas. Deseja descartá-las?`, ok: "Descartar", perigo: true }))) return;
+      const i = abas.indexOf(tab);
+      if (i < 0) return;
+      abas.splice(i, 1);
+      if (abaExec === tab) abaExec = null;
+      if (ativa === tab) { ativa = null; ativarAba(abas[Math.min(i, abas.length - 1)] ?? null); }
+      else desenharAbas();
+      notificarSujo();
+    }
+
+    function proximaAba(passo) {
+      if (abas.length < 2 || !ativa) return;
+      ativarAba(abas[(abas.indexOf(ativa) + passo + abas.length) % abas.length]);
+    }
+
+    const mesmoCaminho = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+    const nomeLivre = (base) => {
+      const usados = new Set(abas.map((t) => t.fluxo.nome));
+      for (let n = 1; ; n++) { const c = n === 1 ? base : `${base} ${n}`; if (!usados.has(c)) return c; }
+    };
 
     function atualizarStatus() {
       const temFluxo = !!fluxo;
@@ -161,42 +241,27 @@ export default {
       nome.disabled = !nos || !temFluxo;
       dica.classList.toggle("oculto", temFluxo);
       canvas.host.classList.toggle("sem-fluxo", !temFluxo);
+      desenharAbas();
     }
 
     // ── Abrir / novo / salvar ──────────────────────────────────────────────
-    async function descartarOk() {
-      if (!sujo) return true;
-      return confirmar({ titulo: "Descartar alterações?", mensagem: `O fluxo "${fluxo?.nome ?? ""}" tem alterações não salvas. Deseja descartá-las?`, ok: "Descartar", perigo: true });
-    }
-
-    function carregar(f, { ajustar = true } = {}) {
-      fluxo = f;
-      nome.value = f.nome;
-      canvas.limparEstados();
-      canvas.selecionar(null);
-      canvas.render();
-      props.mostrar(null);
-      marcarSujo(false);
-      sujo = false; marcaSujo.classList.add("oculto");
-      atualizarStatus();
-      if (ajustar) requestAnimationFrame(() => canvas.ajustarVista());
-    }
-
     async function novo() {
       if (ro()) return;
       try { await chamar("fluxos.novo"); } catch (e) { return falhou(e); }
-      if (!(await descartarOk())) return;
-      carregar(novoFluxo(cat()));
-      logCorpo.replaceChildren();
-      app.navegar("editor");
+      novaAba(novoFluxo(cat(), nomeLivre("Novo fluxo")));
     }
 
+    /** Abre em uma aba nova (ou ativa a aba que ja tem esse arquivo). Uma aba "virgem" (novo e intacto) e reaproveitada. */
     async function abrir(dto, { executar: rodar = false } = {}) {
       if (ro()) return toast("Há uma execução em andamento. Pare-a antes de abrir outro fluxo.", "aviso");
-      if (!(await descartarOk())) return;
-      carregar(normalizar(dto, cat()));
-      logCorpo.replaceChildren();
-      app.navegar("editor");
+      const existente = abas.find((t) => mesmoCaminho(t.fluxo.caminho, dto.caminho));
+      if (existente) { ativarAba(existente); app.navegar("editor"); }
+      else {
+        const f = normalizar(dto, cat());
+        const virgem = ativa && !ativa.sujo && !ativa.fluxo.caminho && ativa.fluxo.nos.length <= 1;
+        if (virgem) { ativa.fluxo = f; ativa.vista = null; ativa.estado = {}; ativa.sel = []; const t = ativa; ativa = null; ativarAba(t); app.navegar("editor"); }
+        else novaAba(f);
+      }
       if (rodar) executar();
     }
 
@@ -216,7 +281,7 @@ export default {
         const r = await chamar("fluxos.salvar", { fluxo: serializar(fluxo), caminho: fluxo.caminho, salvarComo: !!como });
         if (!r.caminho) return false;   // cancelou o dialogo
         fluxo.caminho = r.caminho;
-        marcarSujo(false);
+        marcarSujo(false);   // (redesenha a aba: o titulo mostra o caminho)
         atualizarStatus();
         toast("Fluxo salvo.", "ok", 2200);
         return true;
@@ -238,6 +303,7 @@ export default {
       }
 
       canvas.limparEstados();
+      abaExec = ativa;
       try { await chamar("execucao.iniciar", { fluxo: serializar(fluxo), inicioId }); } catch (e) { falhou(e); }
     }
 
@@ -305,12 +371,15 @@ export default {
 
     const sair = [
       ouvir("execucao.log", (d) => log(d.mensagem, null, d.hora)),
-      ouvir("execucao.no", (d) => canvas.setEstado(d.id, d.estado)),
+      ouvir("execucao.no", (d) => {   // a execucao pode ser de outra aba que nao a mostrada: guarda o estado nela
+        if (!abaExec || abaExec === ativa) canvas.setEstado(d.id, d.estado); else abaExec.estado[d.id] = d.estado;
+      }),
       ouvir("execucao.estado", (d) => {
         const era = exec.emExecucao;
         exec = d;
         atualizarStatus();
         if (era && !d.emExecucao) props.mostrar(canvas.sel ? fluxo?.nos.find((n) => n.id === canvas.sel) : null);
+        desenharAbas();
       }),
       // catalogo novo (troca de tema muda as cores das acoes): redesenha tudo
       onApp("catalogo", () => { catalogo.atualizar(); canvas.render(); props.mostrar(fluxo?.nos.find((n) => n.id === canvas.sel) ?? null); }),
@@ -322,6 +391,8 @@ export default {
       const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
       if (ctrl && k === "s") { e.preventDefault(); salvar(e.shiftKey); }
       else if (ctrl && k === "o") { e.preventDefault(); escolherEAbrir(); }
+      else if (ctrl && k === "w") { e.preventDefault(); if (ativa) fechar(ativa); }
+      else if (ctrl && k === "tab") { e.preventDefault(); proximaAba(e.shiftKey ? -1 : 1); }
       else if (ctrl && k === "0") { e.preventDefault(); canvas.zoom100(); }
       else if (e.key === "F5") { e.preventDefault(); e.shiftKey ? chamar("execucao.parar").catch(falhou) : executar(); }
       else if (e.key === "F9") { e.preventDefault(); canvas.alternarPausa(); }
@@ -329,7 +400,7 @@ export default {
     });
 
     // ── API publica para as outras paginas ─────────────────────────────────
-    app.editor = { novo, abrir, get sujo() { return sujo; }, get emExecucao() { return exec.emExecucao; } };
+    app.editor = { novo, abrir, get sujo() { return algumaSuja(); }, get emExecucao() { return exec.emExecucao; } };
 
     atualizarStatus();
     chamar("execucao.estado").then((d) => { exec = d; atualizarStatus(); }).catch(() => {});

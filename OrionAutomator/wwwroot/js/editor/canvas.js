@@ -1,7 +1,7 @@
 // Canvas do editor em SVG: nos, ligacoes, pan/zoom, arrastar, ligar pela porta de saida, soltar acoes do catalogo.
 import { limitar } from "../util.js";
 import { LARGURA as W, ALTURA as H, GRADE, buscar, novoNo, conectarAoFim, excluir, organizarVertical,
-         podeConectar, conectar, religarDestino, removerConexao, moverOrdem, destinos, numerarNos, tituloNo, resumoNo, descricaoNo, ehInicio, ehFim, ehIgnorado, temPausa,
+         podeConectar, conectar, religarDestino, removerConexao, moverOrdem, destinos, numerarNos, tituloNo, resumoNo, descricaoNo, referenciasDe, remapearReferencias, ehInicio, ehFim, ehIgnorado, temPausa,
          alternarIgnorado, alternarPausa } from "./modelo.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -152,6 +152,8 @@ export class Canvas {
   zoomMais() { this.zoomPara(this.vista.z * 1.2); }
   zoomMenos() { this.zoomPara(this.vista.z / 1.2); }
   zoom100() { this.zoomPara(1); }
+  /** Restaura pan/zoom (ao voltar para uma aba). */
+  definirVista(v) { this.vista = { x: v.x, y: v.y, z: v.z }; this.#aplicarVista(); }
 
   ajustarVista() {
     const f = this.o.fluxo();
@@ -362,6 +364,8 @@ export class Canvas {
       const no = mapa.get(d.id);
       if (no) no.proximos = d.proximos.map((id) => mapa.get(id)?.id).filter(Boolean);
     }
+    const ids = new Map([...mapa].map(([velho, n]) => [velho, n.id]));
+    for (const no of criados) for (const k of Object.keys(no.valores)) no.valores[k] = remapearReferencias(no.valores[k], ids);
     f.nos.push(...criados);
     if (criados.length === 1) conectarAoFim(f, criados[0], cat);   // um cartao so entra no fim da sequencia; um grupo fica como foi copiado
     this.selecionarVarios(criados.map((n) => n.id));
@@ -488,7 +492,7 @@ export class Canvas {
       svg("text", { class: "emoji", x: 31, y: 33, "text-anchor": "middle", "dominant-baseline": "central" }, def?.icone || "❔"),
       svg("text", { class: "titulo", x: 58, y: desc ? 24 : 29 }, ajustar(tituloNo(def, no), "700 13px 'Segoe UI', sans-serif", W - 58 - 32)),
       // a linha da ACAO (ex.: "Clique (Esquerdo) em X:0 Y:0") sempre aparece; a descricao do usuario vem abaixo dela
-      svg("text", { class: "resumo", x: 58, y: desc ? 40 : 47 }, ajustar((ign ? "⊘ ignorado · " : "") + resumoNo(def, no), "11px 'Segoe UI', sans-serif", W - 58 - 12)));
+      svg("text", { class: "resumo", x: 58, y: desc ? 40 : 47 }, ajustar((ign ? "⊘ ignorado · " : "") + resumoNo(def, no, (r) => `↪${this.numeros.get(r.id) ?? "?"}.${r.prop}`), "11px 'Segoe UI', sans-serif", W - 58 - 12)));
     if (desc) g.append(svg("text", { class: "descricao-no", x: 58, y: 55, style: `fill:color-mix(in srgb, ${cor} 75%, var(--texto))` },
       ajustar(desc, "italic 10.5px 'Segoe UI', sans-serif", W - 58 - 12)));
     g.append(...this.#badge(this.numeros.get(no.id)));
@@ -514,6 +518,7 @@ export class Canvas {
     const f = this.o.fluxo();
     if (!f) return;
     this.numeros = numerarNos(f, this.o.catalogo());
+    for (const n of f.nos) if (referenciasDe(n).length) this.atualizarNo(n);   // o resumo mostra o numero do card referenciado
     this.gNos.querySelectorAll(".no").forEach((g) => {
       g.querySelector(".badge-ordem")?.remove();
       const marca = g.querySelector(".marca-pausa");

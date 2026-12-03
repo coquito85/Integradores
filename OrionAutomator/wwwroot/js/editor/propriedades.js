@@ -3,7 +3,7 @@ import { h } from "../util.js";
 import { icone } from "../icones.js";
 import { chamar } from "../bridge.js";
 import { falhou, toast, menu } from "../ui.js";
-import { valor, definirValor, validar, tituloNo, paresCaptura, MAX_DESCRICAO } from "./modelo.js";
+import { valor, definirValor, validar, tituloNo, paresCaptura, MAX_DESCRICAO, lerReferencia, montarReferencia, referenciasDe } from "./modelo.js";
 
 // ── Grupos (acordeao) ───────────────────────────────────────────────────────────
 // "1 - Geral" e "Geral" sao a MESMA secao: compara-se pelo nome sem o prefixo numerico e sem acentos.
@@ -35,7 +35,7 @@ function agrupar(props) {
   return grupos.sort((a, b) => (a.num ?? 1000 + a.ordem) - (b.num ?? 1000 + b.ordem));
 }
 
-export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolherCard }) {
+export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolherCard, buscarCard, numeroCard }) {
   const corpo = h("div", { class: "ed-painel-corpo" });
   const acoes = h("div", { class: "prop-acoes oculto" });
   const rodape = h("div", { class: "ed-rodape-prop" }, "Selecione um nó para editar.");
@@ -55,6 +55,20 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
     const gravar = (v, ctl) => { definirValor(no, p.nome, v); checar(ctl); aoAlterar(no); };
     const descrever = () => { rodape.textContent = p.descricao || p.rotulo; };
     let ctl, extra = null;
+
+    // valor DINAMICO: aponta para uma propriedade de outro card (resolvida na execucao)
+    const ref = p.tipo === "bool" || p.tipo === "lista" ? null : lerReferencia(atual);
+    if (ref) {
+      const origem = buscarCard?.(ref.id), n = origem && numeroCard?.(ref.id);
+      const texto = origem ? `↪ ${tituloNo(catalogo().buscar(origem.acao), origem)}${n ? ` (#${n})` : ""} · ${ref.prop}` : "↪ card não encontrado";
+      ctl = h("input", { class: `entrada referencia ${origem ? "" : "invalida"}`, type: "text", readOnly: true, value: texto,
+        title: "Valor dinâmico: na execução é lido do card de origem." });
+      extra = h("button", { class: "btn", disabled: ro, title: "Desvincular: volta a um valor fixo (o atual do card de origem).", onclick: () => {
+        gravar(origem ? valor(origem, ref.prop) : p.padrao ?? "", null); mostrar(no);
+      } }, icone("x", 16));
+      return h("div", { class: "prop-campo", onmouseenter: descrever },
+        h("div", { class: "campo" }, h("label", null, p.rotulo), h("div", { class: "linha-campo" }, ctl, extra)));
+    }
 
     if (p.tipo === "bool") {
       const chk = h("input", { type: "checkbox", checked: atual.toLowerCase() === "true", disabled: ro,
@@ -120,11 +134,11 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
       if (!r || no !== alvoNo) return;
       const origem = r.no, pares = paresCaptura(catalogo().buscar(origem.acao));
       const nome = tituloNo(catalogo().buscar(origem.acao), origem);
-      const copiar = (p) => {
-        const x = valor(origem, p.x), y = valor(origem, p.y);
-        definirValor(alvoNo, par.x, x); definirValor(alvoNo, par.y, y);
+      const copiar = (p) => {   // VINCULA (nao copia numeros): na execucao o valor vem do card de origem
+        if (referenciasDe(origem).some((r) => r.id === alvoNo.id)) return toast(`“${nome}” já usa a posição deste card: o vínculo seria circular.`, "aviso");
+        definirValor(alvoNo, par.x, montarReferencia(origem.id, p.x)); definirValor(alvoNo, par.y, montarReferencia(origem.id, p.y));
         aoAlterar(alvoNo); mostrar(alvoNo);
-        toast(`Posição de “${nome}” aplicada: X ${x}, Y ${y}`, "ok", 3000);
+        toast(`Posição vinculada a “${nome}”: é lida dele na execução.`, "ok", 3200);
       };
       if (!pares.length) return toast(`O card “${nome}” não tem posição (X/Y).`, "aviso");
       if (pares.length === 1) return copiar(pares[0]);
@@ -145,7 +159,7 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
         h("button", { class: "btn primario", disabled: somenteLeitura(), onclick: () => capturar(par),
           title: "Minimiza o Orion; clique no ponto desejado da tela (Esc cancela)." }, icone("alvo", 16), par.rotulo),
         h("button", { class: "btn", disabled: somenteLeitura(), onclick: () => usarDeOutro(par),
-          title: "Copia os valores X/Y de outro card do fluxo: clique nele no canvas." }, icone("trocar", 16), `${rotuloPar(par)} de outro card`));
+          title: "Vincula X/Y à posição de outro card (clique nele no canvas): o valor é lido dele na execução." }, icone("trocar", 16), `${rotuloPar(par)} de outro card`));
   }
 
   function mostrar(n) {
