@@ -2,6 +2,7 @@
 import { h } from "../util.js";
 import { icone } from "../icones.js";
 import { chamar, emWebView } from "../bridge.js";
+import { abrirPreviaDados } from "./dados-previa.js";
 import { falhou, toast, menu } from "../ui.js";
 import { valor, definirValor, validar, tituloNo, paresCaptura, MAX_DESCRICAO, lerReferencia, montarReferencia, referenciasDe } from "./modelo.js";
 
@@ -40,13 +41,14 @@ function agrupar(props) {
 // Previa: https://previa.orion/?p=CAMINHO (PreviaImagemWeb.Ligar no ShellForm; exige previa.orion no img-src da CSP).
 const ehCampoImagem = (p) => p.tipo === "arquivo" && p.nome.toLowerCase() === "imagem";
 
-async function capturarImagem() {
+async function capturarImagem(comPonto = false) {
     const ponte = window.chrome?.webview?.hostObjects?.orionCaptura;
     if (!ponte) {
         if (emWebView) throw new Error("A captura de imagem não está registrada no C# (orionCaptura).");
-        return { caminho: "C:\\Capturas\\template_exemplo.png" };   // navegador/mock
+        return { caminho: "C:\\Capturas\\template_exemplo.png", largura: 120, altura: 40, ...(comPonto ? { deslocX: -30, deslocY: 2 } : {}) };   // navegador/mock
     }
-    const r = JSON.parse(await ponte.Capturar());
+    // comPonto: depois do recorte o usuario clica no ponto de referencia (devolve deslocX/deslocY a partir do centro); Esc = so a imagem
+    const r = JSON.parse(await (comPonto ? ponte.CapturarComPonto() : ponte.Capturar()));
     if (r.erro) throw new Error(r.erro);
     return r;
 }
@@ -143,10 +145,17 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
                 const btnCapturar = h("button", {
                     class: "btn", disabled: ro, title: "Capturar imagem da tela: arraste o retângulo sobre o que será procurado.", onclick: async () => {
                         try {
-                            const r = await capturarImagem();
+                            const comPonto = !!def?.propriedades?.some((x) => x.nome === "deslocX" && x.tipo === "int");   // Clicar em imagem
+                            const r = await capturarImagem(comPonto);
                             if (!r || r.cancelado) return;
                             aplicar(r.caminho);
-                            toast(`Imagem capturada (${r.largura ?? "?"}×${r.altura ?? "?"})`, "ok", 2400);
+                            if (comPonto) {   // imagem nova: o deslocamento antigo nao vale mais (Esc = clica no centro)
+                                const dx = r.deslocX ?? 0, dy = r.deslocY ?? 0;
+                                definirValor(no, "deslocX", String(dx)); definirValor(no, "deslocY", String(dy));
+                                aoAlterar(no); mostrar(no);
+                                toast(r.deslocX != null ? `Imagem capturada (${r.largura}×${r.altura}) · ponto de clique: X ${dx}, Y ${dy} do centro`
+                                    : `Imagem capturada (${r.largura ?? "?"}×${r.altura ?? "?"}) · clique no centro`, "ok", 3200);
+                            } else toast(`Imagem capturada (${r.largura ?? "?"}×${r.altura ?? "?"})`, "ok", 2400);
                         } catch (e) { falhou(e); }
                     }
                 }, icone("busca", 16));
@@ -221,7 +230,14 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
     function desenharAcoes(def) {
         acoes.replaceChildren();
         const pares = def ? paresCaptura(def) : [];
-        acoes.classList.toggle("oculto", !pares.length);
+        const temDados = !!def?.executor?.startsWith("dados.") && def.propriedades.some((p) => p.nome === "campos");
+        acoes.classList.toggle("oculto", !pares.length && !temDados);
+        if (temDados)
+            acoes.append(h("button", {
+                class: "btn primario dados", onclick: async () => {
+                    if (await abrirPreviaDados({ def, no, somenteLeitura: somenteLeitura() })) { aoAlterar(no); mostrar(no); }
+                }, title: "Lê o arquivo, mostra uma amostra e deixa escolher os campos e as condições."
+            }, icone("busca", 16), "Pré-visualizar e escolher campos"));
         for (const par of pares)
             acoes.append(
                 h("button", {

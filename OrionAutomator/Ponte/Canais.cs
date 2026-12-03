@@ -1,3 +1,4 @@
+using ExecutorService.Dados;
 using ExecutorService.Tema;
 using OrionAutomator.Servicos;
 using System.Diagnostics;
@@ -64,6 +65,10 @@ namespace OrionAutomator.Ponte
                     ? (object?)new { x = v.X, y = v.Y, cancelado = false }
                     : new { x = 0, y = 0, cancelado = true };
             });
+
+            // Pre-visualizacao da extracao de dados (botao "Pré-visualizar e escolher campos"). Le o arquivo fora da thread de UI.
+            p.Registrar<PreviaDadosReq>("dados.previa", async r => await Task.Run(() =>
+                (object?)ServicoPreviaDados.Gerar(r.Executor, r.Valores ?? new Dictionary<string, string>(), r.Filtros ?? "", r.Limite <= 0 ? 100 : r.Limite)));
 
             // ── Tema ────────────────────────────────────────────────────────
             p.Sincrono("tema.obter", () => c.Tema.Dto());

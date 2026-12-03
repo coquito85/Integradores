@@ -52,6 +52,11 @@ const acoes = [
     cat("arrastar", "Arrastar", "✋", "mouse.arrastar", MOUSE, "Mouse", "({DeX},{DeY}) → ({ParaX},{ParaY})", [TITULO, P("DeX", "De X", "int", "0"), P("DeY", "De Y", "int", "0"), P("ParaX", "Para X", "int", "0"), P("ParaY", "Para Y", "int", "0"), VEL, EMERRO]),
     cat("digitar", "Digitar texto", "⌨", "teclado.digitar", TECLADO, "Teclado", "{texto}", [TITULO, P("texto", "Texto", "textoLongo", "", { obrigatorio: true }), P("atraso", "Atraso (ms)", "int", "20", { min: 0, max: 2000 }), EMERRO]),
     cat("tecla", "Tecla / atalho", "⌥", "teclado.tecla", TECLADO, "Teclado", "{ctrl}{shift}{alt}{tecla}", [TITULO, P("tecla", "Tecla", "texto", "Enter", { obrigatorio: true }), P("ctrl", "Ctrl", "bool", "False"), P("shift", "Shift", "bool", "False"), P("alt", "Alt", "bool", "False"), EMERRO]),
+    cat("extrairCsv", "Extrair CSV", "▤", "dados.csv", "#0E7C86", "Extração de Dados", "{variavel} ← {arquivo}", [TITULO,
+        P("variavel", "Nome da tabela (variável)", "texto", "dados", { obrigatorio: true }), P("arquivo", "Arquivo", "arquivo", "", { obrigatorio: true }),
+        P("separador", "Separador", "lista", "Auto", { opcoes: ["Auto", ";", ",", "Tab"] }), P("cabecalho", "Primeira linha é cabeçalho", "bool", "True"),
+        P("campos", "Campos escolhidos", "texto", ""), P("filtros", "Condições (filtro de linhas)", "textoLongo", ""), P("semDuplicadas", "Remover duplicadas", "bool", "False"),
+        P("maxLinhas", "Máximo de linhas", "int", "0"), EMERRO]),
     cat("ocr", "Ler texto da tela", "🔎", "tela.ocr", "#fb923c", "Tela", "", [TITULO], false),
 ];
 const porCat = {};
@@ -136,6 +141,17 @@ export function instalar(receber) {
         "chat.abrir": () => ({ mensagem: "O assistente de IA ainda não foi conectado nesta versão." }),
         "nuvem.acao": () => ({ mensagem: "Integração de nuvem ainda não configurada neste projeto." }),
         "fluxos.pip": () => ({ mensagem: "Execução em Picture in Picture ainda não foi implementada." }),
+        "dados.previa": ({ filtros }) => {   // amostra fixa; aplica so filtros simples para testar a tela
+            const colunas = ["Cliente", "Cidade", "Valor", "Status"];
+            let linhas = [["Ana", "Belo Horizonte", "1.250,00", "Ativo"], ["Bruno", "Contagem", "980,50", "Inativo"], ["Carla", "Betim", "2.400,00", "Ativo"], ["Diego", "Belo Horizonte", "310,00", "Ativo"]];
+            const lidas = linhas.length;
+            for (const l of (filtros || "").split("\n").filter(Boolean)) {
+                const [col, op, ...r] = l.split("|"), i = colunas.indexOf(col), v = r.join("|").toLowerCase();
+                if (i < 0) continue;
+                linhas = linhas.filter((x) => op === "igual a" ? x[i].toLowerCase() === v : op === "contém" ? x[i].toLowerCase().includes(v) : op === "diferente de" ? x[i].toLowerCase() !== v : true);
+            }
+            return { colunas, linhas, lidas, filtradas: linhas.length, aviso: null, erro: null };
+        },
         "captura.posicao": () => ({ x: 200 + Math.round(Math.random() * 800), y: 150 + Math.round(Math.random() * 500) }),
         "execucao.estado": () => ({ emExecucao: !!execTimer, pausado }),
         "execucao.pausar": () => { pausado = true; emitir("execucao.estado", { emExecucao: true, pausado }); return null; },

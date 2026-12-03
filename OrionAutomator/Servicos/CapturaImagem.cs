@@ -22,8 +22,17 @@ namespace OrionAutomator.Servicos
         private readonly Form _janela;
         public PonteCapturaImagem(Form janela) => _janela = janela;
 
+        /// <summary>Só recorta a imagem (cards Localizar/Aguardar/Sumir/Existe).</summary>
+        public string Capturar() => Capturar(false);
+
+        /// <summary>
+        /// Recorta a imagem e, numa segunda camada, deixa clicar o PONTO DE REFERÊNCIA (onde o Orion deve clicar).
+        /// Devolve também deslocX/deslocY em relação ao centro da imagem. Esc/botão direito na 2ª camada = só a imagem.
+        /// </summary>
+        public string CapturarComPonto() => Capturar(true);
+
         /// <summary>Chamado pelo WebView2 na thread da interface, então pode abrir o seletor em tela cheia.</summary>
-        public string Capturar()
+        private string Capturar(bool pedirPonto)
         {
             var estado = _janela.WindowState;
             try
@@ -45,6 +54,18 @@ namespace OrionAutomator.Servicos
 
                 using var recorte = foto.Clone(selecao, foto.PixelFormat);
                 string caminho = Salvar(recorte);
+
+                if (pedirPonto)
+                {
+                    using var marcador = new SeletorPontoForm(foto, area, selecao);
+                    if (marcador.ShowDialog() == DialogResult.OK)
+                    {
+                        // o executor clica em (centro da imagem achada + deslocamento): guarda a distância do ponto ao centro
+                        int dx = (int)Math.Round(marcador.Ponto.X - (selecao.X + selecao.Width / 2.0));
+                        int dy = (int)Math.Round(marcador.Ponto.Y - (selecao.Y + selecao.Height / 2.0));
+                        return Json(new { caminho, largura = selecao.Width, altura = selecao.Height, deslocX = dx, deslocY = dy });
+                    }
+                }
                 return Json(new { caminho, largura = selecao.Width, altura = selecao.Height });
             }
             catch (Exception ex) { return Json(new { erro = ex.Message }); }
@@ -88,6 +109,32 @@ namespace OrionAutomator.Servicos
         }
     }
 
+    /// <summary>
+    /// Garante que o Esc funcione desde o primeiro instante: o seletor abre com o Orion minimizado e o foco do teclado
+    /// continua na janela de trás, então KeyDown não chega. Aqui o foco é forçado e, por garantia, o Esc é lido direto do teclado.
+    /// </summary>
+    internal static class FocoSeletor
+    {
+        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
+        private const int VkEscape = 0x1B;
+
+        public static void Ligar(Form f, Action cancelar)
+        {
+            var timer = new System.Windows.Forms.Timer { Interval = 25 };
+            bool soltou = false;   // ignora um Esc que ainda estivesse pressionado quando o seletor abriu
+
+            f.Shown += (_, _) => { f.Activate(); f.Focus(); SetForegroundWindow(f.Handle); timer.Start(); };
+            timer.Tick += (_, _) =>
+            {
+                bool apertado = (GetAsyncKeyState(VkEscape) & 0x8000) != 0;
+                if (!apertado) soltou = true;
+                else if (soltou) { timer.Stop(); cancelar(); }
+            };
+            f.FormClosed += (_, _) => { timer.Stop(); timer.Dispose(); };
+        }
+    }
+
     /// <summary>Tela cheia congelada: o usuário arrasta o retângulo da imagem. Esc ou botão direito cancela.</summary>
     internal sealed class SeletorRegiaoForm : Form
     {
@@ -112,6 +159,7 @@ namespace OrionAutomator.Servicos
             KeyPreview = true;
             Cursor = Cursors.Cross;
             BackColor = Color.Black;
+            FocoSeletor.Ligar(this, () => DialogResult = DialogResult.Cancel);
         }
 
         private Rectangle Retangulo() => Rectangle.FromLTRB(
@@ -186,6 +234,93 @@ namespace OrionAutomator.Servicos
     }
 
     /// <summary>
+    /// 2ª camada da captura (cards que clicam): a tela continua congelada, o recorte fica destacado e o usuário clica no ponto
+    /// de referência (pode ser dentro ou ao lado da imagem). Esc ou botão direito = sem ponto, só a imagem capturada.
+    /// </summary>
+    internal sealed class SeletorPontoForm : Form
+    {
+        private static readonly Color Destaque = Color.FromArgb(29, 158, 117);
+        private static readonly Color Alvo = Color.FromArgb(235, 40, 40);
+        private readonly Bitmap _foto;
+        private readonly Rectangle _recorte;
+        private System.Drawing.Point _mouse;
+
+        /// <summary>Ponto clicado, em coordenadas da foto (mesma base de Selecao).</summary>
+        public System.Drawing.Point Ponto { get; private set; }
+
+        public SeletorPontoForm(Bitmap foto, Rectangle area, Rectangle recorte)
+        {
+            _foto = foto; _recorte = recorte;
+            AutoScaleMode = AutoScaleMode.None;
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            Bounds = area;
+            TopMost = true;
+            ShowInTaskbar = false;
+            DoubleBuffered = true;
+            KeyPreview = true;
+            Cursor = Cursors.Cross;
+            BackColor = Color.Black;
+            _mouse = new System.Drawing.Point(recorte.X + recorte.Width / 2, recorte.Y + recorte.Height / 2);
+            FocoSeletor.Ligar(this, () => DialogResult = DialogResult.Cancel);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.DrawImageUnscaled(_foto, 0, 0);
+
+            using (var veu = new SolidBrush(Color.FromArgb(150, 0, 0, 0)))
+            {
+                g.SetClip(_recorte, CombineMode.Exclude);
+                g.FillRectangle(veu, ClientRectangle);
+                g.ResetClip();
+            }
+
+            using (var caneta = new Pen(Alvo, 2)) g.DrawRectangle(caneta, _recorte);
+
+            // centro da imagem (referência do deslocamento) e mira no mouse
+            int cx = _recorte.X + _recorte.Width / 2, cy = _recorte.Y + _recorte.Height / 2;
+            using (var fina = new Pen(Color.FromArgb(200, 255, 255, 255), 1) { DashStyle = DashStyle.Dot })
+            {
+                g.DrawLine(fina, cx - 6, cy, cx + 6, cy);
+                g.DrawLine(fina, cx, cy - 6, cx, cy + 6);
+                g.DrawLine(fina, cx, cy, _mouse.X, _mouse.Y);
+            }
+            using (var mira = new Pen(Alvo, 2))
+            {
+                g.DrawEllipse(mira, _mouse.X - 8, _mouse.Y - 8, 16, 16);
+                g.DrawLine(mira, _mouse.X - 14, _mouse.Y, _mouse.X + 14, _mouse.Y);
+                g.DrawLine(mira, _mouse.X, _mouse.Y - 14, _mouse.X, _mouse.Y + 14);
+            }
+
+            using var fonte = new Font("Segoe UI", 10f, FontStyle.Bold);
+            string rotulo = $"Clique no ponto de ação  ·  X {_mouse.X - cx:+0;-0;0}, Y {_mouse.Y - cy:+0;-0;0} do centro  ·  Esc = só a imagem";
+            var tam = g.MeasureString(rotulo, fonte);
+            var caixa = new RectangleF(Math.Max(8, (Width - tam.Width) / 2 - 12), 24, tam.Width + 24, tam.Height + 12);
+            using var fundo = new SolidBrush(Color.FromArgb(225, 15, 15, 15));
+            g.FillRectangle(fundo, caixa);
+            g.DrawString(rotulo, fonte, Brushes.White, caixa.X + 12, caixa.Y + 6);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e) { _mouse = e.Location; Invalidate(); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right) { DialogResult = DialogResult.Cancel; return; }
+            if (e.Button != MouseButtons.Left) return;
+            Ponto = e.Location;
+            DialogResult = DialogResult.OK;
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape) DialogResult = DialogResult.Cancel;
+            base.OnKeyDown(e);
+        }
+    }
+
+    /// <summary>
     /// Pré-visualização de imagens no painel de propriedades SEM canal da ponte: o WebView2 atende
     /// https://previa.orion/?p=CAMINHO lendo o arquivo (só imagens, até 20 MB). Exige "https://previa.orion" no img-src da CSP do index.html.
     /// </summary>
@@ -194,7 +329,11 @@ namespace OrionAutomator.Servicos
         public const string Host = "previa.orion";
         private static readonly Dictionary<string, string> Tipos = new(StringComparer.OrdinalIgnoreCase)
         {
-            [".png"] = "image/png", [".bmp"] = "image/bmp", [".jpg"] = "image/jpeg", [".jpeg"] = "image/jpeg", [".gif"] = "image/gif"
+            [".png"] = "image/png",
+            [".bmp"] = "image/bmp",
+            [".jpg"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".gif"] = "image/gif"
         };
         private const long LimiteBytes = 20 * 1024 * 1024;
 

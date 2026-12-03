@@ -60,6 +60,8 @@ namespace OrionAutomator.Ponte
     public sealed record FuncionalidadeReq(string Funcionalidade);
     public sealed record SujoReq(bool Sujo);
     public sealed record UrlReq(string Url);
+    /// <summary>Pedido do canal "dados.previa": Valores = propriedades do card (nome → texto), Filtros = linhas Campo|operador|valor.</summary>
+    public sealed record PreviaDadosReq(string Executor, Dictionary<string, string>? Valores, string? Filtros, int Limite = 100);
     public sealed record ArquivoReq(string? Filtro, string? Titulo);
     /// <summary>InicioId = "Executar a partir daqui" (null = desde o Início).</summary>
     public sealed record ExecucaoReq(FluxoDto Fluxo, string? InicioId = null);

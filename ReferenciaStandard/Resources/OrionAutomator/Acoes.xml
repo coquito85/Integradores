@@ -353,6 +353,7 @@
 		</Acao>
 
 	</Categoria>
+	
 	<Categoria nome="Condições">
 		<Acao nome="if" grupo="Condição" rotulo="If / Else" icone="?" executor="fluxo.if"
 					  resumo="{valorA} {operador} {valorB}"
@@ -380,6 +381,7 @@
 						 descricao="Segundo valor da comparação. Não é usado em 'está vazio' e 'não está vazio'."/>
 		</Acao>
 	</Categoria>
+	
 	<Categoria nome="Laços de Repetição">
 
 		<!-- ═══ For (contador) ═══ -->
@@ -1005,5 +1007,125 @@
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
+	</Categoria>
+
+	<!-- Cole dentro de <Acoes>, junto das outras <Categoria>. Executor: DadosExecutor (chaves dados.*). -->
+	<Categoria nome="Extração de Dados" cor="#0E7C86">
+		<Acao nome="extrairCsv" rotulo="Extrair CSV" icone="▤" executor="dados.csv"
+			  resumo="{variavel} ← {arquivo}"
+			  descricao="Lê um CSV e guarda uma tabela no fluxo. Pré-visualize, escolha os campos e filtre as linhas.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair CSV" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i) e {{nome.total}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos CSV/TXT (*.csv;*.txt)|*.csv;*.txt|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho do arquivo CSV. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="separador" rotulo="Separador" tipo="lista" padrao="Auto" opcoes="Auto|;|,|Tab" categoria="2 - Origem"
+						 descricao="Separador das colunas. Auto detecta pelo cabeçalho."/>
+			<Propriedade nome="cabecalho" rotulo="Primeira linha é cabeçalho" tipo="bool" padrao="True" categoria="2 - Origem"
+						 descricao="Marcado: a 1ª linha dá o nome dos campos. Desmarcado: Coluna1, Coluna2..."/>
+			<Propriedade nome="campos" rotulo="Campos escolhidos" tipo="texto" categoria="3 - Campos e filtros"
+						 descricao="Campos que seguem para o fluxo, separados por |. Vazio = todos. Use o botão Pré-visualizar e escolher campos."/>
+			<Propriedade nome="filtros" rotulo="Condições (filtro de linhas)" tipo="textoLongo" categoria="3 - Campos e filtros"
+						 descricao="Uma condição por linha: Campo|operador|valor. Todas precisam ser verdadeiras. O valor aceita {{variável}}. Use o botão de pré-visualização para montar."/>
+			<Propriedade nome="semDuplicadas" rotulo="Remover linhas duplicadas" tipo="bool" padrao="False" categoria="3 - Campos e filtros"
+						 descricao="Descarta linhas idênticas (considera os campos escolhidos)."/>
+			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
+						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+		<Acao nome="extrairExcel" rotulo="Extrair Excel" icone="▦" executor="dados.excel"
+			  resumo="{variavel} ← {arquivo}"
+			  descricao="Lê uma planilha Excel e guarda uma tabela no fluxo. Pré-visualize, escolha os campos e filtre as linhas.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair Excel" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i) e {{nome.total}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Planilhas (*.xlsx;*.xlsm)|*.xlsx;*.xlsm|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho da planilha. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="planilha" rotulo="Planilha (aba)" tipo="texto" padrao="Sheet1" categoria="2 - Origem"
+						 descricao="Nome da aba. Vazio = primeira aba."/>
+			<Propriedade nome="cabecalho" rotulo="Primeira linha é cabeçalho" tipo="bool" padrao="True" categoria="2 - Origem"
+						 descricao="Marcado: a 1ª linha dá o nome dos campos."/>
+			<Propriedade nome="campos" rotulo="Campos escolhidos" tipo="texto" categoria="3 - Campos e filtros"
+						 descricao="Campos que seguem para o fluxo, separados por |. Vazio = todos. Use o botão Pré-visualizar e escolher campos."/>
+			<Propriedade nome="filtros" rotulo="Condições (filtro de linhas)" tipo="textoLongo" categoria="3 - Campos e filtros"
+						 descricao="Uma condição por linha: Campo|operador|valor. Todas precisam ser verdadeiras. O valor aceita {{variável}}. Use o botão de pré-visualização para montar."/>
+			<Propriedade nome="semDuplicadas" rotulo="Remover linhas duplicadas" tipo="bool" padrao="False" categoria="3 - Campos e filtros"
+						 descricao="Descarta linhas idênticas (considera os campos escolhidos)."/>
+			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
+						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+		<Acao nome="extrairJson" rotulo="Extrair JSON" icone="{ }" executor="dados.json"
+			  resumo="{variavel} ← {arquivo}"
+			  descricao="Lê um JSON (lista de objetos vira uma linha por objeto; objetos aninhados viram campos como a.b).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair JSON" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i) e {{nome.total}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos JSON (*.json)|*.json|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho do arquivo JSON."/>
+			<Propriedade nome="caminhoJson" rotulo="Caminho JSONPath" tipo="texto" padrao="$" categoria="2 - Origem"
+						 descricao="Onde estão os registros. $ = raiz; $.clientes = lista 'clientes'; $.dados[*] = cada item."/>
+			<Propriedade nome="campos" rotulo="Campos escolhidos" tipo="texto" categoria="3 - Campos e filtros"
+						 descricao="Campos que seguem para o fluxo, separados por |. Vazio = todos. Use o botão Pré-visualizar e escolher campos."/>
+			<Propriedade nome="filtros" rotulo="Condições (filtro de linhas)" tipo="textoLongo" categoria="3 - Campos e filtros"
+						 descricao="Uma condição por linha: Campo|operador|valor. Todas precisam ser verdadeiras. O valor aceita {{variável}}. Use o botão de pré-visualização para montar."/>
+			<Propriedade nome="semDuplicadas" rotulo="Remover linhas duplicadas" tipo="bool" padrao="False" categoria="3 - Campos e filtros"
+						 descricao="Descarta linhas idênticas (considera os campos escolhidos)."/>
+			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
+						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+		<Acao nome="extrairXml" rotulo="Extrair XML" icone="‹›" executor="dados.xml"
+			  resumo="{variavel} ← {arquivo}"
+			  descricao="Lê um XML: cada elemento do XPath vira uma linha; atributos (@id) e elementos filhos viram campos.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair XML" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i) e {{nome.total}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos XML (*.xml)|*.xml|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho do arquivo XML."/>
+			<Propriedade nome="xpath" rotulo="Expressão XPath" tipo="texto" padrao="/*/*" categoria="2 - Origem"
+						 descricao="Elementos que viram linhas. Ex.: //cliente  ou  /pedidos/pedido."/>
+			<Propriedade nome="campos" rotulo="Campos escolhidos" tipo="texto" categoria="3 - Campos e filtros"
+						 descricao="Campos que seguem para o fluxo, separados por |. Vazio = todos. Use o botão Pré-visualizar e escolher campos."/>
+			<Propriedade nome="filtros" rotulo="Condições (filtro de linhas)" tipo="textoLongo" categoria="3 - Campos e filtros"
+						 descricao="Uma condição por linha: Campo|operador|valor. Todas precisam ser verdadeiras. O valor aceita {{variável}}. Use o botão de pré-visualização para montar."/>
+			<Propriedade nome="semDuplicadas" rotulo="Remover linhas duplicadas" tipo="bool" padrao="False" categoria="3 - Campos e filtros"
+						 descricao="Descarta linhas idênticas (considera os campos escolhidos)."/>
+			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
+						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+		<Acao nome="extrairPdf" rotulo="Extrair PDF" icone="▯" executor="dados.pdf"
+			  resumo="{variavel} ← {arquivo}"
+			  descricao="Lê o texto de um PDF: uma linha por linha de texto, ou uma linha por ocorrência da expressão regular (grupos nomeados viram campos).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair PDF" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i) e {{nome.total}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos PDF (*.pdf)|*.pdf|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho do PDF (com texto selecionável)."/>
+			<Propriedade nome="paginas" rotulo="Páginas" tipo="texto" categoria="2 - Origem"
+						 descricao="Ex.: 1-3,5. Vazio = todas."/>
+			<Propriedade nome="padrao" rotulo="Expressão regular" tipo="texto" categoria="2 - Origem"
+						 descricao="Opcional. Ex.: (?&lt;nota&gt;\d{6}).*?(?&lt;valor&gt;[\d.,]+). Sem ela, cada linha do PDF vira uma linha. Não faz OCR de PDF digitalizado."/>
+			<Propriedade nome="campos" rotulo="Campos escolhidos" tipo="texto" categoria="3 - Campos e filtros"
+						 descricao="Campos que seguem para o fluxo, separados por |. Vazio = todos. Use o botão Pré-visualizar e escolher campos."/>
+			<Propriedade nome="filtros" rotulo="Condições (filtro de linhas)" tipo="textoLongo" categoria="3 - Campos e filtros"
+						 descricao="Uma condição por linha: Campo|operador|valor. Todas precisam ser verdadeiras. O valor aceita {{variável}}. Use o botão de pré-visualização para montar."/>
+			<Propriedade nome="semDuplicadas" rotulo="Remover linhas duplicadas" tipo="bool" padrao="False" categoria="3 - Campos e filtros"
+						 descricao="Descarta linhas idênticas (considera os campos escolhidos)."/>
+			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
+						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
 	</Categoria>
 </Acoes>
