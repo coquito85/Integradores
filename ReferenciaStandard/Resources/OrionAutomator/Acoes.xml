@@ -158,5 +158,49 @@
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
+		<!-- ═══ Digitar texto ═════════════════════════════════════════════════ -->
+		<Acao nome="digitar" rotulo="Digitar texto" icone="T" executor="teclado.digitar"
+			  resumo="Digitar: {texto}{textoVar}"
+			  descricao="Digita o texto no campo que estiver com o foco. O texto pode vir de uma variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Digitar Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de digitar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="textoVar" rotulo="Texto de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável com o texto a digitar. Se preenchida, substitui o campo Texto."/>
+			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Texto a digitar. Com 'Interpretar variáveis' marcado, {{nome}} é trocado pelo valor da variável."/>
+			<Propriedade nome="atraso" rotulo="Atraso entre teclas (ms)" tipo="int" padrao="30" min="0" max="5000" categoria="2 - Ação"
+						 descricao="Pausa entre uma tecla e outra, em milissegundos. 0 = o mais rápido possível."/>
+			<Propriedade nome="interpretar" rotulo="Interpretar variáveis (ex: {{i}})" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Troca {{nome}} dentro do Texto pelo valor da variável. Use chave dupla; variável inexistente vira texto vazio."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ Tecla especial ════════════════════════════════════════════════ -->
+		<Acao nome="tecla" rotulo="Tecla especial" icone="⌨" executor="teclado.tecla"
+			  resumo="{ctrl}{shift}{alt}{tecla}"
+			  descricao="Pressiona uma tecla ou atalho (ex.: Ctrl + C, Enter, Tab, F5).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Tecla Especial" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de pressionar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="tecla" rotulo="Tecla" tipo="texto" padrao="Enter" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Tecla a pressionar: uma letra/número (C, 5) ou o nome de uma tecla especial (Enter, Tab, Esc, Delete, F5...)."/>
+			<Propriedade nome="ctrl" rotulo="Ctrl" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Mantém Ctrl pressionado junto com a tecla."/>
+			<Propriedade nome="shift" rotulo="Shift" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Mantém Shift pressionado junto com a tecla."/>
+			<Propriedade nome="alt" rotulo="Alt" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Mantém Alt pressionado junto com a tecla."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
 	</Categoria>
 </Acoes>

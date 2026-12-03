@@ -97,9 +97,11 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
       }
     }
     ctl.addEventListener("focus", descrever);
-    if (p.nome.toLowerCase() === "posvar" && ctl.tagName === "INPUT") {   // o motor ja envolve o nome em {{ }}: digitar so o nome
-      ctl.placeholder = "nome da variável, sem chaves (ex.: posBotao)";
-      ctl.title = "Digite só o nome (sem {{ }}). A variável precisa conter a posição no formato X,Y.";
+    const dicaVar = { posvar: ["nome da variável, sem chaves (ex.: posBotao)", "Digite só o nome (sem {{ }}). A variável precisa conter a posição no formato X,Y."],
+                      textovar: ["nome da variável, sem chaves (ex.: nomeCliente)", "Digite só o nome (sem {{ }}). O valor da variável será digitado no lugar do campo Texto."] }[p.nome.toLowerCase()];
+    if (dicaVar && ctl.tagName === "INPUT") {   // o motor ja envolve o nome em {{ }}: digitar so o nome
+      ctl.placeholder = dicaVar[0];
+      ctl.title = dicaVar[1];
     }
     checar(ctl);
 

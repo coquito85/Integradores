@@ -147,7 +147,7 @@ namespace ExecutorService.Acoes
         }
 
         /// <summary>Ativa a janela de "janelaAlvo" (se informada) e espera um instante. Se nao ativar, so avisa no log.</summary>
-        private static async Task AtivarJanelaAsync(NoFluxo no, ContextoExecucao ctx, CancellationToken ct)
+        internal static async Task AtivarJanelaAsync(NoFluxo no, ContextoExecucao ctx, CancellationToken ct)
         {
             string janela = ctx.Resolver(no.Texto("janelaAlvo")).Trim();
             if (janela.Length > 0 && !await ctx.AutoIt.ActivateWindowAsync(janela, ct))
@@ -200,14 +200,29 @@ namespace ExecutorService.Acoes
         {
             if (chave.Equals("teclado.digitar", StringComparison.OrdinalIgnoreCase))
             {
-                string texto = ctx.Resolver(no.Texto("texto"));
+                // Origem do texto: variavel (se "textoVar" estiver preenchida) ou o campo Texto (com {{nome}} so se "interpretar").
+                string textoVar = no.Texto("textoVar").Trim();
+                string texto;
+                if (textoVar.Length > 0)
+                {
+                    if (!ctx.Variaveis.TryGetValue(textoVar, out var valorVar))
+                        throw new Exception($"Digitar texto: a variável '{textoVar}' não existe.");
+                    texto = valorVar;
+                }
+                else
+                {
+                    texto = no.Texto("texto");
+                    if (no.Bool("interpretar")) texto = ctx.Resolver(texto);
+                }
+                await MouseExecutor.AtivarJanelaAsync(no, ctx, ct);
                 ctx.Log($"  ⌨ Digitar {texto.Length} caractere(s)");
-                await ctx.AutoIt.TypeTextAsync(texto, no.Int("atraso", 20));
+                await ctx.AutoIt.TypeTextAsync(texto, no.Int("atraso", 30));
                 return;
             }
 
             string tecla = no.Texto("tecla").Trim();
             if (tecla.Length == 0) throw new Exception("Tecla especial: informe a tecla.");
+            await MouseExecutor.AtivarJanelaAsync(no, ctx, ct);
             if (HotkeyTranslator.SpecialKeyMaps.TryGetValue(tecla, out var mapa)) tecla = mapa.Trim('{', '}');
 
             string mods = (no.Bool("ctrl") ? "^" : "") + (no.Bool("shift") ? "+" : "") + (no.Bool("alt") ? "!" : "");
