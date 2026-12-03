@@ -72,6 +72,18 @@ namespace ExecutorService.Executores
             return v;
         }
 
+        /// <summary>Nome amigável do navegador → nome do processo. Null = qualquer navegador.</summary>
+        private static string? ProcessoDe(string nav) => nav.Trim().ToLowerInvariant() switch
+        {
+            "chrome" or "google chrome" => "chrome",
+            "edge" or "microsoft edge" => "msedge",
+            "brave" => "brave",
+            "firefox" => "firefox",
+            "opera" => "opera",
+            "vivaldi" => "vivaldi",
+            _ => null   // "Qualquer" (ou vazio)
+        };
+
         /// <summary>Janela do fluxo; se não existir mais, usa o navegador em primeiro plano.</summary>
         private static IntPtr JanelaDoFluxo(ContextoExecucao ctx)
         {
@@ -419,12 +431,19 @@ namespace ExecutorService.Executores
         {
             int janela = LerIndice(no.Texto("indiceJanela", "1"), 1, "janela", ctx);
             int aba = LerIndice(no.Texto("indiceAba", "0"), 0, "aba", ctx);   // 1-based; 0 = não trocar
+            string nav = no.Texto("navegador", "Qualquer");
+            string? proc = ProcessoDe(nav);
 
             var janelas = BrowserUrlReader.GetBrowserWindowsForSelection();
+            if (proc != null)
+                janelas = janelas.Where(w => w.ProcessName == proc).ToList();
+
+            string escopo = proc != null ? nav : "navegador";
+
             int i = janela - 1;
             if (i < 0 || i >= janelas.Count)
             {
-                string msg = $"Janela #{janela} não encontrada ({janelas.Count} janela(s) de navegador aberta(s)).";
+                string msg = $"Janela #{janela} não encontrada ({janelas.Count} janela(s) de {escopo} aberta(s)).";
                 if (Bool(no, "erroSeNaoEncontrar")) throw new Exception(msg);
                 ctx.Log($"  ⊘ {msg}");
                 return;

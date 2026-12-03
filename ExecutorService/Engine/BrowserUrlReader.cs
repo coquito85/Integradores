@@ -44,6 +44,15 @@ namespace OrionAutomator.Engine
         [DllImport("user32.dll")]
         private static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
 
+        [DllImport("user32.dll")]
+        private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+        [DllImport("user32.dll")]
+        private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
+
         [StructLayout(LayoutKind.Sequential)]
         private struct POINT { public int X; public int Y; }
 
@@ -54,16 +63,43 @@ namespace OrionAutomator.Engine
         private const int SW_RESTORE = 9;
         private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
         private const uint MOUSEEVENTF_LEFTUP = 0x0004;
+        private const uint KEYEVENTF_KEYUP = 0x0002;
+        private const byte VK_CONTROL = 0x11;
 
+        // ------------------------------------------------------------------
+        //  ATIVAR JANELA
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Traz a janela para o primeiro plano. Só restaura se estiver MINIMIZADA
+        /// (assim uma janela maximizada continua maximizada).
+        /// </summary>
         public static bool ActivateWindow(IntPtr handle)
         {
             if (handle == IntPtr.Zero) return false;
             try
             {
-                ShowWindow(handle, SW_RESTORE);
-                return SetForegroundWindow(handle);
+                if (IsIconic(handle)) ShowWindow(handle, SW_RESTORE);
+                return ForceForeground(handle);
             }
             catch { return false; }
+        }
+
+        /// <summary>
+        /// SetForegroundWindow costuma ser bloqueado pelo Windows quando o processo chamador não está
+        /// em primeiro plano. Anexar a thread de entrada à da janela atual contorna o bloqueio.
+        /// </summary>
+        private static bool ForceForeground(IntPtr h)
+        {
+            IntPtr fg = GetForegroundWindow();
+            if (fg == h) return true;
+
+            uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out _) : 0;
+            uint me = GetCurrentThreadId();
+
+            bool anexou = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
+            try { return SetForegroundWindow(h); }
+            finally { if (anexou) AttachThreadInput(me, fgThread, false); }
         }
 
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
@@ -77,6 +113,7 @@ namespace OrionAutomator.Engine
 
         public record BrowserTabInfo(IntPtr WindowHandle, string ProcessName, int TabIndex, string TabTitle, string? Url);
         public static string GetUrlByHandle(IntPtr handle) => TryReadBrowserWindow(handle)?.Url ?? "";
+
         // ------------------------------------------------------------------
         //  SELECIONAR ABA
         // ------------------------------------------------------------------
@@ -86,8 +123,8 @@ namespace OrionAutomator.Engine
             => SelectTab(windowHandle, tabIndex, out _);
 
         /// <summary>
-        /// Seleciona a aba (0-based) da janela. Roda em thread STA dedicada,
-        /// confirma via IsSelected e usa clique físico como fallback.
+        /// Seleciona a aba (0-based) da janela. Roda em thread STA dedicada, confirma via IsSelected
+        /// e usa, nesta ordem: UI Automation, clique físico e atalho Ctrl+N.
         /// </summary>
         public static bool SelectTab(IntPtr windowHandle, int tabIndex, out string detalhe)
         {
@@ -114,6 +151,25 @@ namespace OrionAutomator.Engine
             return ok;
         }
 
+        private static bool IsTabSelected(AutomationElement tab)
+        {
+            try
+            {
+                if (tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object p))
+                    return ((SelectionItemPattern)p).Current.IsSelected;
+            }
+            catch { }
+            return false;
+        }
+
+        private static void SendCtrlKey(byte vk)
+        {
+            keybd_event(VK_CONTROL, 0, 0, UIntPtr.Zero);
+            keybd_event(vk, 0, 0, UIntPtr.Zero);
+            keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
+
         private static bool SelectTabCore(IntPtr windowHandle, int tabIndex, out string detalhe)
         {
             if (windowHandle == IntPtr.Zero)
@@ -122,9 +178,9 @@ namespace OrionAutomator.Engine
                 return false;
             }
 
-            // A janela precisa estar em primeiro plano (e restaurada) para o Chromium aceitar a troca.
-            if (IsIconic(windowHandle)) ShowWindow(windowHandle, SW_RESTORE);
-            SetForegroundWindow(windowHandle);
+            // A janela precisa estar em primeiro plano para o Chromium aceitar a troca
+            // (só restaura se minimizada; maximizada continua maximizada).
+            ActivateWindow(windowHandle);
             Thread.Sleep(150);
 
             AutomationElement? root;
@@ -174,46 +230,71 @@ namespace OrionAutomator.Engine
             }
             catch { /* segue para o fallback */ }
 
+            string motivoClique = "";
+
             // 2) Fallback: clique físico no centro da aba
             try
             {
                 var r = tab.Current.BoundingRectangle;
                 if (r.IsEmpty || double.IsInfinity(r.X) || double.IsInfinity(r.Y))
                 {
-                    detalhe = $"UIA não selecionou e a aba {tabIndex} não tem retângulo visível (fora da tela?).";
-                    return false;
+                    motivoClique = "aba sem retângulo visível (fora da tela?)";
                 }
-
-                int cx = (int)(r.X + r.Width / 2);
-                int cy = (int)(r.Y + r.Height / 2);
-
-                GetCursorPos(out POINT antigo);
-                SetCursorPos(cx, cy);
-                Thread.Sleep(60);
-                mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
-                Thread.Sleep(40);
-                mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
-                Thread.Sleep(250);
-                SetCursorPos(antigo.X, antigo.Y);
-
-                bool confirmou = false;
-                try
+                else
                 {
-                    if (tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object p2))
-                        confirmou = ((SelectionItemPattern)p2).Current.IsSelected;
-                }
-                catch { }
+                    int cx = (int)(r.X + r.Width / 2);
+                    int cy = (int)(r.Y + r.Height / 2);
 
-                detalhe = confirmou
-                    ? $"aba {tabIndex} \"{nomeAba}\" selecionada via clique físico ({cx},{cy})."
-                    : $"clique físico em ({cx},{cy}) executado, mas IsSelected não confirmou (abas={tabItems.Count}).";
-                return confirmou;
+                    ActivateWindow(windowHandle);
+                    GetCursorPos(out POINT antigo);
+                    SetCursorPos(cx, cy);
+                    Thread.Sleep(60);
+                    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+                    Thread.Sleep(40);
+                    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+                    Thread.Sleep(250);
+                    SetCursorPos(antigo.X, antigo.Y);
+
+                    if (IsTabSelected(tab))
+                    {
+                        detalhe = $"aba {tabIndex} \"{nomeAba}\" selecionada via clique físico ({cx},{cy}).";
+                        return true;
+                    }
+                    motivoClique = $"clique físico em ({cx},{cy}) não confirmou";
+                }
             }
             catch (Exception ex)
             {
-                detalhe = $"fallback de clique falhou: {ex.Message}";
-                return false;
+                motivoClique = $"clique físico falhou: {ex.Message}";
             }
+
+            // 3) Fallback: atalho nativo do navegador Ctrl+1..Ctrl+8
+            if (tabIndex < 8)
+            {
+                try
+                {
+                    ActivateWindow(windowHandle);
+                    Thread.Sleep(100);
+                    SendCtrlKey((byte)(0x31 + tabIndex));   // '1'..'8'
+                    Thread.Sleep(300);
+
+                    if (IsTabSelected(tab))
+                    {
+                        detalhe = $"aba {tabIndex} \"{nomeAba}\" selecionada via Ctrl+{tabIndex + 1} (abas={tabItems.Count}).";
+                        return true;
+                    }
+                    detalhe = $"nenhum método confirmou a aba {tabIndex} (abas={tabItems.Count}). UIA: sem efeito; clique: {motivoClique}; Ctrl+{tabIndex + 1}: sem confirmação.";
+                    return false;
+                }
+                catch (Exception ex)
+                {
+                    detalhe = $"fallback Ctrl+N falhou: {ex.Message}. Clique: {motivoClique}.";
+                    return false;
+                }
+            }
+
+            detalhe = $"nenhum método selecionou a aba {tabIndex} (abas={tabItems.Count}). Clique: {motivoClique}.";
+            return false;
         }
 
         // ------------------------------------------------------------------
@@ -272,17 +353,7 @@ namespace OrionAutomator.Engine
 
                 string title = SafeGet(() => tab.Current.Name) ?? $"Aba {i + 1}";
                 string? url = null;
-                bool isSelected = false;
-
-                try
-                {
-                    if (tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object patternObj))
-                    {
-                        var selection = (SelectionItemPattern)patternObj;
-                        isSelected = selection.Current.IsSelected;
-                    }
-                }
-                catch { }
+                bool isSelected = IsTabSelected(tab);
 
                 if (isSelected)
                     url = FindAddressBarValue(root);
@@ -315,7 +386,7 @@ namespace OrionAutomator.Engine
 
             return results;
         }
-     
+
         public static List<BrowserWindowInfo> GetBrowserWindowsForSelection()
         {
             var results = new List<BrowserWindowInfo>();
@@ -354,6 +425,7 @@ namespace OrionAutomator.Engine
 
             return results.OrderBy(w => w.Handle.ToInt64()).ToList();
         }
+
         public static List<BrowserTabInfo> GetAllBrowserTabs(bool includeUrls = false)
         {
             var results = new List<BrowserTabInfo>();

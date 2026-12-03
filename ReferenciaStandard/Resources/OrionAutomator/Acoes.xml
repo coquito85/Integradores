@@ -951,5 +951,59 @@
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
+		 
+		<Acao nome="selecionarJanela" rotulo="Selecionar janela" icone="🪟" executor="navegador.janela"
+			  resumo="{navegador} · Janela #{indiceJanela}"
+			  descricao="Escolhe uma janela (e opcionalmente uma aba) de navegador já aberta. Os cards seguintes de navegador passam a agir nela.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Selecionar Janela" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="navegador" rotulo="Navegador" tipo="lista" opcoes="Qualquer|Chrome|Edge|Firefox|Brave|Opera|Vivaldi" padrao="Qualquer" categoria="2 - Ação"
+						 descricao="Filtra as janelas pelo navegador antes de aplicar o índice. Qualquer = considera todos os navegadores abertos."/>
+			<Propriedade nome="indiceJanela" rotulo="Índice da janela (1 = primeira)" tipo="texto" padrao="1" categoria="2 - Ação"
+						 descricao="Número da janela dentro do navegador escolhido (1 = primeira). Aceita {{variável}}."/>
+			<Propriedade nome="indiceAba" rotulo="Índice da aba (0 = não trocar)" tipo="texto" padrao="0" categoria="2 - Ação"
+						 descricao="Aba a ativar dentro da janela (1 = primeira). 0 mantém a aba atual. Aceita {{variável}}."/>
+			<Propriedade nome="erroSeNaoEncontrar" rotulo="Lançar erro se não encontrar" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: janela ou aba inexistente dá erro. Desmarcado: registra no log e segue o fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável produzida (handle)" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe o handle da janela escolhida (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+		<Acao nome="urlFluxo" rotulo="URL — Fluxo" icone="🔗" executor="navegador.urlFluxo"
+			  resumo="[Fluxo] → {{{variavel}}}"
+			  descricao="Lê a URL da janela do fluxo (aberta por 'Abrir navegador' ou escolhida em 'Selecionar janela').">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Obter URL — Fluxo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável destino" tipo="texto" padrao="url_atual" obrigatorio="true" categoria="2 - Saída"
+						 descricao="Recebe a URL atual da janela do fluxo (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="urlExterno" rotulo="URL — Externo" icone="🌍" executor="navegador.urlExterno"
+			  resumo="[Externo] {escopo} → {{{variavel}}}"
+			  descricao="Lê a URL de navegadores abertos fora do fluxo: janela ativa, todas as janelas ou todas as abas (lista, uma por linha).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Obter URL — Externo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="escopo" rotulo="O que capturar" tipo="lista" opcoes="Janela ativa|Todas as janelas|Todas as abas" padrao="Janela ativa" categoria="2 - Ação"
+						 descricao="Todas as abas troca de aba momentaneamente e cria também a variável &lt;destino&gt;_Handles (handle|índice da aba)."/>
+			<Propriedade nome="erroSeNaoEncontrar" rotulo="Lançar erro se não encontrar" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: sem navegador/URL dá erro. Desmarcado: segue o fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável destino" tipo="texto" padrao="url_atual" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe a URL, ou a lista (uma por linha) nos escopos 'Todas'. Sem chaves."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="fecharNavegador" rotulo="Fechar navegador" icone="✕" executor="navegador.fechar"
+			  resumo="Fecha a janela do fluxo"
+			  descricao="Fecha a janela de navegador do fluxo (a aberta por 'Abrir navegador' ou escolhida em 'Selecionar janela').">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Fechar Navegador" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="2 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
 	</Categoria>
 </Acoes>
