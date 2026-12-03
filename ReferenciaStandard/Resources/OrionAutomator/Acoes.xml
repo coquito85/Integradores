@@ -197,6 +197,35 @@
 
 	</Categoria>
 
+	<Categoria nome="Janela / App" cor="#3C3489">
+
+		<Acao nome="abrirApp" rotulo="Abrir aplicativo" icone="⚡" executor="janela.abrir"
+		      resumo="{caminho} {argumentos}"
+		      descricao="Abre um programa ou arquivo, com argumentos opcionais. Pode aguardar o carregamento antes de seguir.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Abrir Aplicativo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="caminho" rotulo="Caminho" tipo="arquivo" obrigatorio="true" filtro="Executáveis (*.exe)|*.exe|Todos os arquivos (*.*)|*.*" categoria="2 - Ação"
+						 descricao="Executável ou arquivo a abrir. Aceita {{variável}} e variáveis de ambiente como %TEMP%."/>
+			<Propriedade nome="argumentos" rotulo="Argumentos" tipo="texto" categoria="2 - Ação"
+						 descricao="Argumentos de linha de comando. Aceita {{variável}}."/>
+			<Propriedade nome="aguardarCarregamento" rotulo="Aguardar carregamento" tipo="bool" padrao="true" categoria="2 - Ação"
+						 descricao="Marcado: espera 1,5 s depois de abrir, para o programa terminar de carregar."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="focarJanela" rotulo="Focar janela" icone="□" executor="janela.focar"
+		      resumo="{tituloJanela}"
+		      descricao="Traz uma janela para a frente e a ativa, localizando-a por parte do título.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Focar Janela" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="tituloJanela" rotulo="Título da janela" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Parte do título da janela. Aceita {{variável}}. Também aceita [HANDLE:0x1234] para focar por handle."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+	</Categoria>
+
 	<Categoria nome="Variável" cor="#3B6D11">
 
 		<!-- ═══ Definir variável ═══════════════════════════════════════════════════════ -->
