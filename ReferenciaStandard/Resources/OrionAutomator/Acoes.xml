@@ -445,6 +445,8 @@
 	</Categoria>
 
 
+
+
 	<!--
   Acoes de IMAGEM e OCR (categoria "Imagem / OCR").
   Uso 1 (testar): mesclar dentro de Config\Acoes.xml ao lado do .exe (a mescla e por "nome").
@@ -454,13 +456,13 @@
     - "variavel", "origemVar", "encontradoVar" guardam so o NOME da variavel, sem chaves.
     - posicao encontrada e gravada como "X,Y" (centro do alvo + deslocamento): serve direto no campo
       "Posição de origem (variável)" (posVar) dos cards Clique / Mover / Scroll.
-    - Regiao de busca: DeX,DeY (canto superior esquerdo) e AteX,AteY (canto inferior direito). Tudo 0 = tela inteira.
-      Os botoes "Capturar origem" / "Capturar fim" do editor aparecem sozinhos por causa desses nomes.
+    - Regiao (DeX,DeY → AteX,AteY; tudo 0 = tela inteira) so existe em "Ler texto (OCR)" e "Capturar tela", onde ela e o ponto
+      da acao. Os botoes "Capturar origem" / "Capturar fim" do editor aparecem sozinhos por causa desses nomes.
+      Os demais cards procuram na tela inteira, como no UIAutomator original (o executor aceita a regiao se um dia voltar ao XML).
     - Nomes lidos pelo VisaoExecutor: imagem, origemVar, confianca, timeoutMs, erroSeNaoEncontrar, variavel, encontradoVar,
       acao, botao, cliques, velocidade, deslocX, deslocY, janelaAlvo, DeX, DeY, AteX, AteY,
       modo, texto, exato, ignorarCaixa, numMin, numMax, ocorrencia, textoVar, juntarCom, somenteNumeros, erroSeVazio, destino.
 -->
-
 	<Categoria nome="Imagem / OCR" cor="#0F6E56">
 
 		<!-- ═══ IMAGEM ═══════════════════════════════════════════════════════ -->
@@ -484,21 +486,13 @@
 			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
 						 descricao="Marcado: não achar interrompe o card (veja 'Em caso de erro'). Desmarcado: segue e grava vazio/False nas variáveis."/>
 
-			<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto superior esquerdo da área de busca. Tudo 0 = tela inteira."/>
-			<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto superior esquerdo da área de busca."/>
-			<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto inferior direito da área de busca."/>
-			<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto inferior direito da área de busca."/>
 
-			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" padrao="imagemPos" categoria="4 - Saída"
+			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" padrao="imagemPos" categoria="3 - Saída"
 						 descricao="Recebe a posição X,Y do centro da imagem (vazio se não achar)."/>
-			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe True ou False. Use num While / Próximo loop / Sair do loop."/>
 
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
@@ -535,21 +529,13 @@
 			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
 						 descricao="Marcado: não achar interrompe o card (veja 'Em caso de erro'). Desmarcado: nada é clicado e o fluxo segue."/>
 
-			<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto superior esquerdo da área de busca. Tudo 0 = tela inteira."/>
-			<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto superior esquerdo da área de busca."/>
-			<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto inferior direito da área de busca."/>
-			<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto inferior direito da área de busca."/>
 
-			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe a posição X,Y onde foi clicado (já com o deslocamento)."/>
-			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe True ou False."/>
 
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
@@ -570,21 +556,13 @@
 			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se expirar" tipo="bool" padrao="True" categoria="2 - Ação"
 						 descricao="Marcado: se não aparecer a tempo, dá erro. Desmarcado: segue o fluxo."/>
 
-			<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto superior esquerdo da área de busca. Tudo 0 = tela inteira."/>
-			<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto superior esquerdo da área de busca."/>
-			<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto inferior direito da área de busca."/>
-			<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto inferior direito da área de busca."/>
 
-			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe a posição X,Y onde a imagem apareceu."/>
-			<Propriedade nome="encontradoVar" rotulo="Variável 'apareceu?'" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="encontradoVar" rotulo="Variável 'apareceu?'" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe True ou False."/>
 
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
@@ -605,19 +583,11 @@
 			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não sumir" tipo="bool" padrao="True" categoria="2 - Ação"
 						 descricao="Marcado: se continuar na tela após o tempo limite, dá erro. Desmarcado: segue o fluxo."/>
 
-			<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto superior esquerdo da área de busca. Tudo 0 = tela inteira."/>
-			<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto superior esquerdo da área de busca."/>
-			<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto inferior direito da área de busca."/>
-			<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto inferior direito da área de busca."/>
 
-			<Propriedade nome="encontradoVar" rotulo="Variável 'sumiu?'" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="encontradoVar" rotulo="Variável 'sumiu?'" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe True se a imagem sumiu, False se continuou na tela."/>
 
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
@@ -638,21 +608,13 @@
 			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="2 - Ação"
 						 descricao="0 = verifica uma vez. Maior = continua tentando até esse tempo antes de responder False."/>
 
-			<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto superior esquerdo da área de busca. Tudo 0 = tela inteira."/>
-			<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto superior esquerdo da área de busca."/>
-			<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto inferior direito da área de busca."/>
-			<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de busca"
-						 descricao="Canto inferior direito da área de busca."/>
 
-			<Propriedade nome="variavel" rotulo="Variável do resultado" tipo="texto" padrao="imagemExiste" obrigatorio="true" categoria="4 - Saída"
+			<Propriedade nome="variavel" rotulo="Variável do resultado" tipo="texto" padrao="imagemExiste" obrigatorio="true" categoria="3 - Saída"
 						 descricao="Recebe True ou False."/>
-			<Propriedade nome="posicaoVar" rotulo="Variável da posição" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="posicaoVar" rotulo="Variável da posição" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe a posição X,Y quando existe (vazio quando não)."/>
 
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
@@ -713,23 +675,15 @@
 			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
 						 descricao="Marcado: não achar interrompe o card. Desmarcado: segue e grava vazio/False."/>
 
-			<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
-						 descricao="Canto superior esquerdo da área lida. Tudo 0 = tela inteira. Regiões pequenas são bem mais rápidas e precisas."/>
-			<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
-						 descricao="Canto superior esquerdo da área lida."/>
-			<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
-						 descricao="Canto inferior direito da área lida."/>
-			<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
-						 descricao="Canto inferior direito da área lida."/>
 
-			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" padrao="textoPos" categoria="4 - Saída"
+			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" padrao="textoPos" categoria="3 - Saída"
 						 descricao="Recebe a posição X,Y do centro do texto (vazio se não achar)."/>
-			<Propriedade nome="textoVar" rotulo="Variável do texto lido" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="textoVar" rotulo="Variável do texto lido" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe o texto exato que o OCR leu (no modo número, o número encontrado)."/>
-			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe True ou False."/>
 
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
@@ -777,23 +731,15 @@
 			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
 						 descricao="Marcado: não achar interrompe o card. Desmarcado: nada é clicado e o fluxo segue."/>
 
-			<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
-						 descricao="Canto superior esquerdo da área lida. Tudo 0 = tela inteira. Regiões pequenas são bem mais rápidas e precisas."/>
-			<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
-						 descricao="Canto superior esquerdo da área lida."/>
-			<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
-						 descricao="Canto inferior direito da área lida."/>
-			<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
-						 descricao="Canto inferior direito da área lida."/>
 
-			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe a posição X,Y onde foi clicado (já com o deslocamento)."/>
-			<Propriedade nome="textoVar" rotulo="Variável do texto lido" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="textoVar" rotulo="Variável do texto lido" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe o texto exato que o OCR leu (no modo número, o número encontrado)."/>
-			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="4 - Saída"
+			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="3 - Saída"
 						 descricao="Opcional. Recebe True ou False."/>
 
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
@@ -837,6 +783,3 @@
 
 </Acoes>
 
-
-
- 
