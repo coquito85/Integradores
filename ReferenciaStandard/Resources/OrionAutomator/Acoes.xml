@@ -331,4 +331,119 @@
 		</Acao>
 
 	</Categoria>
+
+
+	<!--
+  Cards de LAÇOS (grupo "Laços" da categoria "Fluxo").
+  Como ligar no editor:  1ª saída do laço = ↻ CORPO (o que se repete);  2ª saída = ➜ DEPOIS (o que segue quando o laço termina).
+  Dentro do corpo, "Próximo loop" e "Sair do loop" aceitam uma condição opcional (padrão: sempre).
+  Nomes das propriedades lidos pelo motor (Lacos.cs / MotorFluxo): variavel, de, ate, passo, modo, valorA, operador, valorB,
+  contadorVar, listaVar, lista, separador, separadorTexto, aparar, ignorarVazios, itemVar, indiceVar, maxIteracoes, intervaloMs.
+  Os nomes das ações abaixo (for, while, foreach, proximo, sair) precisam ser os mesmos do Acoes.xml embutido; se lá forem outros,
+  troque o atributo nome daqui para casar (a mescla é por nome) ou apague as ações antigas de laço do embutido.
+-->
+	<Categoria nome="Fluxo">
+
+		<!-- ═══ For (contador) ═══ -->
+		<Acao nome="for" grupo="Laços" rotulo="For  (contador)" icone="↻" executor="laco.for"
+			  resumo="{variavel}: {de} → {ate} (passo {passo})"
+			  descricao="Repete o corpo contando de um número até outro. Limites e passo aceitam {{variável}}. O passo pode ser negativo (contagem regressiva).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Laço For" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável do contador" tipo="texto" padrao="i" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da variável que recebe o número da volta atual. Use {{nome}} nos outros cards para ler o valor."/>
+			<Propriedade nome="de" rotulo="De" tipo="texto" padrao="1" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Primeiro valor do contador. Número ou {{variável}}."/>
+			<Propriedade nome="ate" rotulo="Até (inclusive)" tipo="texto" padrao="10" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Último valor do contador, incluído. Número ou {{variável}}."/>
+			<Propriedade nome="passo" rotulo="Passo" tipo="texto" padrao="1" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Quanto soma a cada volta (1, 2, 5...). Negativo conta para trás (use De maior que Até). Não pode ser 0."/>
+			<Propriedade nome="maxIteracoes" rotulo="Máximo de repetições" tipo="int" padrao="100000" min="0" max="100000000" categoria="3 - Execução"
+						 descricao="Segurança: o laço para com erro ao passar deste número de repetições. 0 = sem limite."/>
+			<Propriedade nome="intervaloMs" rotulo="Intervalo entre repetições (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="3 - Execução"
+						 descricao="Pausa ao fim de cada repetição, em milissegundos. 0 = sem pausa."/>
+		</Acao>
+
+		<!-- ═══ While (condição) ═══ -->
+		<Acao nome="while" grupo="Laços" rotulo="While  (condição)" icone="⟳" executor="laco.while"
+			  resumo="{modo} {valorA} {operador} {valorB}"
+			  descricao="Repete o corpo enquanto a condição for verdadeira (ou até ela ficar verdadeira). A condição é verificada antes de cada volta.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Laço While" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="modo" rotulo="Repetir" tipo="lista" padrao="Enquanto" opcoes="Enquanto|Até que" categoria="1 - Geral"
+						 descricao="Enquanto: repete enquanto a condição for verdadeira. Até que: repete até a condição ficar verdadeira."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Primeiro valor da comparação. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador" rotulo="Operador" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio" categoria="2 - Ação"
+						 descricao="Se A e B forem números, compara como número (1.234,5 = 1234.5); senão compara como texto, sem diferenciar maiúsculas."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" categoria="2 - Ação"
+						 descricao="Segundo valor da comparação. Não é usado em 'está vazio' e 'não está vazio'."/>
+			<Propriedade nome="contadorVar" rotulo="Contador de voltas (variável)" tipo="texto" categoria="2 - Ação"
+						 descricao="Opcional. Nome da variável que recebe o número da volta (1, 2, 3...)."/>
+			<Propriedade nome="maxIteracoes" rotulo="Máximo de repetições" tipo="int" padrao="1000" min="0" max="100000000" categoria="3 - Execução"
+						 descricao="Segurança contra laço infinito: para com erro ao passar deste número de repetições. 0 = sem limite (pare com Esc)."/>
+			<Propriedade nome="intervaloMs" rotulo="Intervalo entre repetições (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="3 - Execução"
+						 descricao="Pausa ao fim de cada repetição, em milissegundos. 0 = sem pausa."/>
+		</Acao>
+
+		<!-- ═══ ForEach (lista) ═══ -->
+		<Acao nome="foreach" grupo="Laços" rotulo="ForEach  (lista)" icone="∀" executor="laco.foreach"
+			  resumo="Para cada {itemVar} em {listaVar}{lista}"
+			  descricao="Repete o corpo uma vez para cada item de uma lista (texto separado por vírgula, linha, etc.).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Laço ForEach" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="listaVar" rotulo="Lista de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável que contém a lista. Se preenchida, substitui o campo Lista."/>
+			<Propriedade nome="lista" rotulo="Lista" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Itens separados pelo separador escolhido. Aceita {{variável}}. Ex.: Ana, Bruno, Carla"/>
+			<Propriedade nome="separador" rotulo="Separador" tipo="lista" padrao="Vírgula" opcoes="Vírgula|Ponto e vírgula|Quebra de linha|Barra vertical|Tabulação|Espaço|Personalizado" categoria="2 - Ação"
+						 descricao="Como os itens estão separados dentro do texto."/>
+			<Propriedade nome="separadorTexto" rotulo="Separador personalizado" tipo="texto" categoria="2 - Ação"
+						 descricao="Usado só quando o Separador for Personalizado. \n = quebra de linha, \t = tabulação."/>
+			<Propriedade nome="itemVar" rotulo="Variável do item" tipo="texto" padrao="item" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Recebe o item da volta atual. Use {{item}} nos outros cards."/>
+			<Propriedade nome="indiceVar" rotulo="Variável da posição" tipo="texto" padrao="indice" categoria="2 - Ação"
+						 descricao="Opcional. Recebe a posição do item (1, 2, 3...). Vazio = não grava."/>
+			<Propriedade nome="aparar" rotulo="Remover espaços das pontas" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Tira espaços antes e depois de cada item."/>
+			<Propriedade nome="ignorarVazios" rotulo="Ignorar itens vazios" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Pula itens em branco (ex.: vírgula sobrando no fim)."/>
+			<Propriedade nome="maxIteracoes" rotulo="Máximo de repetições" tipo="int" padrao="100000" min="0" max="100000000" categoria="3 - Execução"
+						 descricao="Segurança: para com erro ao passar deste número de repetições. 0 = sem limite."/>
+			<Propriedade nome="intervaloMs" rotulo="Intervalo entre repetições (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="3 - Execução"
+						 descricao="Pausa ao fim de cada repetição, em milissegundos. 0 = sem pausa."/>
+		</Acao>
+
+		<!-- ═══ Próximo loop ═══ -->
+		<Acao nome="proximo" grupo="Laços" rotulo="Próximo loop" icone="⏭" executor="laco.proximo"
+			  resumo="Quando: {operador} {valorA} {valorB}"
+			  descricao="Pula o resto do corpo e começa a próxima repetição do laço. Só funciona dentro de um laço. Pode ter uma condição.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Próximo loop" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" categoria="2 - Ação"
+						 descricao="Só usado se o Operador não for 'sempre'. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador" rotulo="Operador" tipo="lista" padrao="sempre" opcoes="sempre|igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio" categoria="2 - Ação"
+						 descricao="'sempre' = pula toda vez que o fluxo chegar aqui. Os demais comparam A com B; se a condição for falsa, o fluxo segue para o próximo card."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" categoria="2 - Ação"
+						 descricao="Segundo valor da comparação."/>
+		</Acao>
+
+		<!-- ═══ Sair do loop ═══ -->
+		<Acao nome="sair" grupo="Laços" rotulo="Sair do loop" icone="✕" executor="laco.sair"
+			  resumo="Quando: {operador} {valorA} {valorB}"
+			  descricao="Encerra o laço e segue pela saída ➜ Depois do laço. Só funciona dentro de um laço. Pode ter uma condição.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Sair do loop" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" categoria="2 - Ação"
+						 descricao="Só usado se o Operador não for 'sempre'. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador" rotulo="Operador" tipo="lista" padrao="sempre" opcoes="sempre|igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio" categoria="2 - Ação"
+						 descricao="'sempre' = sai toda vez que o fluxo chegar aqui. Os demais comparam A com B; se a condição for falsa, o fluxo segue para o próximo card."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" categoria="2 - Ação"
+						 descricao="Segundo valor da comparação."/>
+		</Acao>
+
+	</Categoria>
 </Acoes>
+
+
+ 

@@ -1,7 +1,8 @@
-﻿using System.Xml;
+﻿using ExecutorService.Acoes;
+using System.Xml;
 using System.Xml.Linq;
 
-namespace ExecutorService.Acoes
+namespace ExecutorService.Model
 {
     public sealed class ModeloFluxo
     {

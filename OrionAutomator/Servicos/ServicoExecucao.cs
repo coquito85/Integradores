@@ -1,5 +1,7 @@
 using ExecutorService.Acoes;
 using ExecutorService.Controller;
+using ExecutorService.Executores;
+using ExecutorService.Model;
 using ExecutorService.Tema;
 using OrionAutomator.Ponte;
 

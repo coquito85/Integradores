@@ -1,4 +1,4 @@
-using ExecutorService.Acoes;
+ 
 using System.Globalization;
 
 
@@ -80,6 +80,6 @@ namespace ExecutorService.Acoes
         }
     }
 
-    /// <summary>Fluxo em memoria: nos + id do no inicial. Salvo como XML (extensao .uax, a mesma do gerenciador).</summary>
+ 
 
 }

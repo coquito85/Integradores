@@ -65,6 +65,16 @@ const executor = (cat, no) => cat.buscar(no.acao)?.executor;
 export const ehInicio = (cat, no) => executor(cat, no) === "fluxo.inicio";
 export const ehFim = (cat, no) => executor(cat, no) === "fluxo.fim";
 
+// ── Laços ───────────────────────────────────────────────────────────────────────
+// Um laço (For, While, ForEach) usa as 2 primeiras saidas pela ORDEM: 1ª = ↻ corpo (repete a cada volta), 2ª = ➜ depois (segue ao terminar).
+const LACOS = new Set(["laco.for", "laco.while", "laco.foreach"]);
+export const ehLaco = (cat, no) => LACOS.has(executor(cat, no));
+export const ehSinalLaco = (cat, no) => ["laco.proximo", "laco.sair"].includes(executor(cat, no));
+export const SAIDAS_LACO = [
+  { icone: "↻", cor: "#e67e22", titulo: "Repete (corpo do laço)", ordem: "1ª saída" },
+  { icone: "➜", cor: "#2980b9", titulo: "Depois (quando o laço terminar)", ordem: "2ª saída" },
+];
+
 export const inicioDe = (f, cat) => f.nos.find((n) => ehInicio(cat, n)) ?? f.nos[0] ?? null;
 export const totalConexoes = (f) => f.nos.reduce((t, n) => t + n.proximos.filter((id) => buscar(f, id)).length, 0);
 
@@ -108,6 +118,7 @@ export function conectarAoFim(f, novo, cat) {
   if (ehInicio(cat, novo)) return;
   const fim = ultimoDaCadeia(f, cat);
   if (!fim || fim === novo || ehFim(cat, fim)) return;
+  if (ehLaco(cat, fim) && fim.proximos.length >= 2) return;   // laço completo (corpo + depois): o novo card fica solto
   fim.proximos.push(novo.id);
 }
 
@@ -132,11 +143,14 @@ export function organizarVertical(f, cat) {
 }
 
 /** Regras de ligacao manual (arrastar da porta de saida ate outro no). */
-export function podeConectar(f, de, para, cat) {
+/** "substituindo": id do destino que esta sendo trocado (mover para outro card) — nao conta como uma saida a mais. */
+export function podeConectar(f, de, para, cat, substituindo = null) {
   if (de === para) return { ok: false, motivo: "Um nó não pode ligar a si mesmo." };
   if (ehFim(cat, de)) return { ok: false, motivo: "Nada vem depois do nó Fim." };
   if (ehInicio(cat, para)) return { ok: false, motivo: "Nada vem antes do nó Início." };
   if (de.proximos.includes(para.id)) return { ok: false, motivo: "Já existe uma conexão igual para esse card." };
+  if (ehLaco(cat, de) && de.proximos.length >= 2 && !substituindo)
+    return { ok: false, motivo: "Um laço tem só 2 saídas: ↻ repete (1ª) e ➜ depois (2ª). Exclua uma conexão antes de ligar outra." };
   // ciclo: seguindo a partir de "para" nao pode chegar em "de" (o motor nao suporta lacos)
   const vistos = new Set(), pilha = [para];
   while (pilha.length) {
@@ -268,6 +282,24 @@ function antecessores(f, no) {
   return vistos;
 }
 
+/** O card esta no corpo (alcancavel pela 1ª saida) de algum laço? */
+function dentroDeLaco(f, cat, no) {
+  for (const l of f.nos) {
+    if (!ehLaco(cat, l)) continue;
+    const corpo = destinos(f, l)[0];
+    if (!corpo) continue;
+    const vistos = new Set(), pilha = [corpo];
+    while (pilha.length) {
+      const n = pilha.pop();
+      if (vistos.has(n.id)) continue;
+      vistos.add(n.id);
+      if (n === no) return true;
+      pilha.push(...destinos(f, n));
+    }
+  }
+  return false;
+}
+
 export function problemas(f, cat, desde = null) {
   const lista = [];
   if (!desde && !inicioDe(f, cat)) return [{ no: null, titulo: "Fluxo", mensagem: "O fluxo não tem nó de Início." }];
@@ -279,6 +311,10 @@ export function problemas(f, cat, desde = null) {
       const m = validar(p, valor(no, p.nome));
       if (m) lista.push({ no, titulo: tituloNo(def, no), mensagem: m });
     }
+    if (ehLaco(cat, no) && !destinos(f, no)[0])
+      lista.push({ no, titulo: tituloNo(def, no), mensagem: "O laço não tem corpo: ligue a 1ª saída (↻) ao que deve se repetir." });
+    if (ehSinalLaco(cat, no) && !dentroDeLaco(f, cat, no))
+      lista.push({ no, titulo: tituloNo(def, no), mensagem: "Só funciona dentro de um laço: ligue este card ao corpo (↻) de um For, While ou ForEach." });
     for (const r of referenciasDe(no)) {   // posicao/valor vindo de outro card: o card precisa existir e executar ANTES
       const origem = buscar(f, r.id);
       if (!origem) lista.push({ no, titulo: tituloNo(def, no), mensagem: `Usa '${r.prop}' de um card que não existe mais (foi excluído?). Desvincule ou escolha outro card.` });

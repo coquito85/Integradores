@@ -2,7 +2,7 @@
 import { limitar } from "../util.js";
 import { LARGURA as W, ALTURA as H, GRADE, buscar, novoNo, conectarAoFim, excluir, organizarVertical,
          podeConectar, conectar, religarDestino, removerConexao, moverOrdem, destinos, numerarNos, tituloNo, resumoNo, descricaoNo, referenciasDe, remapearReferencias, ehInicio, ehFim, ehIgnorado, temPausa,
-         alternarIgnorado, alternarPausa } from "./modelo.js";
+         alternarIgnorado, alternarPausa, ehLaco, SAIDAS_LACO } from "./modelo.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const ZMIN = 0.25, ZMAX = 3;
@@ -308,7 +308,7 @@ export class Canvas {
     const { de, paraId } = this.religar, f = this.o.fluxo();
     this.#cancelarReligacao();
     if (!alvo || alvo === de || alvo.id === paraId) return;   // mesmo destino: nada a fazer (como no original)
-    const r = podeConectar(f, de, alvo, this.o.catalogo());
+    const r = podeConectar(f, de, alvo, this.o.catalogo(), paraId);
     if (!r.ok) return this.o.aoAviso((r.motivo.startsWith("Já existe") ? "⚠ " : "⊘ ") + r.motivo);
     religarDestino(f, de, paraId, alvo);
     this.selAresta = { de: de.id, para: alvo.id };
@@ -320,7 +320,7 @@ export class Canvas {
     this.temp.setAttribute("d", `M${de.x + W / 2} ${de.y + H}L${p.x} ${p.y}`);
     const alvo = this.#noEm(e);
     this.gNos.querySelectorAll(".porta.alvo").forEach((c) => c.classList.remove("alvo"));
-    if (alvo && alvo !== de && podeConectar(this.o.fluxo(), de, alvo, this.o.catalogo()).ok)
+    if (alvo && alvo !== de && podeConectar(this.o.fluxo(), de, alvo, this.o.catalogo(), this.religar.paraId).ok)
       this.gNos.querySelector(`.no[data-id="${alvo.id}"] .porta`)?.classList.add("alvo");
   }
 
@@ -537,7 +537,10 @@ export class Canvas {
     this.#esconderDica();
     this.dicaDe = porta + e.target.parentNode?.dataset?.id;
     this.dicaTimer = setTimeout(() => {
-      const [titulo, texto] = DICA_PORTA[porta];
+      const noPorta = buscar(this.o.fluxo(), e.target.parentNode?.dataset?.id);
+      const [titulo, texto] = porta === "saida" && noPorta && ehLaco(this.o.catalogo(), noPorta)
+        ? ["Saída do laço", "1ª ligação = ↻ corpo (repete a cada volta). 2ª ligação = ➜ depois (segue quando o laço terminar)."]
+        : DICA_PORTA[porta];
       this.dicaTitulo.textContent = titulo; this.dicaTexto.textContent = texto;
       this.dica.hidden = false;
       this.#posicionarDica(x, y, r);
@@ -570,14 +573,16 @@ export class Canvas {
 
   /** Uma curva por saida. Com 2+ saidas cada uma ganha cor e a bolinha com a ordem de execucao (1, 2, 3…). */
   #desenharArestas() {
-    const f = this.o.fluxo(), selos = [];
+    const f = this.o.fluxo(), cat = this.o.catalogo(), selos = [];
     this.gArestas.replaceChildren(); this.gOrdem.replaceChildren();
     for (const de of f.nos) {
-      const varias = de.proximos.length > 1;
+      const laco = ehLaco(cat, de);   // laço: 1ª saída = ↻ corpo, 2ª = ➜ depois (o selo aparece mesmo com uma só ligação)
+      const varias = laco || de.proximos.length > 1;
       de.proximos.forEach((id, i) => {
         const para = buscar(f, id);
         if (!para) return;
-        const d = this.#caminho(de, para), cor = CORES_ORDEM[i % CORES_ORDEM.length];
+        const sl = laco ? SAIDAS_LACO[i] : null;
+        const d = this.#caminho(de, para), cor = sl ? sl.cor : CORES_ORDEM[i % CORES_ORDEM.length];
         const sel = this.selAresta?.de === de.id && this.selAresta?.para === id;
         const g = svg("g", { class: `aresta-grupo ${varias ? "ordem" : ""} ${sel ? "sel" : ""}`, "data-de": de.id, "data-para": id, style: varias ? `--cor-ordem:${cor}` : null },
           svg("path", { class: "aresta-area", d }), svg("path", { class: "aresta", d, "marker-end": "url(#seta)" }));
@@ -585,8 +590,8 @@ export class Canvas {
           const c = this.#pontoNaCurva(de, para, 0.5);
           // as bolinhas ficam numa camada acima de todas as curvas (a area clicavel de outra curva nao pode cobri-las)
           selos.push(svg("g", { class: `aresta-ordem ${sel ? "sel" : ""}`, "data-de": de.id, "data-para": id, transform: `translate(${c.x} ${c.y})`, style: `--cor-ordem:${cor}` },
-            svg("circle", { r: 9 }), svg("text", { "text-anchor": "middle", "dominant-baseline": "central" }, String(i + 1)),
-            svg("title", {}, `Executa em ${i + 1}º lugar`)));
+            svg("circle", { r: 9 }), svg("text", { "text-anchor": "middle", "dominant-baseline": "central" }, sl ? sl.icone : String(i + 1)),
+            svg("title", {}, sl ? `${sl.ordem}: ${sl.titulo}` : laco ? `Saída extra do laço (${i + 1}ª): ignorada na execução` : `Executa em ${i + 1}º lugar`)));
         }
         this.gArestas.append(g);
       });

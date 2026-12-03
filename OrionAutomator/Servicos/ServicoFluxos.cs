@@ -1,4 +1,3 @@
-using ExecutorService.Acoes;
 using ExecutorService.Model;
 using OrionAutomator.Ponte;
 using System.Globalization;
