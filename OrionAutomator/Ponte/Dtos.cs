@@ -9,7 +9,12 @@ namespace OrionAutomator.Ponte
     /// a ordem e o numero mostrado na conexao). Se vier null/vazio, vale Proximo.
     /// </summary>
     public sealed record NoDto(string Id, string Acao, int X, int Y, string? Proximo, Dictionary<string, string>? Valores, List<string>? Proximos = null);
-    public sealed record FluxoDto(string Nome, string? Caminho, List<NoDto> Nos);
+
+    /// <summary>
+    /// Tipo = tipo do fluxo escolhido na interface (a interface JA envia este campo; antes ele era ignorado e perdido ao salvar).
+    /// Opcional e no final: construcoes antigas new FluxoDto(nome, caminho, nos) continuam compilando.
+    /// </summary>
+    public sealed record FluxoDto(string Nome, string? Caminho, List<NoDto> Nos, string? Tipo = null);
 
     // ── Catalogo de acoes ───────────────────────────────────────────────────
     public sealed record PropriedadeDto(

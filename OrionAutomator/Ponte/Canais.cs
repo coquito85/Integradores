@@ -1,6 +1,7 @@
 using ExecutorService.Tema;
 using OrionAutomator.Servicos;
 using System.Diagnostics;
+using System.IO;
 
 namespace OrionAutomator.Ponte
 {
@@ -50,6 +51,9 @@ namespace OrionAutomator.Ponte
                 return null;
             });
 
+            // pre-visualizacao de imagem no painel de propriedades (ver PreviaImagem.cs)
+            p.Sincrono<CaminhoReq>("sistema.lerImagem", r => PreviaImagem.Ler(r.Caminho));
+
             p.Sincrono<ArquivoReq>("sistema.escolherArquivo", r => new { caminho = c.Fluxos.EscolherArquivo(r.Titulo, r.Filtro) });
 
             // "Capturar Posição": minimiza a janela, mostra X/Y em tempo real junto ao cursor e devolve o ponto clicado.
@@ -82,8 +86,20 @@ namespace OrionAutomator.Ponte
             p.Sincrono<AbrirReq>("fluxos.abrir", r => c.Fluxos.Abrir(r.Caminho, r.Intencao));
             p.Sincrono<SalvarReq>("fluxos.salvar", r =>
             {
-                var res = c.Fluxos.Salvar(r);
-                return res == null ? new { caminho = (string?)null, nome = (string?)null } : new { caminho = (string?)res.Value.Caminho, nome = (string?)res.Value.Nome };
+                // Qualquer falha (permissao, disco, caminho invalido, conversao do DTO) vira mensagem na interface, nunca queda do app.
+                try
+                {
+                    var res = c.Fluxos.Salvar(r);
+                    return res == null ? new { caminho = (string?)null, nome = (string?)null } : new { caminho = (string?)res.Value.Caminho, nome = (string?)res.Value.Nome };
+                }
+                catch (PonteException) { throw; }
+                catch (UnauthorizedAccessException) { throw new PonteException("Sem permissão para gravar neste local. Escolha outra pasta."); }
+                catch (IOException ex) { throw new PonteException("Não foi possível gravar o arquivo: " + ex.Message); }
+                catch (Exception ex)
+                {
+                    PonteJs.Registrar_Log("fluxos.salvar", ex);
+                    throw new PonteException("Falha ao salvar o fluxo: " + ex.Message);
+                }
             });
             p.Sincrono<CaminhoReq>("fluxos.remover", r => { c.Fluxos.Remover(r.Caminho); return null; });
             p.Sincrono<CaminhoReq>("fluxos.agenda.obter", r => c.Fluxos.AgendaObter(r.Caminho));

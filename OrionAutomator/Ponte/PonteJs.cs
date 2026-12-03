@@ -1,5 +1,6 @@
 using Microsoft.Web.WebView2.Core;
 using System.Diagnostics;
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -66,20 +67,35 @@ namespace OrionAutomator.Ponte
         public void Conectar(CoreWebView2 web)
         {
             _web = web;
-            web.WebMessageReceived += async (_, e) => await ReceberAsync(e);
+            // async void: NENHUMA excecao pode escapar daqui, senao o processo inteiro cai (foi o que fechava o app ao salvar).
+            web.WebMessageReceived += async (_, e) =>
+            {
+                try { await ReceberAsync(e); }
+                catch (Exception ex) { Registrar_Log("WebMessageReceived", ex); }
+            };
         }
 
         private async Task ReceberAsync(CoreWebView2WebMessageReceivedEventArgs e)
         {
+            // Le TUDO do evento antes de ceder a vez: depois do await o objeto do WebView2 nao deve mais ser usado.
+            string origemTxt, json;
+            try { origemTxt = e.Source; json = e.WebMessageAsJson; }
+            catch (Exception ex) { Registrar_Log("leitura da mensagem", ex); return; }
+
             // so aceita mensagens da propria interface (origem do virtual host)
-            if (!Uri.TryCreate(e.Source, UriKind.Absolute, out var origem) ||
+            if (!Uri.TryCreate(origemTxt, UriKind.Absolute, out var origem) ||
                 !string.Equals(origem.Host, Hospedagem.Host, StringComparison.OrdinalIgnoreCase))
                 return;
+
+            // Devolve o controle ao WebView2 ANTES de executar o canal. Canais "sincronos" que abrem dialogo modal
+            // (Salvar, Abrir...) rodavam dentro do callback do WebView2, com o loop de mensagens reentrante: causa classica de
+            // travamento/fechamento. Com o Yield, o callback termina e o canal continua na thread de UI (SynchronizationContext).
+            await Task.Yield();
 
             long id = -1;
             try
             {
-                using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+                using var doc = JsonDocument.Parse(json);
                 var raiz = doc.RootElement;
                 if (raiz.TryGetProperty("id", out var idEl) && idEl.TryGetInt64(out var idv)) id = idv;
 
@@ -95,7 +111,7 @@ namespace OrionAutomator.Ponte
             catch (PonteException ex) { Responder(id, false, erro: ex.Message); }
             catch (Exception ex)
             {
-                Debug.WriteLine("[Ponte] " + ex);
+                Registrar_Log("canal", ex);
                 Responder(id, false, erro: ex.Message);
             }
         }
@@ -103,21 +119,35 @@ namespace OrionAutomator.Ponte
         private void Responder(long id, bool ok, object? dados = null, string? erro = null)
         {
             if (id < 0) return;
-            Enviar(new { id, ok, dados, erro });
+            try { Enviar(new { id, ok, dados, erro }); }
+            catch (Exception ex)
+            {
+                // resposta que nao serializa (ex.: objeto estranho): avisa o JS em vez de deixa-lo esperando para sempre
+                Registrar_Log("serializar resposta", ex);
+                try { Enviar(new { id, ok = false, dados = (object?)null, erro = "Falha ao montar a resposta: " + ex.Message }); } catch { }
+            }
         }
 
         /// <summary>Evento espontaneo C# → JS. Pode ser chamado de qualquer thread.</summary>
-        public void Emitir(string evento, object? dados = null) => Enviar(new { evento, dados });
+        public void Emitir(string evento, object? dados = null)
+        {
+            try { Enviar(new { evento, dados }); }
+            catch (Exception ex) { Registrar_Log("evento " + evento, ex); }
+        }
 
         private void Enviar(object mensagem)
         {
             if (_web == null || _thread.IsDisposed) return;
 
+            // serializa fora do try do Post: erro de serializacao precisa chegar ao chamador (Responder)
+            string texto = JsonSerializer.Serialize(mensagem, Json);
+
             void Postar()
             {
-                try { _web.PostWebMessageAsJson(JsonSerializer.Serialize(mensagem, Json)); }
+                try { _web?.PostWebMessageAsJson(texto); }
                 catch (ObjectDisposedException) { }
                 catch (InvalidOperationException) { }
+                catch (Exception ex) { Registrar_Log("PostWebMessage", ex); }
             }
 
             if (_thread.InvokeRequired)
@@ -125,6 +155,21 @@ namespace OrionAutomator.Ponte
                 try { _thread.BeginInvoke((Action)Postar); } catch (InvalidOperationException) { }
             }
             else Postar();
+        }
+
+        // ── Log de erros (para descobrir a causa real quando algo falha) ────
+        /// <summary>Grava em %LocalAppData%\OrionAutomator\ponte.log e no Debug.</summary>
+        public static void Registrar_Log(string onde, Exception ex)
+        {
+            var linha = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{onde}] {ex}{Environment.NewLine}";
+            Debug.WriteLine("[Ponte] " + linha);
+            try
+            {
+                var pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator");
+                Directory.CreateDirectory(pasta);
+                File.AppendAllText(Path.Combine(pasta, "ponte.log"), linha);
+            }
+            catch { /* log nunca pode derrubar o app */ }
         }
     }
 

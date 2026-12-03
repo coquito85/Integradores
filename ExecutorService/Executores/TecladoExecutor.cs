@@ -36,10 +36,14 @@ namespace ExecutorService.Executores
             if (tecla.Length == 0) throw new Exception("Tecla especial: informe a tecla.");
             await MouseExecutor.AtivarJanelaAsync(no, ctx, ct);
             if (HotkeyTranslator.SpecialKeyMaps.TryGetValue(tecla, out var mapa)) tecla = mapa.Trim('{', '}');
+            // AutoIt: letra MAIUSCULA em Send() embute o Shift ("^{L}" vira Ctrl+Shift+L, que nao faz nada no navegador).
+            // Para atalhos, a letra vai sempre minuscula; o Shift so entra se o toggle "Shift" estiver ligado.
+            else if (tecla.Length == 1 && char.IsLetter(tecla[0])) tecla = tecla.ToLowerInvariant();
 
             string mods = (no.Bool("ctrl") ? "^" : "") + (no.Bool("shift") ? "+" : "") + (no.Bool("alt") ? "!" : "");
             ctx.Log($"  ⌨ Tecla {(mods.Length > 0 ? mods : "")}{{{tecla}}}");
             await ctx.AutoIt.HotKeyAsync(mods, tecla);
+            await Task.Delay(150, ct);   // deixa o atalho (ex.: Ctrl+L focar a barra) fazer efeito antes do proximo passo
         }
     }
 }
