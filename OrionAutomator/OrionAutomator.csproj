@@ -4,12 +4,13 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
+	  <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-	  <PackageId>BetaAnalytics.DataAnalyzer</PackageId>
+	  <PackageId>BetaAnalytics.OrionAutomator</PackageId>
 	  <RootNamespace>$(MSBuildProjectName.Replace(" ", "_"))</RootNamespace>
-	  <AssemblyName>BetaAnalytics.DataAnalyzer</AssemblyName>
-
+	  <AssemblyName>BetaAnalytics.OrionAutomator</AssemblyName>
+ 
 	  <!-- Remove pastas net10.0-windows e similares -->
 	  <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 	  <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
@@ -23,7 +24,10 @@
 
 	  
   </PropertyGroup>
-
+	<ItemGroup>
+		<Reference Include="UIAutomationClient" />
+		<Reference Include="UIAutomationTypes" />
+	</ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
   </ItemGroup>

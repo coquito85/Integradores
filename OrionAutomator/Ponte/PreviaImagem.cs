@@ -1,4 +1,6 @@
-﻿namespace OrionAutomator.Ponte
+﻿using System.IO;
+
+namespace OrionAutomator.Ponte
 {
     /// <summary>
     /// Canal "sistema.lerImagem": devolve a imagem de um caminho como data URI para a pré-visualização do painel de propriedades

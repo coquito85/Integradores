@@ -1,6 +1,7 @@
 using ExecutorService.Model;
 using OrionAutomator.Ponte;
 using System.Globalization;
+using System.IO;
 
 namespace OrionAutomator.Servicos
 {

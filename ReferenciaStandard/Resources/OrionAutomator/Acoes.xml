@@ -843,4 +843,113 @@
 
 	</Categoria>
 
+	<Categoria nome="Navegador" cor="#1565C0">
+		<Acao nome="abrirNavegador" rotulo="Abrir navegador" icone="🌐" executor="navegador.abrir"
+			 resumo="{navegador} → {url}"
+			 descricao="Abre o navegador normal na URL. Os cards seguintes (clicar, digitar, extrair, aguardar) agem nessa janela.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Abrir Navegador" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="navegador" rotulo="Navegador" tipo="lista" opcoes="Chrome|Edge|Firefox|Brave" padrao="Chrome" categoria="2 - Ação"
+						 descricao="Navegador a abrir."/>
+			<Propriedade nome="url" rotulo="URL" tipo="texto" padrao="https://" categoria="2 - Ação"
+						 descricao="Endereço a abrir. Aceita {{variável}}."/>
+			<Propriedade nome="aguardarMs" rotulo="Aguardar carregamento (ms)" tipo="int" padrao="2000" min="0" max="600000" categoria="2 - Ação"
+						 descricao="Pausa depois que a janela aparece, para a página carregar."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="clicarElemento" rotulo="Clicar elemento" icone="🖱" executor="navegador.clicar"
+			  resumo="{busca}: {valor}"
+			  descricao="Espera o elemento aparecer na página e clica nele.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Clicar Elemento" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="Nome contém" categoria="2 - Ação"
+						 descricao="Nome = texto visível/rótulo do elemento. ID HTML = atributo id."/>
+			<Propriedade nome="valor" rotulo="Valor" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Texto ou id a procurar. Aceita {{variável}}."/>
+			<Propriedade nome="controle" rotulo="Tipo de elemento" tipo="lista" opcoes="Qualquer|Botão|Link|Campo de texto|Caixa de seleção|Lista suspensa|Texto" padrao="Qualquer" categoria="2 - Ação"
+						 descricao="Restringe a busca (evita clicar num texto de mesmo nome)."/>
+			<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
+						 descricao="1 = primeiro encontrado, 2 = segundo, etc."/>
+			<Propriedade nome="modoClique" rotulo="Modo do clique" tipo="lista" opcoes="Automático|Mouse físico" padrao="Automático" categoria="2 - Ação"
+						 descricao="Automático tenta o comando do elemento e, se não der, usa o mouse. Mouse físico move o cursor e clica."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="100" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto esperar o elemento aparecer."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="digitarCampo" rotulo="Digitar no campo" icone="T" executor="navegador.digitar"
+			  resumo="{busca}: {valor} ← {texto}"
+			  descricao="Espera o campo aparecer e digita o texto nele.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Digitar no Campo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="ID HTML" categoria="2 - Ação"
+						 descricao="Nome = rótulo do campo. ID HTML = atributo id."/>
+			<Propriedade nome="valor" rotulo="Valor" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Texto ou id a procurar. Aceita {{variável}}."/>
+			<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
+						 descricao="1 = primeiro campo encontrado, 2 = segundo, etc."/>
+			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Texto a digitar. Aceita {{variável}}."/>
+			<Propriedade nome="modoDigitar" rotulo="Modo de digitação" tipo="lista" opcoes="Automático|Teclado" padrao="Automático" categoria="2 - Ação"
+						 descricao="Automático preenche direto no campo (rápido). Teclado clica no campo e digita tecla a tecla (use se o site não reconhecer o texto)."/>
+			<Propriedade nome="limpar" rotulo="Limpar antes" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Apaga o conteúdo atual antes de digitar."/>
+			<Propriedade nome="enter" rotulo="Pressionar Enter ao final" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Envia Enter depois do texto (buscas e logins)."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="100" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto esperar o campo aparecer."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="extrairTexto" rotulo="Extrair texto" icone="📄" executor="navegador.texto"
+			  resumo="{busca}: {valor} → {variavel}"
+			  descricao="Lê o texto (ou o valor) de um elemento da página e guarda na variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="Nome contém" categoria="2 - Ação"
+						 descricao="Nome = texto visível/rótulo. ID HTML = atributo id."/>
+			<Propriedade nome="valor" rotulo="Valor" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Texto ou id a procurar. Aceita {{variável}}."/>
+			<Propriedade nome="controle" rotulo="Tipo de elemento" tipo="lista" opcoes="Qualquer|Botão|Link|Campo de texto|Caixa de seleção|Lista suspensa|Texto" padrao="Qualquer" categoria="2 - Ação"
+						 descricao="Restringe a busca."/>
+			<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
+						 descricao="1 = primeiro encontrado, 2 = segundo, etc."/>
+			<Propriedade nome="ler" rotulo="O que ler" tipo="lista" opcoes="Automático|Valor (campos)|Nome (texto)" padrao="Automático" categoria="2 - Ação"
+						 descricao="Automático: valor do campo se houver, senão o texto do elemento."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="100" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto esperar o elemento aparecer."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="texto" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe o texto lido (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="aguardarElemento" rotulo="Aguardar elemento" icone="⏳" executor="navegador.aguardar"
+			  resumo="{condicao}: {valor}"
+			  descricao="Espera um elemento aparecer/sumir, ou a URL conter um texto (ex.: depois de um login).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar Elemento" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="condicao" rotulo="Condição" tipo="lista" opcoes="Visível|Presente|Sumir|URL contém" padrao="Visível" categoria="2 - Ação"
+						 descricao="Visível: aparece na tela. Presente: existe na página. Sumir: desaparece (ex.: 'Carregando'). URL contém: a URL da janela passa a conter o Valor."/>
+			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="Nome contém" categoria="2 - Ação"
+						 descricao="Ignorado na condição 'URL contém'."/>
+			<Propriedade nome="valor" rotulo="Valor" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Texto/id do elemento, ou trecho da URL. Aceita {{variável}}."/>
+			<Propriedade nome="controle" rotulo="Tipo de elemento" tipo="lista" opcoes="Qualquer|Botão|Link|Campo de texto|Caixa de seleção|Lista suspensa|Texto" padrao="Qualquer" categoria="2 - Ação"
+						 descricao="Restringe a busca."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="10000" min="100" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto tempo esperar."/>
+			<Propriedade nome="erroSeExpirar" rotulo="Erro se expirar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: estourar o tempo dá erro. Desmarcado: segue o fluxo."/>
+			<Propriedade nome="encontradoVar" rotulo="Variável 'deu certo?'" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe True ou False."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+	</Categoria>
 </Acoes>
