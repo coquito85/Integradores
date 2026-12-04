@@ -166,6 +166,8 @@
 						 descricao="Texto a digitar. Com 'Interpretar variáveis' marcado, {{nome}} é trocado pelo valor da variável."/>
 			<Propriedade nome="atraso" rotulo="Atraso entre teclas (ms)" tipo="int" padrao="30" min="0" max="5000" categoria="2 - Ação"
 						 descricao="Pausa entre uma tecla e outra, em milissegundos. 0 = o mais rápido possível."/>
+			<Propriedade nome="quebraLinha" rotulo="Quebra de linha" tipo="lista" opcoes="Shift+Enter|Enter|Espaço|Ignorar" padrao="Shift+Enter" categoria="2 - Ação"
+						 descricao="Como digitar cada quebra de linha do texto. Shift+Enter: nova linha sem enviar (chats). Enter: tecla Enter (editores, células do Excel). Espaço: troca a quebra por um espaço. Ignorar: remove a quebra."/>
 			<Propriedade nome="interpretar" rotulo="Interpretar variáveis (ex: {{i}})" tipo="bool" padrao="False" categoria="2 - Ação"
 						 descricao="Troca {{nome}} dentro do Texto pelo valor da variável. Use chave dupla; variável inexistente vira texto vazio."/>
 

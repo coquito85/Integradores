@@ -3,22 +3,14 @@ using ExecutorService.Engine;
 using ExecutorService.Executores;
 using ExecutorService.Model;
 
-
 namespace ExecutorService.Controller
 {
-
-    // ══ Motor ═════════════════════════════════════════════════════════════════
-    /// <summary>
-    /// Percorre a cadeia de nos a partir do "Início", valida as propriedades pelas regras do XML (tipo/min/max/lista)
-    /// e chama o executor registrado. Eventos sao disparados na thread de quem chamou ExecutarAsync (a da tela).
-    /// </summary>
     public sealed class FluxoController
     {
         private CancellationTokenSource? _cts;
         private volatile bool _pausado;
-        private int _lacosAbertos;   // quantos laços estão rodando agora (Próximo/Sair só valem dentro de um)
+        private int _lacosAbertos;
 
-        /// <summary>Tudo o que a cadeia (e os laços, que a chamam de novo para o corpo) precisa para andar.</summary>
         private sealed record Corrida(ModeloFluxo Modelo, CatalogoAcoes Catalogo, RegistroExecutores Registro, ContextoExecucao Ctx, string? InicioId, CancellationToken Ct);
 
         public bool EmExecucao { get; private set; }
@@ -26,13 +18,12 @@ namespace ExecutorService.Controller
 
         public event Action<NoFluxo>? NoAlterado;
         public event Action<string>? Log;
-        public event Action? EstadoMudou;   // iniciou, pausou, retomou, terminou
+        public event Action? EstadoMudou;
 
         public void Pausar() { if (EmExecucao && !_pausado) { _pausado = true; Log?.Invoke("⏸ Execução pausada."); EstadoMudou?.Invoke(); } }
         public void Retomar() { if (EmExecucao && _pausado) { _pausado = false; Log?.Invoke("▶ Execução retomada."); EstadoMudou?.Invoke(); } }
         public void Parar() { if (EmExecucao) { _cts?.Cancel(); _pausado = false; } }
 
-        /// <param name="inicioId">Null = comeca no "Início". Informado = "Executar a partir daqui" (comeca neste no).</param>
         public async Task ExecutarAsync(ModeloFluxo modelo, CatalogoAcoes catalogo, RegistroExecutores registro, AutoItController autoIt, string? inicioId = null)
         {
             if (EmExecucao) return;
@@ -42,7 +33,6 @@ namespace ExecutorService.Controller
             var ct = _cts.Token;
             var ctx = new ContextoExecucao(autoIt, m => Log?.Invoke(m));
 
-            // Atalhos globais durante a execucao (como no original): Esc/F7 = parar, F6 = pausar/retomar.
             Action pausarOuRetomar = () => { if (_pausado) Retomar(); else Pausar(); };
             GlobalHook.StopRequested += Parar;
             GlobalHook.PauseRequested += pausarOuRetomar;
@@ -85,9 +75,6 @@ namespace ExecutorService.Controller
             }
         }
 
-        /// <summary>Próximo nó depois de "atual": num laço a 1ª saída é o corpo, então o caminho normal é a 2ª ("depois").</summary>
-
-    
         private static NoFluxo? ProximoDe(NoFluxo atual, DefinicaoAcao def, ModeloFluxo modelo)
         {
             if (!Laco.EhRepeticao(def.Executor) && !Condicao.EhCondicao(def.Executor))
@@ -95,6 +82,7 @@ namespace ExecutorService.Controller
             var saidas = atual.Saidas();
             return saidas.Count > 1 ? modelo.Buscar(saidas[1]) : null;
         }
+
         private static void ValidarPropriedades(NoFluxo no, DefinicaoAcao def)
         {
             foreach (var p in def.Propriedades)
@@ -106,11 +94,10 @@ namespace ExecutorService.Controller
 
         private void Marcar(NoFluxo no, EstadoNo estado) { no.Estado = estado; NoAlterado?.Invoke(no); }
 
-        /// <summary>Anda pela cadeia a partir de "atual". Devolve true se chegou no nó Fim (encerra o fluxo todo, mesmo de dentro de um laço).</summary>
         private async Task<bool> ExecutarCadeiaAsync(NoFluxo? atual, Corrida c)
         {
             var ct = c.Ct;
-            var visitados = new HashSet<string>();   // por cadeia: o corpo de um laço começa limpo a cada volta
+            var visitados = new HashSet<string>();
 
             while (atual != null)
             {
@@ -138,7 +125,6 @@ namespace ExecutorService.Controller
                     while (_pausado) await Task.Delay(100, ct);
                 }
 
-                // ── laços: o motor roda o corpo (1ª saída) e depois segue pela 2ª saída ──
                 if (Laco.EhRepeticao(def.Executor))
                 {
                     Log?.Invoke($"▶ {atual.Titulo(def)}");
@@ -146,7 +132,7 @@ namespace ExecutorService.Controller
                     atual = ProximoDe(atual, def, c.Modelo);
                     continue;
                 }
-                // ── condições: 1ª saída = ✓ Sim, 2ª saída = ✗ Não (Else If = outra condição ligada na 2ª) ──
+
                 if (Condicao.EhCondicao(def.Executor))
                 {
                     Log?.Invoke($"▶ {atual.Titulo(def)}");
@@ -157,7 +143,7 @@ namespace ExecutorService.Controller
                         ValidarPropriedades(atual, def);
 
                         var saidas = atual.Saidas();
-                        c.Ctx.Log($"  🔎 Saídas de '{atual.Titulo(def)}': {saidas.Count} → [{string.Join(", ", saidas)}]");                       
+                        c.Ctx.Log($"  🔎 Saídas de '{atual.Titulo(def)}': {saidas.Count} → [{string.Join(", ", saidas)}]");
                         if (saidas.Count == 0)
                             throw new Exception($"A condição '{atual.Titulo(def)}' não tem saída: ligue a 1ª saída (✓ Sim).");
                         if (saidas.Count > 2)
@@ -179,10 +165,10 @@ namespace ExecutorService.Controller
                         Marcar(atual, EstadoNo.Erro);
                         throw;
                     }
-                    atual = destino;   // segue pelo ramo escolhido (mesma cadeia: a detecção de ciclo continua valendo)
+                    atual = destino;
                     continue;
                 }
-                // ── Próximo loop / Sair do loop (com condição opcional) ──
+
                 if (Laco.EhSinal(def.Executor))
                 {
                     Log?.Invoke($"▶ {atual.Titulo(def)}");
@@ -209,7 +195,6 @@ namespace ExecutorService.Controller
                     continue;
                 }
 
-                // ── Aguardar ação manual: pausa o motor até o usuário clicar em Retomar (ou F6) ──
                 if (def.Executor.Equals("fluxo.pausaManual", StringComparison.OrdinalIgnoreCase))
                 {
                     Log?.Invoke($"▶ {atual.Titulo(def)}");
@@ -237,10 +222,6 @@ namespace ExecutorService.Controller
             return false;
         }
 
-        /// <summary>
-        /// Roda um laço: 1ª saída = corpo (repetido), 2ª saída = depois (o chamador segue por ela). Respeita pausa e Esc a cada volta,
-        /// o limite "Máximo de repetições" e o intervalo. Devolve true se o corpo chegou no nó Fim.
-        /// </summary>
         private async Task<bool> ExecutarLacoAsync(NoFluxo no, DefinicaoAcao def, Corrida c)
         {
             var ct = c.Ct;
@@ -308,7 +289,6 @@ namespace ExecutorService.Controller
             }
         }
 
-        /// <summary>false = interromper o fluxo (erro com emErro=Stop).</summary>
         private async Task<bool> ExecutarNoAsync(NoFluxo no, DefinicaoAcao def, IExecutorAcao executor, ContextoExecucao ctx, CancellationToken ct)
         {
             string politica = no.Texto("emErro", "Stop");
@@ -351,17 +331,13 @@ namespace ExecutorService.Controller
             throw new Exception($"Fluxo interrompido em '{no.Titulo(def)}'.");
         }
 
-        /// <summary>
-        /// Espera a acao, mas devolve OperationCanceledException assim que o usuario cancela (Esc/Parar), sem esperar
-        /// terminar passos do AutoIt que nao aceitam token (clicar, arrastar, digitar). A acao em curso e so abandonada.
-        /// </summary>
         private static async Task ComCancelamento(Task tarefa, CancellationToken ct)
         {
             var cancelado = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var reg = ct.Register(() => cancelado.TrySetResult());
             if (await Task.WhenAny(tarefa, cancelado.Task) == tarefa) { await tarefa; return; }
 
-            _ = tarefa.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);   // observa o erro da acao abandonada
+            _ = tarefa.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
             throw new OperationCanceledException(ct);
         }
 

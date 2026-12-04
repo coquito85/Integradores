@@ -28,7 +28,7 @@ namespace ExecutorService.Controller
 
         /// <summary>Posição atual do cursor na tela.</summary>
         public async Task<(int X, int Y)> GetMousePositionAsync()
-        { 
+        {
             return await Task.Run(() => (AutoItX.MouseGetPos().X, AutoItX.MouseGetPos().Y));
         }
         /// <summary>Posição atual do cursor na tela (versão síncrona).</summary>
@@ -49,28 +49,7 @@ namespace ExecutorService.Controller
             await Task.Run(() => AutoItX.MouseClickDrag("left", x1, y1, x2, y2, Speed));
         }
 
-        public async Task TypeTextAsync(string text, int delay = 20)
-        {
-            await Task.Run(() =>
-            {
-                AutoItX.AutoItSetOption("SendKeyDelay", delay);
-
-                if (SpecialKeys.TryGetValue(text.Trim(), out string? autoItKey))
-                {
-                    AutoItX.Send(autoItKey, 0);
-                    return;
-                }
-
-
-                string escaped = text
-                    .Replace("{", "{{}")
-                    .Replace("}", "{}}");
-
-                AutoItX.Send(escaped, 1);
-            });
-        }
-
-        public async Task TypeTextAsync(string text, int delay = 20, CancellationToken ct = default)
+        public async Task TypeTextAsync(string text, int delay = 20, CancellationToken ct = default, string quebraLinha = "Shift+Enter")
         {
             ct.ThrowIfCancellationRequested();
 
@@ -84,27 +63,54 @@ namespace ExecutorService.Controller
                     return;
                 }
 
-                var pedaco = new System.Text.StringBuilder();
-                int n = 0;
-                var elementos = System.Globalization.StringInfo.GetTextElementEnumerator(text);
-                while (elementos.MoveNext())
-                {
-                    pedaco.Append((string)elementos.Current);
-                    if (++n < 5) continue;
+                string teclaQuebra = TeclaDeQuebra(quebraLinha);
+                var linhas = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
 
+                for (int i = 0; i < linhas.Length; i++)
+                {
                     if (ct.IsCancellationRequested) return;
-                    AutoItX.Send(pedaco.ToString(), 1);
-                    pedaco.Clear();
-                    n = 0;
-                }
+                    EnviarLinha(linhas[i], ct);
 
-                if (pedaco.Length > 0 && !ct.IsCancellationRequested)
-                    AutoItX.Send(pedaco.ToString(), 1);
+                    if (i < linhas.Length - 1 && teclaQuebra.Length > 0)
+                    {
+                        if (ct.IsCancellationRequested) return;
+                        AutoItX.Send(teclaQuebra, 0);
+                    }
+                }
             });
 
             ct.ThrowIfCancellationRequested();
         }
-       
+
+        private static string TeclaDeQuebra(string? opcao)
+        {
+            string o = (opcao ?? "").Trim().ToLowerInvariant();
+            if (o.StartsWith("espa")) return " ";
+            if (o.StartsWith("ignorar")) return "";
+            if (o == "enter") return "{ENTER}";
+            return "+{ENTER}";
+        }
+
+        private static void EnviarLinha(string linha, CancellationToken ct)
+        {
+            var pedaco = new System.Text.StringBuilder();
+            int n = 0;
+            var elementos = System.Globalization.StringInfo.GetTextElementEnumerator(linha);
+            while (elementos.MoveNext())
+            {
+                pedaco.Append((string)elementos.Current);
+                if (++n < 5) continue;
+
+                if (ct.IsCancellationRequested) return;
+                AutoItX.Send(pedaco.ToString(), 1);
+                pedaco.Clear();
+                n = 0;
+            }
+
+            if (pedaco.Length > 0 && !ct.IsCancellationRequested)
+                AutoItX.Send(pedaco.ToString(), 1);
+        }
+
         public async Task SendKeysAsync(string keys)
         {
             await Task.Run(() => AutoItX.Send(keys, 0));
