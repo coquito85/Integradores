@@ -56,10 +56,30 @@ export default {
                 botaoPerm("NovoFluxo", { class: "btn primario", onclick: novo }, icone("mais", 17), "Novo fluxo")));
 
         const colunaLista = h("section", { class: "fluxos-lista", "aria-label": "Fluxos recentes" });
-        const colunaAgenda = h("aside", { class: "agenda", "aria-label": "Agendamento" });
+        const conteudoAgenda = h("div", { class: "agenda-conteudo" });
+        const setaAgenda = (dir) => h("span", { class: "agenda-seta", dataset: { dir } }, icone("chevron", 15));
+        const botaoRecolherAgenda = h("button", {
+            class: "agenda-recolher", type: "button", title: "Recolher Agendamento", "aria-label": "Recolher Agendamento",
+            onclick: () => alternarAgenda(true),
+        }, setaAgenda("dir"));
+        const faixaAgenda = h("button", {
+            class: "agenda-faixa", type: "button", title: "Expandir Agendamento", "aria-label": "Expandir Agendamento",
+            onclick: () => alternarAgenda(false),
+        }, setaAgenda("esq"), h("span", { class: "agenda-faixa-texto" }, "Agendamento"));
+        const colunaAgenda = h("aside", { class: "agenda", "aria-label": "Agendamento" }, conteudoAgenda, faixaAgenda);
         const corpo = h("div", { class: "fluxos" }, colunaLista, colunaAgenda);
 
         el.append(topo, corpo);
+
+        const lerRecAgenda = () => { try { return localStorage.getItem("orion.rec.agenda") === "1"; } catch { return false; } };
+        function alternarAgenda(recolher, gravar = true) {
+            corpo.classList.toggle("rec-agenda", recolher);
+            if (gravar) { try { localStorage.setItem("orion.rec.agenda", recolher ? "1" : "0"); } catch { /* sem storage */ } }
+        }
+        function topoAgenda() {
+            return h("div", { class: "agenda-topo" }, h("h2", null, icone("calendario", 18), "Agendamento"), botaoRecolherAgenda);
+        }
+        alternarAgenda(lerRecAgenda(), false);
 
         // ── Lista ──────────────────────────────────────────────────────────────
         async function carregar(manterSelecao = true) {
@@ -108,10 +128,7 @@ export default {
                         h("div", { class: "nome", title: f.nome }, f.nome),
                         h("span", { class: `selo tipo ${tipoDe(f).id}`, title: tipoDe(f).descricao }, icone(tipoDe(f).icone, 12), tipoDe(f).curto)),
                     h("div", { class: "pasta", title: f.pasta }, h("bdi", null, f.pasta)),
-                    meta1, meta2),
-                h("div", { class: "fluxo-acoes" },
-                    h("button", { class: "icone-acao", title: "Baixar da nuvem", "aria-label": "Baixar da nuvem", onclick: (e) => { e.stopPropagation(); nuvem(f); } }, icone("nuvemBaixa", 16)),
-                    h("button", { class: "icone-acao", title: "Enviar para a nuvem", "aria-label": "Enviar para a nuvem", onclick: (e) => { e.stopPropagation(); nuvem(f); } }, icone("nuvemSobe", 16))));
+                    meta1, meta2));
         }
 
         function selecionar(caminho) {
@@ -186,10 +203,6 @@ export default {
             } catch (e) { desarmarPip(); falhou(e); }
         }
 
-        async function nuvem(f) {
-            try { const r = await chamar("nuvem.acao", { caminho: f.caminho }); toast(r.mensagem, "info"); } catch (e) { falhou(e); }
-        }
-
         async function assistente() {
             try { const r = await chamar("chat.abrir"); toast(r.mensagem, "info"); } catch (e) { falhou(e); }
         }
@@ -210,8 +223,8 @@ export default {
             const meu = ++tokenAgenda;
 
             if (!f) {
-                trocar(colunaAgenda,
-                    h("h2", null, icone("calendario", 18), "Agendamento"),
+                trocar(conteudoAgenda,
+                    topoAgenda(),
                     h("div", { class: "vazio" }, icone("calendario", 34), h("span", null, "Selecione um fluxo para agendar.")));
                 return;
             }
@@ -235,8 +248,8 @@ export default {
                 } catch (e) { falhou(e); }
             };
 
-            trocar(colunaAgenda,
-                h("h2", null, icone("calendario", 18), "Agendamento"),
+            trocar(conteudoAgenda,
+                topoAgenda(),
                 h("div", { class: "alvo", title: f.caminho }, f.nome),
                 h("div", { class: `selo tipo ${tipoDe(f).id}`, title: tipoDe(f).descricao }, icone(tipoDe(f).icone, 12), tipoDe(f).rotulo),
                 tipoDe(f).id === "assistida"

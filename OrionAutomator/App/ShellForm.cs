@@ -42,6 +42,10 @@ namespace OrionAutomator.App
         private FormWindowState _estadoAntesPip;
         private Size _minimoAntesPip;
         private bool _topoAntesPip;
+        private Rectangle? _limitesPip;
+
+        private static readonly string ArquivoPip =
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "pip.json");
 
         public ShellForm()
         {
@@ -226,20 +230,60 @@ namespace OrionAutomator.App
             _minimoAntesPip = MinimumSize;
             _topoAntesPip = TopMost;
 
-            var area = Screen.FromRectangle(_limitesAntesPip).WorkingArea;
-            var tamanho = LogicalToDeviceUnits(new Size(420, 340));
-            int margem = LogicalToDeviceUnits(16);
-
             if (WindowState != FormWindowState.Normal) WindowState = FormWindowState.Normal;
             MinimumSize = Size.Empty;
-            Bounds = new Rectangle(area.Right - tamanho.Width - margem, area.Bottom - tamanho.Height - margem, tamanho.Width, tamanho.Height);
+            Bounds = LimitesPip();
             TopMost = true;
             SemFoco(true);
             _pip = true;
         }
 
+        private Rectangle LimitesPip()
+        {
+            var minimo = LogicalToDeviceUnits(new Size(320, 240));
+
+            if ((_limitesPip ??= LerLimitesPip()) is { } salvo)
+            {
+                var area = Screen.FromRectangle(salvo).WorkingArea;
+                int w = Math.Clamp(salvo.Width, Math.Min(minimo.Width, area.Width), area.Width);
+                int h = Math.Clamp(salvo.Height, Math.Min(minimo.Height, area.Height), area.Height);
+                int x = Math.Clamp(salvo.X, area.Left, area.Right - w);
+                int y = Math.Clamp(salvo.Y, area.Top, area.Bottom - h);
+                return new Rectangle(x, y, w, h);
+            }
+
+            var tela = Screen.FromRectangle(_limitesAntesPip).WorkingArea;
+            var padrao = LogicalToDeviceUnits(new Size(420, 340));
+            int margem = LogicalToDeviceUnits(16);
+            return new Rectangle(tela.Right - padrao.Width - margem, tela.Bottom - padrao.Height - margem, padrao.Width, padrao.Height);
+        }
+
+        private static Rectangle? LerLimitesPip()
+        {
+            try
+            {
+                if (!File.Exists(ArquivoPip)) return null;
+                var d = System.Text.Json.JsonSerializer.Deserialize<int[]>(File.ReadAllText(ArquivoPip));
+                return d is { Length: 4 } ? new Rectangle(d[0], d[1], d[2], d[3]) : null;
+            }
+            catch { return null; }
+        }
+
+        private void GuardarLimitesPip()
+        {
+            if (WindowState != FormWindowState.Normal) return;
+            _limitesPip = Bounds;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(ArquivoPip)!);
+                File.WriteAllText(ArquivoPip, System.Text.Json.JsonSerializer.Serialize(new[] { Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height }));
+            }
+            catch { }
+        }
+
         private void SairPip()
         {
+            GuardarLimitesPip();
             _pip = false;
             SemFoco(false);
             TopMost = _topoAntesPip;
@@ -290,6 +334,7 @@ namespace OrionAutomator.App
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            if (_pip) GuardarLimitesPip();
             TemaManager.TemaAlterado -= OnTemaAlterado;
             AgendamentoStore.Instance.Atualizado -= OnAgendamentoAtualizado;
             _tmrRegras.Stop();
