@@ -914,11 +914,10 @@
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
-
-		<Acao nome="extrairTexto" rotulo="Extrair texto" icone="📄" executor="navegador.texto"
+		<Acao nome="extrairTexto" rotulo="Ler texto do elemento" icone="📄" executor="navegador.texto"		 
 			  resumo="{busca}: {valor} → {variavel}"
 			  descricao="Lê o texto (ou o valor) de um elemento da página e guarda na variável.">
-			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair Texto" categoria="1 - Geral"
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Ler Texto do Elemento" categoria="1 - Geral"		 
 						 descricao="Título mostrado no cartão do fluxo."/>
 			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="Nome contém" categoria="2 - Ação"
 						 descricao="Nome = texto visível/rótulo. ID HTML = atributo id."/>
@@ -1019,6 +1018,7 @@
 
 	<!-- Cole dentro de <Acoes>, junto das outras <Categoria>. Executor: DadosExecutor (chaves dados.*). -->
 	<Categoria nome="Extração de Dados" cor="#0E7C86">
+		
 		<Acao nome="extrairCsv" rotulo="Extrair CSV" icone="▤" executor="dados.csv"
 			  resumo="{variavel} ← {arquivo}"
 			  descricao="Lê um CSV e guarda uma tabela no fluxo. Pré-visualize, escolha os campos e filtre as linhas.">
@@ -1043,6 +1043,7 @@
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
+		
 		<Acao nome="extrairExcel" rotulo="Extrair Excel" icone="▦" executor="dados.excel"
 			  resumo="{variavel} ← {arquivo}"
 			  descricao="Lê uma planilha Excel e guarda uma tabela no fluxo. Pré-visualize, escolha os campos e filtre as linhas.">
@@ -1067,6 +1068,7 @@
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
+		
 		<Acao nome="extrairJson" rotulo="Extrair JSON" icone="{ }" executor="dados.json"
 			  resumo="{variavel} ← {arquivo}"
 			  descricao="Lê um JSON (lista de objetos vira uma linha por objeto; objetos aninhados viram campos como a.b).">
@@ -1089,6 +1091,7 @@
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
+		
 		<Acao nome="extrairXml" rotulo="Extrair XML" icone="‹›" executor="dados.xml"
 			  resumo="{variavel} ← {arquivo}"
 			  descricao="Lê um XML: cada elemento do XPath vira uma linha; atributos (@id) e elementos filhos viram campos.">
@@ -1111,6 +1114,7 @@
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
+		
 		<Acao nome="extrairPdf" rotulo="Extrair PDF" icone="▯" executor="dados.pdf"
 			  resumo="{variavel} ← {arquivo}"
 			  descricao="Lê o texto de um PDF: uma linha por linha de texto, ou uma linha por ocorrência da expressão regular (grupos nomeados viram campos).">
@@ -1133,6 +1137,29 @@
 			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
 						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>	
+		
+		<Acao nome="lerTxt" rotulo="Extrair TXT" icone="≡" executor="arquivo.txt"
+			  resumo="{modo}: {arquivo} → {variavel}"
+			  descricao="Lê um arquivo de texto (.txt, .log...) e guarda o conteúdo numa variável: o texto todo, uma linha ou a contagem de linhas.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair TXT" categoria="1 - Geral"			 
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="textoArquivo" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Variável que recebe o resultado. Depois use {{textoArquivo}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos de texto (*.txt;*.log)|*.txt;*.log|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho do arquivo. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="codificacao" rotulo="Codificação" tipo="lista" padrao="Auto" opcoes="Auto|UTF-8|Windows-1252|UTF-16" categoria="2 - Origem"
+						 descricao="Auto detecta (BOM, UTF-8 ou Windows-1252). Use Windows-1252 se acentos aparecerem trocados."/>
+			<Propriedade nome="modo" rotulo="O que ler" tipo="lista" padrao="Texto inteiro" opcoes="Texto inteiro|Primeira linha|Última linha|Linha específica|Contar linhas" categoria="3 - Conteúdo"
+						 descricao="Texto inteiro: todo o conteúdo. Linha específica: use o campo abaixo. Contar linhas: grava o total (número)."/>
+			<Propriedade nome="linha" rotulo="Número da linha" tipo="texto" padrao="1" categoria="3 - Conteúdo"
+						 descricao="Só para 'Linha específica' (1 = primeira). Aceita {{variável}}, ex.: {{i}} dentro de um laço. Além do fim do arquivo = vazio."/>
+			<Propriedade nome="aparar" rotulo="Remover espaços das pontas" tipo="bool" padrao="False" categoria="3 - Conteúdo"
+						 descricao="Tira espaços e tabs do início e do fim de cada linha (ou do texto, no modo Texto inteiro)."/>
+			<Propriedade nome="ignorarVazias" rotulo="Ignorar linhas vazias" tipo="bool" padrao="False" categoria="3 - Conteúdo"
+						 descricao="Descarta linhas em branco antes de numerar/contar."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 	</Categoria>

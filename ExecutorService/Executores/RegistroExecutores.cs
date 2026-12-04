@@ -64,6 +64,7 @@ namespace ExecutorService.Executores
             .Registrar(new VisaoExecutor())
             .Registrar(new NavegadorExecutor())
             .Registrar(new JanelaExecutor())
-            .Registrar(new DadosExecutor());
+            .Registrar(new DadosExecutor())
+            .Registrar(new ArquivoTxtExecutor());
     }
 }

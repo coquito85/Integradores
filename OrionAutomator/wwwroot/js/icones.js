@@ -32,6 +32,8 @@ const P = {
     ajustar: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     zoomMais: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M11 8.5v5M8.5 11h5"/>',
     zoomMenos: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8.5 11h5"/>',
+    desfazer: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    refazer: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
     organizar: '<rect x="9" y="3" width="6" height="4.5" rx="1"/><rect x="9" y="10" width="6" height="4.5" rx="1"/><rect x="9" y="17" width="6" height="4" rx="1"/><path d="M12 7.5v2.5M12 14.5v2.5"/>',
     arquivo: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
     copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',

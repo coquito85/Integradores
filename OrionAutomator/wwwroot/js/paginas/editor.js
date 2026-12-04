@@ -8,6 +8,7 @@ import { toast, falhou, confirmar, menu, escolherTipoFluxo } from "../ui.js";
 import { Canvas, temAreaTransf } from "../editor/canvas.js";
 import { criarCatalogo } from "../editor/catalogo.js";
 import { criarPropriedades } from "../editor/propriedades.js";
+import { Historico } from "../editor/historico.js";
 import { TIPOS_FLUXO, tipoDe, novoFluxo, normalizar, serializar, totalConexoes, problemas, tituloNo, ehInicio, ehIgnorado, temPausa } from "../editor/modelo.js";
 
 const pref = (k, p) => { try { return Number(localStorage.getItem("orion." + k)) || p; } catch { return p; } };
@@ -36,7 +37,7 @@ export default {
         icone(ic, 16), extra.soIcone ? null : rotulo);
 
     const nome = h("input", { class: "ed-nome", value: "", spellcheck: false, "aria-label": "Nome do fluxo", placeholder: "Nome do fluxo",
-      oninput: (e) => { if (fluxo) { fluxo.nome = e.target.value; marcarSujo(); } } });
+      oninput: (e) => { if (fluxo) { fluxo.nome = e.target.value; registrar("nome"); marcarSujo(); } } });
     const abasEl = h("div", { class: "ed-abas", role: "tablist", "aria-label": "Fluxos abertos" });
     const marcaSujo = h("span", { class: "ed-sujo oculto", title: "Alterações não salvas" }, "●");
 
@@ -47,6 +48,8 @@ export default {
     const bExec = btn("play", "Executar", () => executar(), { classe: "primario", dica: "Executar (F5)" });
     const bPausa = btn("pausa", "Pausar", () => alternarPausa(), { dica: "Pausar / Retomar (F6)" });
     const bParar = btn("parar", "Parar", () => chamar("execucao.parar").catch(falhou), { classe: "perigo", dica: "Parar (Shift+F5)" });
+    const bDesfazer = btn("desfazer", "", () => desfazer(), { soIcone: true, dica: "Desfazer (Ctrl+Z)" });
+    const bRefazer = btn("refazer", "", () => refazer(), { soIcone: true, dica: "Refazer (Ctrl+Y)" });
     const bOrg = btn("organizar", "Organizar", () => canvas.organizar(), { dica: "Organizar na vertical" });
     const bAjustar = btn("ajustar", "", () => canvas.ajustarVista(), { soIcone: true, dica: "Ajustar à tela" });
     const bMenos = btn("zoomMenos", "", () => canvas.zoomMenos(), { soIcone: true, dica: "Diminuir zoom" });
@@ -61,13 +64,14 @@ export default {
       nome, marcaSujo, bTipo, h("span", { class: "sep" }),
       bNovo, bAbrir, bSalvar, bSalvarComo, h("span", { class: "sep" }),
       bExec, bPausa, bParar, h("span", { class: "sep" }),
+      bDesfazer, bRefazer, h("span", { class: "sep" }),
       bOrg, h("span", { class: "ed-espaco" }), bAjustar, bMenos, lblZoom, bMais);
 
     // ── Paineis ────────────────────────────────────────────────────────────
     const catalogo = criarCatalogo({ catalogo: cat, aoAdicionar: (def) => canvas.adicionar(def) });
     const props = criarPropriedades({
       catalogo: cat, somenteLeitura: ro,
-      aoAlterar: (no) => { canvas.atualizarNo(no); marcarSujo(); },
+      aoAlterar: (no) => { canvas.atualizarNo(no); registrar(no.id); marcarSujo(); },
       escolherCard: (opc) => canvas.escolherNo(opc),
       buscarCard: (id) => fluxo?.nos.find((n) => n.id === id),
       numeroCard: (id) => canvas.numeros.get(id),
@@ -77,7 +81,7 @@ export default {
     const canvas = new Canvas(areaCanvas, {
       catalogo: cat, fluxo: () => fluxo, somenteLeitura: ro,
       aoSelecionar: (no) => props.mostrar(no),
-      aoAlterar: () => { marcarSujo(); atualizarStatus(); },
+      aoAlterar: () => { registrar(); marcarSujo(); atualizarStatus(); },
       aoAviso: (m) => log(m, "aviso"),
       aoMenu: (no, x, y) => menuContexto(no, x, y),
       aoMenuAresta: (de, para, x, y) => menuAresta(de, para, x, y),
@@ -211,6 +215,25 @@ export default {
       notificarSujo();
     }
 
+    // ── Desfazer / refazer (historico por aba) ─────────────────────────────
+    const registrar = (chave = null) => { if (ativa?.hist && fluxo) ativa.hist.registrar(fluxo, chave); };
+
+    function aplicarHistorico(acao) {
+      if (!ativa?.hist || !fluxo || ro()) return;
+      const selAntes = [...canvas.multi];
+      if (!ativa.hist[acao](fluxo)) return;
+
+      const ainda = selAntes.filter((id) => fluxo.nos.some((n) => n.id === id));
+      canvas.render();
+      if (ainda.length) canvas.selecionarVarios(ainda); else canvas.selecionar(null);
+      props.mostrar(ainda.length === 1 ? fluxo.nos.find((n) => n.id === ainda[0]) : null);
+      nome.value = fluxo.nome;
+      marcarSujo();
+      atualizarStatus();
+    }
+    const desfazer = () => aplicarHistorico("desfazer");
+    const refazer = () => aplicarHistorico("refazer");
+
     // ── Abas ───────────────────────────────────────────────────────────────
     function desenharAbas() {
       abasEl.replaceChildren(
@@ -233,6 +256,7 @@ export default {
       if (ativa && ativa !== tab) { ativa.vista = { ...canvas.vista }; ativa.estado = canvas.estado; ativa.sel = [...canvas.multi]; }
       ativa = tab;
       fluxo = tab?.fluxo ?? null;
+      if (tab && !tab.hist) { tab.hist = new Historico(); tab.hist.iniciar(tab.fluxo); }
       canvas.limparEstados();
       canvas.estado = tab?.estado ?? {};
       canvas.selecionar(null);
@@ -294,6 +318,8 @@ export default {
       bPausa.disabled = bParar.disabled = !exec.emExecucao;
       bPausa.replaceChildren(icone(exec.pausado ? "play" : "pausa", 16), exec.pausado ? "Retomar" : "Pausar");
       bOrg.disabled = !nos || !temFluxo;
+      bDesfazer.disabled = !nos || !ativa?.hist?.podeDesfazer;
+      bRefazer.disabled = !nos || !ativa?.hist?.podeRefazer;
       nome.disabled = !nos || !temFluxo;
       bTipo.disabled = !nos || !temFluxo;
       bTipo.classList.toggle("oculto", !temFluxo);
@@ -319,6 +345,7 @@ export default {
     function definirTipo(id) {
       if (!fluxo || ro() || fluxo.tipo === id) return;
       fluxo.tipo = id;
+      registrar();
       marcarSujo();
       atualizarStatus();
       log(`Tipo do fluxo alterado para ${tipoDe(id).rotulo}.`, "");
@@ -341,7 +368,7 @@ export default {
         const f = normalizar(dto, cat());
         f.nome = nomeDoArquivo(f.caminho) || f.nome || "Novo fluxo";   // a aba mostra o nome do arquivo aberto
         const virgem = ativa && !ativa.sujo && !ativa.fluxo.caminho && ativa.fluxo.nos.length <= 1;
-        if (virgem) { ativa.fluxo = f; ativa.vista = null; ativa.estado = {}; ativa.sel = []; const t = ativa; ativa = null; ativarAba(t); app.navegar("editor"); }
+        if (virgem) { ativa.fluxo = f; ativa.hist = null; ativa.vista = null; ativa.estado = {}; ativa.sel = []; const t = ativa; ativa = null; ativarAba(t); app.navegar("editor"); }
         else novaAba(f);
       }
       if (rodar) executar();
@@ -474,7 +501,10 @@ export default {
     document.addEventListener("keydown", (e) => {
       if (app.rotaAtual !== "editor" || document.querySelector(".veu")) return;
       const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
-      if (ctrl && k === "s") { e.preventDefault(); salvar(e.shiftKey); }
+      const emCampo = !!e.target.closest?.("input, textarea, select");   // nesses campos Ctrl+Z e do proprio texto
+      if (!emCampo && ctrl && k === "z") { e.preventDefault(); e.shiftKey ? refazer() : desfazer(); }
+      else if (!emCampo && ctrl && k === "y") { e.preventDefault(); refazer(); }
+      else if (ctrl && k === "s") { e.preventDefault(); salvar(e.shiftKey); }
       else if (ctrl && k === "o") { e.preventDefault(); escolherEAbrir(); }
       else if (ctrl && k === "w") { e.preventDefault(); if (ativa) fechar(ativa); }
       else if (ctrl && k === "tab") { e.preventDefault(); proximaAba(e.shiftKey ? -1 : 1); }

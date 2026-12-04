@@ -363,9 +363,12 @@
 
 .ed-rodape-prop {
     flex: none;
-    min-height: 54px;
-    padding: 8px 14px;
-    font-size: 12px;
+    min-height: 120px; /* antes: 54px */
+    max-height: 35%; /* não deixa tomar o painel todo */
+    overflow-y: auto; /* se o texto for maior, rola dentro da caixa */
+    padding: 10px 14px;
+    font-size: 13px; /* antes: 12px */
+    line-height: 1.5;
     color: var(--texto-secundario);
     background: var(--superficie-alt);
     border-top: 1px solid var(--borda);

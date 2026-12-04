@@ -1,31 +1,12 @@
 using ExecutorService.Acoes;
 using ExecutorService.Controller;
-using ExecutorService.Executores;
 using ExecutorService.Model;
-using ExecutorService.Tema;
 using OrionAutomator.Ponte;
 
 
 namespace OrionAutomator.Servicos
 {
-    /// <summary>
-    /// Catalogo de acoes + registro de executores. Recarregue o catalogo quando o tema mudar: as cores "@Nome"
-    /// do Acoes.xml sao resolvidas na carga.
-    /// </summary>
-    public sealed class ServicoCatalogo
-    {
-        public CatalogoAcoes Catalogo { get; private set; } = null!;
-        public RegistroExecutores Registro { get; } = RegistroExecutores.Padrao();
-
-        public void Recarregar(UiConfig ui) => Catalogo = CatalogoAcoes.Carregar(ui);
-
-        public CatalogoDto Dto() => Conversor.Catalogo(Catalogo, Registro);
-    }
-
-    /// <summary>
-    /// Liga o MotorFluxo (inalterado) ao AutoIt e expoe eventos simples para a ponte.
-    /// Os eventos disparam na thread de UI (o motor continua na thread de quem iniciou), entao podem ir direto ao WebView2.
-    /// </summary>
+ 
     public sealed class ServicoExecucao : IDisposable
     {
         private readonly FluxoController _motor = new();
