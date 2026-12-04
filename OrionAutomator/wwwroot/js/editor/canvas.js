@@ -104,7 +104,10 @@ export class Canvas {
         // o menu abre ao SOLTAR o botao direito sem ter arrastado (arrastar com o direito = mover a vista, ver #baixo)
         this.svg.addEventListener("contextmenu", (e) => e.preventDefault());
         this.svg.addEventListener("wheel", (e) => this.#roda(e), { passive: false });
-        this.svg.addEventListener("dblclick", (e) => { if (e.target === this.svg || e.target === this.fina || e.target === this.forte) this.ajustarVista(); });
+        this.svg.addEventListener("dblclick", (e) => {
+            const alvo = document.elementFromPoint(e.clientX, e.clientY);
+            if (alvo === this.svg || alvo === this.fina || alvo === this.forte) this.ajustarVista();
+        });
         host.addEventListener("keydown", (e) => this.#tecla(e));
         host.addEventListener("keyup", (e) => { if (e.code === "Space") { this.espaco = false; host.classList.remove("pan-espaco"); } });
         host.addEventListener("blur", () => { this.espaco = false; host.classList.remove("pan-espaco"); });

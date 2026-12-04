@@ -5,20 +5,14 @@ using System.Text.RegularExpressions;
 
 namespace ExecutorService.Executores
 {
-    /// <summary>
-    /// Executa os cards da categoria "Imagem / OCR" (Acoes.Imagem.xml): imagem.localizar | clicar | aguardar | sumir | existe | capturar
-    /// e ocr.localizar | clicar | ler. As propriedades já chegam validadas (tipo/min/max/lista/obrigatório) pelo FluxoController.
-    /// </summary>
     public sealed class VisaoExecutor : IExecutorAcao
     {
-        /// <summary>Nomes de executor tratados aqui — use para registrar (ver RegistroExecutores).</summary>
         public static readonly string[] Executores =
         {
             "imagem.localizar", "imagem.clicar", "imagem.aguardar", "imagem.sumir", "imagem.existe", "imagem.capturar",
             "ocr.localizar", "ocr.clicar", "ocr.ler"
         };
 
-        /// <summary>Chaves (executor="..." do Acoes.xml) que o RegistroExecutores liga a esta classe.</summary>
         public IEnumerable<string> Chaves => Executores;
 
         public async Task ExecutarAsync(string chave, NoFluxo no, ContextoExecucao ctx, CancellationToken ct)
@@ -38,7 +32,16 @@ namespace ExecutorService.Executores
             }
         }
 
-        // ══ IMAGEM ═════════════════════════════════════════════════════════
+        private static async Task<T?> RodarAsync<T>(Func<T> trabalho, CancellationToken ct)
+        {
+            var resultado = await Task.Run(() =>
+            {
+                try { return trabalho(); }
+                catch (OperationCanceledException) { return default; }
+            }, ct);
+            ct.ThrowIfCancellationRequested();
+            return resultado;
+        }
 
         private static async Task ImagemLocalizarAsync(NoFluxo no, ContextoExecucao ctx, CancellationToken ct, bool clicar, bool aguardando = false)
         {
@@ -55,7 +58,7 @@ namespace ExecutorService.Executores
                 ? $"  🔍 Procurando '{Path.GetFileName(modelo)}' em '{origem}' (confiança ≥ {no.Int("confianca", 80)}%)..."
                 : $"  🔍 {(aguardando ? "Aguardando" : "Procurando")} '{Path.GetFileName(modelo)}' (confiança ≥ {no.Int("confianca", 80)}%, tempo limite {timeout} ms)...");
 
-            var achou = await Task.Run(() => VisaoTela.LocalizarImagem(modelo, conf, timeout, regiao, origem, ct, ctx.Log), ct);
+            var achou = await RodarAsync(() => VisaoTela.LocalizarImagem(modelo, conf, timeout, regiao, origem, ct, ctx.Log), ct);
 
             if (achou == null)
             {
@@ -83,7 +86,7 @@ namespace ExecutorService.Executores
             var regiao = Regiao(no);
 
             ctx.Log($"  ⏳ Aguardando '{Path.GetFileName(modelo)}' sumir (tempo limite {timeout} ms)...");
-            bool sumiu = await Task.Run(() => VisaoTela.AguardarSumir(modelo, conf, timeout, regiao, ct, ctx.Log), ct);
+            bool sumiu = await RodarAsync(() => VisaoTela.AguardarSumir(modelo, conf, timeout, regiao, ct, ctx.Log), ct);
 
             Guardar(ctx, no.Texto("encontradoVar"), sumiu ? "True" : "False");
             if (sumiu) { ctx.Log("  ✓ Imagem sumiu."); return; }
@@ -95,7 +98,7 @@ namespace ExecutorService.Executores
         {
             string modelo = CaminhoImagem(no, ctx);
             string? origem = OrigemEstatica(no, ctx);
-            var achou = await Task.Run(() => VisaoTela.LocalizarImagem(modelo, Confianca(no), no.Int("timeoutMs", 0), Regiao(no), origem, ct, ctx.Log), ct);
+            var achou = await RodarAsync(() => VisaoTela.LocalizarImagem(modelo, Confianca(no), no.Int("timeoutMs", 0), Regiao(no), origem, ct, ctx.Log), ct);
 
             Guardar(ctx, no.Texto("variavel"), achou != null ? "True" : "False");
             Guardar(ctx, no.Texto("posicaoVar"), achou != null ? $"{achou.Value.X},{achou.Value.Y}" : "");
@@ -109,12 +112,10 @@ namespace ExecutorService.Executores
             if (!destino.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) destino += ".png";
 
             var regiao = Regiao(no);
-            string salvo = await Task.Run(() => VisaoTela.CapturarParaArquivo(regiao, destino), ct);
+            string salvo = (await RodarAsync(() => VisaoTela.CapturarParaArquivo(regiao, destino), ct))!;
             Guardar(ctx, no.Texto("variavel"), salvo);
             ctx.Log($"  📷 Tela capturada em '{salvo}'.");
         }
-
-        // ══ OCR ════════════════════════════════════════════════════════════
 
         private static async Task OcrLocalizarAsync(NoFluxo no, ContextoExecucao ctx, CancellationToken ct, bool clicar)
         {
@@ -143,7 +144,7 @@ namespace ExecutorService.Executores
             if (clicar && origem == null) AtivarJanela(no.Texto("janelaAlvo"));
             ctx.Log($"  🔍 OCR: procurando {descricao}" + (origem != null ? $" em '{origem}'..." : $" na tela (tempo limite {timeout} ms)..."));
 
-            var achou = await Task.Run(() => VisaoTela.ProcurarTexto(casa, conf, timeout, regiao, origem, no.Int("ocorrencia", 1), ct, ctx.Log), ct);
+            var achou = await RodarAsync(() => VisaoTela.ProcurarTexto(casa, conf, timeout, regiao, origem, no.Int("ocorrencia", 1), ct, ctx.Log), ct);
 
             if (achou == null)
             {
@@ -180,7 +181,7 @@ namespace ExecutorService.Executores
             do
             {
                 ct.ThrowIfCancellationRequested();
-                var lidos = await Task.Run(() => VisaoTela.LerTextos(regiao, origem, conf, ct), ct);
+                var lidos = (await RodarAsync(() => VisaoTela.LerTextos(regiao, origem, conf, ct), ct))!;
                 texto = string.Join(sep, lidos.Select(l => l.Texto));
                 if (soNumeros) texto = Regex.Replace(texto, @"[^\d,.\-]", "");
                 if (texto.Length > 0 || origem != null || timeout <= 0) break;
@@ -194,12 +195,6 @@ namespace ExecutorService.Executores
             ctx.Log($"  📖 Texto lido ({texto.Length} caractere(s)): {(texto.Length > 120 ? texto[..120] + "…" : texto)}");
         }
 
-        // ══ Auxiliares ═════════════════════════════════════════════════════
-
-        /// <summary>
-        /// ÚNICO ponto que toca no mouse. Se o seu ContextoExecucao/AutoItController tiver outros nomes, ajuste só aqui.
-        /// Com imagem de origem (arquivo) a posição é relativa à imagem, então NÃO se age no mouse.
-        /// </summary>
         private static async Task AgirNoMouseAsync(NoFluxo no, ContextoExecucao ctx, int x, int y, bool origemEhArquivo)
         {
             if (origemEhArquivo)
@@ -227,7 +222,7 @@ namespace ExecutorService.Executores
         private static void AtivarJanela(string titulo)
         {
             if (string.IsNullOrWhiteSpace(titulo)) return;
-            AutoItX.AutoItSetOption("WinTitleMatchMode", 2);   // 2 = título contém o texto
+            AutoItX.AutoItSetOption("WinTitleMatchMode", 2);
             AutoItX.WinActivate(titulo);
             AutoItX.WinWaitActive(titulo, "", 3);
             Thread.Sleep(200);
@@ -243,7 +238,6 @@ namespace ExecutorService.Executores
             return caminho;
         }
 
-        /// <summary>"Imagem de origem (variável)": nome da variável (com ou sem {{ }}) que guarda o caminho de um arquivo. Vazio = tela ao vivo.</summary>
         private static string? OrigemEstatica(NoFluxo no, ContextoExecucao ctx)
         {
             string nome = NomeVar(no.Texto("origemVar"));
@@ -253,7 +247,6 @@ namespace ExecutorService.Executores
             return Environment.ExpandEnvironmentVariables(valor.Trim());
         }
 
-        /// <summary>Região DeX,DeY → AteX,AteY. Tudo 0 = tela inteira (null).</summary>
         private static System.Drawing.Rectangle? Regiao(NoFluxo no)
         {
             int x1 = no.Int("DeX"), y1 = no.Int("DeY"), x2 = no.Int("AteX"), y2 = no.Int("AteY");

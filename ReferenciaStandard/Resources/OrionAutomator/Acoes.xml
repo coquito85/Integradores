@@ -195,6 +195,7 @@
 
 			<Propriedade nome="repeticoes" rotulo="Repetições" tipo="int" padrao="1" min="1" max="1000" categoria="2 - Ação"
 			 descricao="Quantas vezes pressionar a tecla ou atalho em sequência. 4 = quatro Enters, sem precisar de vários cards."/>
+			
 			<Propriedade nome="intervaloRepeticao" rotulo="Intervalo entre repetições (ms)" tipo="int" padrao="100" min="0" max="60000" categoria="2 - Ação"
 						 descricao="Pausa entre uma repetição e a seguinte, em milissegundos. 0 = o mais rápido possível."/>
 			
