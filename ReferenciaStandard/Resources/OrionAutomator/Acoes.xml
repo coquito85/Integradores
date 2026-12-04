@@ -195,10 +195,10 @@
 
 			<Propriedade nome="repeticoes" rotulo="Repetições" tipo="int" padrao="1" min="1" max="1000" categoria="2 - Ação"
 			 descricao="Quantas vezes pressionar a tecla ou atalho em sequência. 4 = quatro Enters, sem precisar de vários cards."/>
-			
+
 			<Propriedade nome="intervaloRepeticao" rotulo="Intervalo entre repetições (ms)" tipo="int" padrao="100" min="0" max="60000" categoria="2 - Ação"
 						 descricao="Pausa entre uma repetição e a seguinte, em milissegundos. 0 = o mais rápido possível."/>
-			
+
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
@@ -280,7 +280,22 @@
 						 descricao="Unidade usada em Somar/subtrair."/>
 			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="dataHora" categoria="2 - Ação"
 						 descricao="Nome da variável que recebe a data (sem chaves)."/>
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+
+			<Propriedade nome="repetir" rotulo="Repetir no intervalo" tipo="bool" padrao="False" categoria="3 - Agenda"
+						 descricao="Marcado: a cada intervalo, atualiza a variável e executa de novo os cards ligados depois deste, enquanto estiver dentro da janela. Desmarcado: só segue o fluxo (uma vez)."/>
+			<Propriedade nome="limitarPeriodo" rotulo="Limitar por período de datas" tipo="bool" padrao="False" categoria="3 - Agenda"
+						 descricao="Só executa entre a Data inicial e a Data final (inclusive). Fora do período o fluxo espera a próxima abertura; se o período já acabou, o card avisa ou dá erro."/>
+			<Propriedade nome="dataInicial" rotulo="Data inicial" tipo="texto" padrao="" categoria="3 - Agenda"
+						 descricao="Formato dd/MM/aaaa. Usada com 'Limitar por período de datas'. Vazio = sem limite inicial. Aceita {{variável}}."/>
+			<Propriedade nome="dataFinal" rotulo="Data final" tipo="texto" padrao="" categoria="3 - Agenda"
+						 descricao="Formato dd/MM/aaaa. Usada com 'Limitar por período de datas'. Vazio = sem limite final. Aceita {{variável}}."/>
+			<Propriedade nome="horaInicial" rotulo="Horário inicial" tipo="texto" padrao="08:00" categoria="3 - Agenda"
+						 descricao="Formato HH:mm. Início da janela diária (vale quando 'Repetir' ou 'Limitar por período' está marcado). Vazio = 00:00. A janela pode virar a meia-noite (ex.: 22:00 → 06:00); então a data do período vale para o dia em que ela começa."/>
+			<Propriedade nome="horaFinal" rotulo="Horário final" tipo="texto" padrao="18:00" categoria="3 - Agenda"
+						 descricao="Formato HH:mm. Fim da janela diária. Vazio = 23:59:59."/>
+			<Propriedade nome="intervalo" rotulo="Intervalo (segundos)" tipo="int" padrao="300" min="1" max="86400" categoria="3 - Agenda"
+						 descricao="Tempo entre uma execução e a próxima (só com 'Repetir no intervalo'). A contagem parte do início de cada execução."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
@@ -361,7 +376,7 @@
 		</Acao>
 
 	</Categoria>
-	
+
 	<Categoria nome="Condições">
 		<Acao nome="if" grupo="Condição" rotulo="If / Else" icone="?" executor="fluxo.if"
 					  resumo="{valorA} {operador} {valorB}"
@@ -389,7 +404,7 @@
 						 descricao="Segundo valor da comparação. Não é usado em 'está vazio' e 'não está vazio'."/>
 		</Acao>
 	</Categoria>
-	
+
 	<Categoria nome="Laços de Repetição">
 
 		<!-- ═══ For (contador) ═══ -->
@@ -914,10 +929,10 @@
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
-		<Acao nome="extrairTexto" rotulo="Ler texto do elemento" icone="📄" executor="navegador.texto"		 
+		<Acao nome="extrairTexto" rotulo="Ler texto do elemento" icone="📄" executor="navegador.texto"
 			  resumo="{busca}: {valor} → {variavel}"
 			  descricao="Lê o texto (ou o valor) de um elemento da página e guarda na variável.">
-			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Ler Texto do Elemento" categoria="1 - Geral"		 
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Ler Texto do Elemento" categoria="1 - Geral"
 						 descricao="Título mostrado no cartão do fluxo."/>
 			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="Nome contém" categoria="2 - Ação"
 						 descricao="Nome = texto visível/rótulo. ID HTML = atributo id."/>
@@ -960,7 +975,7 @@
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
-		 
+
 		<Acao nome="selecionarJanela" rotulo="Selecionar janela" icone="🪟" executor="navegador.janela"
 			  resumo="{navegador} · Janela #{indiceJanela}"
 			  descricao="Escolhe uma janela (e opcionalmente uma aba) de navegador já aberta. Os cards seguintes de navegador passam a agir nela.">
@@ -1018,7 +1033,7 @@
 
 	<!-- Cole dentro de <Acoes>, junto das outras <Categoria>. Executor: DadosExecutor (chaves dados.*). -->
 	<Categoria nome="Extração de Dados" cor="#0E7C86">
-		
+
 		<Acao nome="extrairCsv" rotulo="Extrair CSV" icone="▤" executor="dados.csv"
 			  resumo="{variavel} ← {arquivo}"
 			  descricao="Lê um CSV e guarda uma tabela no fluxo. Pré-visualize, escolha os campos e filtre as linhas.">
@@ -1043,7 +1058,7 @@
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
-		
+
 		<Acao nome="extrairExcel" rotulo="Extrair Excel" icone="▦" executor="dados.excel"
 			  resumo="{variavel} ← {arquivo}"
 			  descricao="Lê uma planilha Excel e guarda uma tabela no fluxo. Pré-visualize, escolha os campos e filtre as linhas.">
@@ -1068,7 +1083,7 @@
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
-		
+
 		<Acao nome="extrairJson" rotulo="Extrair JSON" icone="{ }" executor="dados.json"
 			  resumo="{variavel} ← {arquivo}"
 			  descricao="Lê um JSON (lista de objetos vira uma linha por objeto; objetos aninhados viram campos como a.b).">
@@ -1091,7 +1106,7 @@
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
-		
+
 		<Acao nome="extrairXml" rotulo="Extrair XML" icone="‹›" executor="dados.xml"
 			  resumo="{variavel} ← {arquivo}"
 			  descricao="Lê um XML: cada elemento do XPath vira uma linha; atributos (@id) e elementos filhos viram campos.">
@@ -1114,7 +1129,7 @@
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
-		
+
 		<Acao nome="extrairPdf" rotulo="Extrair PDF" icone="▯" executor="dados.pdf"
 			  resumo="{variavel} ← {arquivo}"
 			  descricao="Lê o texto de um PDF: uma linha por linha de texto, ou uma linha por ocorrência da expressão regular (grupos nomeados viram campos).">
@@ -1138,12 +1153,12 @@
 						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
-		</Acao>	
-		
+		</Acao>
+
 		<Acao nome="lerTxt" rotulo="Extrair TXT" icone="≡" executor="arquivo.txt"
 			  resumo="{modo}: {arquivo} → {variavel}"
 			  descricao="Lê um arquivo de texto (.txt, .log...) e guarda o conteúdo numa variável: o texto todo, uma linha ou a contagem de linhas.">
-			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair TXT" categoria="1 - Geral"			 
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair TXT" categoria="1 - Geral"
 						 descricao="Título mostrado no cartão do fluxo."/>
 			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="textoArquivo" obrigatorio="true" categoria="1 - Geral"
 						 descricao="Variável que recebe o resultado. Depois use {{textoArquivo}}."/>

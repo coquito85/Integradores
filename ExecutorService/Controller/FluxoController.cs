@@ -213,6 +213,24 @@ namespace ExecutorService.Controller
                     ?? throw new Exception($"'{def.Rotulo}': executor '{def.Executor}' não está registrado.");
 
                 Log?.Invoke($"▶ {atual.Titulo(def)}");
+
+                // Data e hora com agenda (janela de datas/horários e/ou repetição por intervalo)
+                if (def.Executor.Equals("variavel.datahora", StringComparison.OrdinalIgnoreCase))
+                {
+                    AgendaDataHora agenda;
+                    try { agenda = AgendaDataHora.Ler(atual, c.Ctx); }
+                    catch (Exception ex) when (ex is not OperationCanceledException) { Marcar(atual, EstadoNo.Erro); throw; }
+
+                    if (agenda.Ativa)
+                    {
+                        Marcar(atual, EstadoNo.Executando);
+                        try { if (!await EsperarJanelaAsync(atual, agenda, c)) { Marcar(atual, EstadoNo.Sucesso); return false; } }
+                        catch (Exception ex) when (ex is not OperationCanceledException) { Marcar(atual, EstadoNo.Erro); throw; }
+
+                        if (agenda.Repetir) return await ExecutarRepeticaoAsync(atual, def, executor, agenda, c);
+                    }
+                }
+
                 bool continuar = await ExecutarNoAsync(atual, def, executor, c.Ctx, ct);
                 if (!continuar) return true;
 
@@ -287,6 +305,81 @@ namespace ExecutorService.Controller
                 Marcar(no, EstadoNo.Erro);
                 throw;
             }
+        }
+
+        // ── Data e hora: agenda ─────────────────────────────────────────────
+        /// <summary>Espera a janela abrir. false = o período já acabou e o card repete (nada a executar); sem "Repetir" isso é erro.</summary>
+        private async Task<bool> EsperarJanelaAsync(NoFluxo no, AgendaDataHora ag, Corrida c)
+        {
+            var agora = DateTime.Now;
+            if (ag.EstaAtiva(agora)) return true;
+
+            var proxima = ag.ProximaAbertura(agora);
+            if (proxima == null)
+            {
+                if (ag.Repetir)
+                {
+                    c.Ctx.Log($"  🕒 Período {ag.DescricaoPeriodo} já encerrado. Nada a executar.");
+                    return false;
+                }
+                throw new Exception($"O período {ag.DescricaoPeriodo} já terminou.");
+            }
+
+            c.Ctx.Log($"  🕒 Fora da janela. Aguardando até {proxima.Value:dd/MM/yyyy HH:mm:ss}...");
+            await EsperarAteAsync(proxima.Value, c.Ct);
+            return true;
+        }
+
+        private async Task EsperarAteAsync(DateTime alvo, CancellationToken ct)
+        {
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                while (_pausado) await Task.Delay(100, ct);
+                var falta = alvo - DateTime.Now;
+                if (falta <= TimeSpan.Zero) return;
+                await Task.Delay(falta > TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : falta, ct);
+            }
+        }
+
+        /// <summary>A cada intervalo: atualiza a variável e roda a cadeia ligada depois do card, até a janela fechar. Ao terminar, o fluxo acaba aqui.</summary>
+        private async Task<bool> ExecutarRepeticaoAsync(NoFluxo no, DefinicaoAcao def, IExecutorAcao executor, AgendaDataHora ag, Corrida c)
+        {
+            var ct = c.Ct;
+            var ctx = c.Ctx;
+            var proximo = c.Modelo.Buscar(no.ProximoId);
+            if (proximo == null) ctx.Log("  ℹ Nenhum card ligado depois deste: só a variável será atualizada a cada intervalo.");
+
+            int tick = 0;
+            _lacosAbertos++;   // permite "Próximo loop" / "Sair do loop" dentro da repetição
+            try
+            {
+                while (true)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    while (_pausado) await Task.Delay(100, ct);
+
+                    var inicio = DateTime.Now;
+                    if (!ag.EstaAtiva(inicio)) break;
+
+                    tick++;
+                    ctx.Log($"  🕒 Execução #{tick} em {inicio:dd/MM/yyyy HH:mm:ss}");
+                    await ExecutarNoAsync(no, def, executor, ctx, ct);   // grava a variável (formato, deslocamento)
+
+                    try { if (proximo != null && await ExecutarCadeiaAsync(proximo, c)) return true; }
+                    catch (ProximoLacoSinal) { ctx.Log("  ⏭ Próximo loop"); }
+                    catch (SairLacoSinal) { ctx.Log("  ✕ Sair do loop"); break; }
+
+                    var proxima = inicio + ag.Intervalo;
+                    if (proxima > ag.FimDaJanela(inicio)) break;
+                    await EsperarAteAsync(proxima, ct);
+                }
+            }
+            finally { _lacosAbertos--; }
+
+            ctx.Log($"  🕒 Janela encerrada após {tick} execução(ões).");
+            Marcar(no, EstadoNo.Sucesso);
+            return false;
         }
 
         private async Task<bool> ExecutarNoAsync(NoFluxo no, DefinicaoAcao def, IExecutorAcao executor, ContextoExecucao ctx, CancellationToken ct)
