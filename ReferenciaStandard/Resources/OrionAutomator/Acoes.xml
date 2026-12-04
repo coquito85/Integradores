@@ -1157,7 +1157,7 @@
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
-		<Acao nome="lerTxt" rotulo="Extrair TXT" icone="≡" executor="arquivo.txt"
+		<Acao nome="extrairTxt" rotulo="Extrair TXT" icone="≡" executor="arquivo.txt"
 			  resumo="{modo}: {arquivo} → {variavel}"
 			  descricao="Lê um arquivo de texto (.txt, .log...) e guarda o conteúdo numa variável: o texto todo, uma linha ou a contagem de linhas.">
 			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair TXT" categoria="1 - Geral"

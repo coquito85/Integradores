@@ -19,7 +19,8 @@ namespace OrionAutomator.Ponte
     // ── Catalogo de acoes ───────────────────────────────────────────────────
     public sealed record PropriedadeDto(
         string Nome, string Rotulo, string Tipo, string Padrao, string[] Opcoes, double? Min, double? Max,
-        string Categoria, string Descricao, string Filtro, bool Obrigatorio);
+        string Categoria, string Descricao, string Filtro, bool Obrigatorio,
+        string HabilitarSe = "", string Mascara = "");   // HabilitarSe: "a|b" = so habilita se alguma das propriedades bool estiver ligada; Mascara: "data" | "hora"
 
     public sealed record AcaoDto(
         string Id, string Rotulo, string Icone, string Executor, string Resumo, string Descricao, string Cor,

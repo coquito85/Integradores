@@ -51,7 +51,7 @@ namespace OrionAutomator.Servicos
             registro.Tem(a.Executor),
             a.Propriedades.Select(p => new PropriedadeDto(
                 p.Nome, p.Rotulo, TipoJs(p.Tipo), p.Padrao, p.Opcoes, p.Min, p.Max,
-                p.Categoria, p.Descricao, p.Filtro, p.Obrigatorio)).ToList());
+                p.Categoria, p.Descricao, p.Filtro, p.Obrigatorio, p.HabilitarSe, p.Mascara)).ToList());
 
         // ── Fluxo ───────────────────────────────────────────────────────────
         /// <summary>Envia TODAS as saídas, na ordem (Proximos), e mantém Proximo = 1ª saída por compatibilidade.</summary>

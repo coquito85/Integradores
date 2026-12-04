@@ -39,6 +39,39 @@ function agrupar(props) {
 // ── Campo de IMAGEM (propriedade "imagem" do tipo arquivo, cards Localizar/Clicar/Aguardar/Sumir imagem) ──
 // Captura: window.chrome.webview.hostObjects.orionCaptura.Capturar() (PonteCapturaImagem) → JSON {caminho,largura,altura}|{cancelado}|{erro}.
 // Previa: https://previa.orion/?p=CAMINHO (PreviaImagemWeb.Ligar no ShellForm; exige previa.orion no img-src da CSP).
+// ── Mascaras de digitacao (propriedade "mascara" do Acoes.xml): "data" = dd/MM/aaaa, "hora" = HH:mm ──
+// Se o texto tem "{" (uso de {{variavel}}) a mascara nao mexe, so a validacao final e adiada para a execucao.
+const MASCARAS = {
+    data: {
+        dica: "dd/mm/aaaa",
+        formatar: (t) => { const d = t.replace(/\D/g, "").slice(0, 8); return d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; }
+    },
+    hora: {
+        dica: "hh:mm",
+        formatar: (t) => { const d = t.replace(/\D/g, "").slice(0, 4); return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d; }
+    }
+};
+const mascaraDe = (p) => MASCARAS[(p.mascara || "").toLowerCase()] ?? null;
+
+function validarMascara(p, v) {
+    const t = (v ?? "").trim();
+    if (!t || t.includes("{{")) return "";
+    const tipo = (p.mascara || "").toLowerCase();
+    if (tipo === "data") {
+        const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t);
+        const d = m && new Date(+m[3], +m[2] - 1, +m[1]);
+        return d && d.getFullYear() === +m[3] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[1]
+            ? "" : `'${p.rotulo}' deve estar no formato dd/MM/aaaa (ex.: 07/12/2026).`;
+    }
+    if (tipo === "hora") {
+        const m = /^(\d{1,2}):(\d{2})$/.exec(t);
+        return m && +m[1] < 24 && +m[2] < 60 ? "" : `'${p.rotulo}' deve estar no formato HH:mm (ex.: 08:01).`;
+    }
+    return "";
+}
+
+const nomesHabilitar = (p) => (p.habilitarSe || "").split("|").map((x) => x.trim().toLowerCase()).filter(Boolean);
+
 const ehCampoImagem = (p) => p.tipo === "arquivo" && p.nome.toLowerCase() === "imagem";
 
 async function capturarImagem(comPonto = false) {
@@ -75,12 +108,23 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
 
     let no = null;
 
+    // "habilitarSe": o campo so fica habilitado se ALGUMA das propriedades bool citadas estiver ligada (ex.: datas x "Limitar por periodo")
+    const ligado = (def, nome) => {
+        const q = def?.propriedades?.find((x) => x.nome.toLowerCase() === nome);
+        return String(valor(no, q?.nome ?? nome, q?.padrao ?? "")).toLowerCase() === "true";
+    };
+    const habilitada = (p, def) => { const ns = nomesHabilitar(p); return ns.length === 0 || ns.some((n) => ligado(def, n)); };
+    const temDependentes = (p, def) => !!def?.propriedades?.some((q) => nomesHabilitar(q).includes(p.nome.toLowerCase()));
+
     function campo(p, def) {
-        const ro = somenteLeitura();
+        const hab = habilitada(p, def);
+        const ro = somenteLeitura() || !hab;
+        const esmaecer = (el) => { if (!hab) el.style.opacity = "0.55"; return el; };
+        const mascara = mascaraDe(p);
         const atual = valor(no, p.nome, p.padrao);
         const erro = h("div", { class: "prop-erro oculto" });
         const checar = (ctl) => {
-            const m = validar(p, valor(no, p.nome));
+            const m = hab ? (validar(p, valor(no, p.nome)) || validarMascara(p, valor(no, p.nome))) : "";
             ctl?.classList?.toggle("invalida", !!m);
             erro.textContent = m; erro.classList.toggle("oculto", !m);
         };
@@ -102,17 +146,20 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
                     gravar(origem ? valor(origem, ref.prop) : p.padrao ?? "", null); mostrar(no);
                 }
             }, icone("x", 16));
-            return h("div", { class: "prop-campo", onmouseenter: descrever },
-                h("div", { class: "campo" }, h("label", null, p.rotulo), h("div", { class: "linha-campo" }, ctl, extra)));
+            return esmaecer(h("div", { class: "prop-campo", onmouseenter: descrever },
+                h("div", { class: "campo" }, h("label", null, p.rotulo), h("div", { class: "linha-campo" }, ctl, extra))));
         }
 
         if (p.tipo === "bool") {
             const chk = h("input", {
                 type: "checkbox", checked: atual.toLowerCase() === "true", disabled: ro,
-                onchange: (e) => gravar(e.target.checked ? "True" : "False", null)
+                onchange: (e) => {
+                    gravar(e.target.checked ? "True" : "False", null);
+                    if (temDependentes(p, def)) { const topo = corpo.scrollTop; mostrar(no); corpo.scrollTop = topo; }   // reavalia os campos que dependem deste
+                }
             });
-            return h("div", { class: "prop-campo", onmouseenter: descrever },
-                h("label", { class: "interruptor" }, chk, h("span", { class: "trilho" }), p.rotulo));
+            return esmaecer(h("div", { class: "prop-campo", onmouseenter: descrever },
+                h("label", { class: "interruptor" }, chk, h("span", { class: "trilho" }), p.rotulo)));
         }
 
         if (p.tipo === "lista") {
@@ -124,9 +171,13 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
             ctl = h("input", {
                 class: "entrada", type: "text", value: atual, disabled: ro, spellcheck: false,
                 maxLength: p.nome.toLowerCase() === "descricao" ? MAX_DESCRICAO : undefined,
-                inputMode: p.tipo === "int" ? "numeric" : p.tipo === "numero" ? "decimal" : "text",
-                oninput: (e) => gravar(e.target.value, ctl)
+                inputMode: p.tipo === "int" || mascara ? "numeric" : p.tipo === "numero" ? "decimal" : "text",
+                oninput: (e) => {
+                    if (mascara && !e.target.value.includes("{")) e.target.value = mascara.formatar(e.target.value);
+                    gravar(e.target.value, ctl);
+                }
             });
+            if (mascara) ctl.placeholder = mascara.dica;
             if (p.tipo === "arquivo") {
                 extra = h("button", {
                     class: "btn", disabled: ro, title: "Procurar arquivo…", onclick: async () => {
@@ -181,13 +232,13 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
             ctl.addEventListener("input", () => { contador.textContent = `${ctl.value.length}/${MAX_DESCRICAO}`; });
         }
 
-        return h("div", { class: "prop-campo", onmouseenter: descrever },
+        return esmaecer(h("div", { class: "prop-campo", onmouseenter: descrever },
             h("div", { class: "campo" },
                 h("label", { class: p.obrigatorio ? "prop-obrig" : "" }, p.rotulo, contador),
                 extra ? h("div", { class: "linha-campo" }, ctl, extra) : ctl,
                 previa ? h("div", { class: "previa-rotulo" }, "Pré-visualização") : null,
                 previa?.el,
-                erro));
+                erro)));
     }
 
     /** "Capturar posicao": o C# minimiza a janela, espera o clique do usuario e devolve {x,y} (ou {cancelado:true}). */
@@ -289,7 +340,7 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
     /** "Propriedades" do menu de contexto: leva o foco ao primeiro campo do painel. */
     function focar() {
         corpo.scrollTop = 0;
-        corpo.querySelector("input:not([type=checkbox]), select, textarea")?.focus();
+        corpo.querySelector("input:not([type=checkbox]):not(:disabled), select:not(:disabled), textarea:not(:disabled)")?.focus();
     }
 
     mostrar(null);
