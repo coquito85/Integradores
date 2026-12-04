@@ -193,6 +193,11 @@
 			<Propriedade nome="alt" rotulo="Alt" tipo="bool" padrao="False" categoria="2 - Ação"
 						 descricao="Mantém Alt pressionado junto com a tecla."/>
 
+			<Propriedade nome="repeticoes" rotulo="Repetições" tipo="int" padrao="1" min="1" max="1000" categoria="2 - Ação"
+			 descricao="Quantas vezes pressionar a tecla ou atalho em sequência. 4 = quatro Enters, sem precisar de vários cards."/>
+			<Propriedade nome="intervaloRepeticao" rotulo="Intervalo entre repetições (ms)" tipo="int" padrao="100" min="0" max="60000" categoria="2 - Ação"
+						 descricao="Pausa entre uma repetição e a seguinte, em milissegundos. 0 = o mais rápido possível."/>
+			
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
