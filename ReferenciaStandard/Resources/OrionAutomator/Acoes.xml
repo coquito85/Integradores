@@ -170,6 +170,8 @@
 						 descricao="Como digitar cada quebra de linha do texto. Shift+Enter: nova linha sem enviar (chats). Enter: tecla Enter (editores, células do Excel). Espaço: troca a quebra por um espaço. Ignorar: remove a quebra."/>
 			<Propriedade nome="interpretar" rotulo="Interpretar variáveis (ex: {{i}})" tipo="bool" padrao="False" categoria="2 - Ação"
 						 descricao="Troca {{nome}} dentro do Texto pelo valor da variável. Use chave dupla; variável inexistente vira texto vazio."/>
+			<Propriedade nome="formatarNegrito" rotulo="Negrito com **texto**" tipo="bool" padrao="True" categoria="2 - Ação"
+									 descricao="Trechos entre ** ** são digitados em negrito (envia Ctrl+B antes e depois). Só tem efeito em editores com formatação (Gmail, Word, Docs). Desmarque para digitar os asteriscos literalmente."/>
 
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
@@ -275,7 +277,7 @@
 			<Propriedade nome="formato" rotulo="Formato" tipo="texto" padrao="dd/MM/yyyy HH:mm:ss" categoria="2 - Ação"
 						 descricao="Formato da data. Ex.: dd/MM/yyyy HH:mm:ss, yyyy-MM-dd, HH:mm, dd/MM/yyyy."/>
 			<Propriedade nome="quantidade" rotulo="Somar/subtrair" tipo="int" padrao="0" min="-99999" max="99999" categoria="2 - Ação"
-						 descricao="Quanto somar à data atual (negativo subtrai). 0 = agora."/>
+						 descricao="Desloca só o valor gravado na variável: +30 com Minutos = daqui a 30 min; -1 com Dias = ontem. 0 = agora. Não faz o horário avançar a cada repetição: isso já acontece sozinho, porque a variável é recalculada com a hora do momento em cada repetição."/>
 			<Propriedade nome="unidade" rotulo="Unidade" tipo="lista" padrao="Dias" opcoes="Segundos|Minutos|Horas|Dias|Meses|Anos" categoria="2 - Ação"
 						 descricao="Unidade usada em Somar/subtrair."/>
 			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="dataHora" categoria="2 - Ação"
@@ -285,15 +287,15 @@
 						 descricao="Marcado: a cada intervalo, atualiza a variável e executa de novo os cards ligados depois deste, enquanto estiver dentro da janela. Desmarcado: só segue o fluxo (uma vez)."/>
 			<Propriedade nome="limitarPeriodo" rotulo="Limitar por período de datas" tipo="bool" padrao="False" categoria="3 - Agenda"
 						 descricao="Só executa entre a Data inicial e a Data final (inclusive). Fora do período o fluxo espera a próxima abertura; se o período já acabou, o card avisa ou dá erro."/>
-			<Propriedade nome="dataInicial" rotulo="Data inicial" tipo="texto" padrao="" categoria="3 - Agenda"
+			<Propriedade nome="dataInicial" rotulo="Data inicial" tipo="texto" padrao="" mascara="data" habilitarSe="limitarPeriodo" categoria="3 - Agenda"
 						 descricao="Formato dd/MM/aaaa. Usada com 'Limitar por período de datas'. Vazio = sem limite inicial. Aceita {{variável}}."/>
-			<Propriedade nome="dataFinal" rotulo="Data final" tipo="texto" padrao="" categoria="3 - Agenda"
+			<Propriedade nome="dataFinal" rotulo="Data final" tipo="texto" padrao="" mascara="data" habilitarSe="limitarPeriodo" categoria="3 - Agenda"
 						 descricao="Formato dd/MM/aaaa. Usada com 'Limitar por período de datas'. Vazio = sem limite final. Aceita {{variável}}."/>
-			<Propriedade nome="horaInicial" rotulo="Horário inicial" tipo="texto" padrao="08:00" categoria="3 - Agenda"
+			<Propriedade nome="horaInicial" rotulo="Horário inicial" tipo="texto" padrao="08:00" mascara="hora" habilitarSe="repetir|limitarPeriodo" categoria="3 - Agenda"
 						 descricao="Formato HH:mm. Início da janela diária (vale quando 'Repetir' ou 'Limitar por período' está marcado). Vazio = 00:00. A janela pode virar a meia-noite (ex.: 22:00 → 06:00); então a data do período vale para o dia em que ela começa."/>
-			<Propriedade nome="horaFinal" rotulo="Horário final" tipo="texto" padrao="18:00" categoria="3 - Agenda"
+			<Propriedade nome="horaFinal" rotulo="Horário final" tipo="texto" padrao="18:00" mascara="hora" habilitarSe="repetir|limitarPeriodo" categoria="3 - Agenda"
 						 descricao="Formato HH:mm. Fim da janela diária. Vazio = 23:59:59."/>
-			<Propriedade nome="intervalo" rotulo="Intervalo (segundos)" tipo="int" padrao="300" min="1" max="86400" categoria="3 - Agenda"
+			<Propriedade nome="intervalo" rotulo="Intervalo (segundos)" tipo="int" padrao="300" min="1" max="86400" habilitarSe="repetir" categoria="3 - Agenda"
 						 descricao="Tempo entre uma execução e a próxima (só com 'Repetir no intervalo'). A contagem parte do início de cada execução."/>
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>

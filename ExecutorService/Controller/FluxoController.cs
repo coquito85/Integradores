@@ -87,6 +87,7 @@ namespace ExecutorService.Controller
         {
             foreach (var p in def.Propriedades)
             {
+                if (!p.Habilitada(n => no.Texto(n))) continue;   // campo desabilitado nao e validado
                 string motivo = p.Validar(no.Texto(p.Nome));
                 if (motivo.Length > 0) throw new Exception(motivo);
             }
@@ -396,6 +397,7 @@ namespace ExecutorService.Controller
                 {
                     foreach (var p in def.Propriedades)
                     {
+                        if (!p.Habilitada(n => no.Texto(n))) continue;
                         string motivo = p.Validar(no.Texto(p.Nome));
                         if (motivo.Length > 0) throw new Exception(motivo);
                     }

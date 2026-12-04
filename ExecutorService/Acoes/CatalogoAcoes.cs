@@ -24,12 +24,36 @@ namespace ExecutorService.Acoes
         public string Filtro { get; init; } = "Todos os arquivos (*.*)|*.*";
         public bool Obrigatorio { get; init; }
 
+        /// <summary>Nomes de propriedades bool separados por "|". A propriedade so fica habilitada se ALGUMA delas estiver ligada. Vazio = sempre habilitada.</summary>
+        public string HabilitarSe { get; init; } = "";
+
+        /// <summary>"data" (dd/MM/aaaa) ou "hora" (HH:mm): valida o texto digitado. Vazio = sem validacao de formato.</summary>
+        public string Mascara { get; init; } = "";
+
+        /// <summary>Diz se o campo esta habilitado, dado o valor atual das outras propriedades do card.</summary>
+        public bool Habilitada(Func<string, string> texto)
+        {
+            if (HabilitarSe.Length == 0) return true;
+            foreach (var nome in HabilitarSe.Split("|", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (string.Equals((texto(nome) ?? "").Trim(), "true", StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         /// <summary>Texto vazio = valido. Caso contrario, o motivo da invalidez (usado pelo painel e pelo executor).</summary>
         public string Validar(string? valor)
         {
             valor ??= "";
             if (Obrigatorio && string.IsNullOrWhiteSpace(valor)) return $"'{Rotulo}' é obrigatório.";
             if (valor.Length == 0) return "";
+
+            if (Mascara.Length > 0 && !valor.Contains("{{"))   // {{variavel}} so e conferida na hora de executar
+            {
+                string v = valor.Trim();
+                if (Mascara == "data" && !DateTime.TryParseExact(v, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                    return $"'{Rotulo}' deve estar no formato dd/MM/aaaa (ex.: 07/12/2026).";
+                if (Mascara == "hora" && !DateTime.TryParseExact(v, new[] { "HH:mm", "H:mm" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                    return $"'{Rotulo}' deve estar no formato HH:mm (ex.: 08:01).";
+            }
 
             switch (Tipo)
             {
@@ -270,7 +294,9 @@ namespace ExecutorService.Acoes
                 Categoria = p.Texto("categoria") ?? "Geral",
                 Descricao = p.Texto("descricao") ?? "",
                 Filtro = p.Texto("filtro") ?? "Todos os arquivos (*.*)|*.*",
-                Obrigatorio = p.Bool("obrigatorio") ?? false
+                Obrigatorio = p.Bool("obrigatorio") ?? false,
+                HabilitarSe = p.Texto("habilitarSe") ?? "",
+                Mascara = (p.Texto("mascara") ?? "").Trim().ToLowerInvariant()
             };
         }
 
