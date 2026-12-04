@@ -69,6 +69,7 @@ namespace ExecutorService.Controller
                 AutoItX.Send(escaped, 1);
             });
         }
+
         public async Task TypeTextAsync(string text, int delay = 20, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
@@ -77,15 +78,12 @@ namespace ExecutorService.Controller
             {
                 AutoItX.AutoItSetOption("SendKeyDelay", delay);
 
-                // Tecla especial isolada (ex.: "{ENTER}"): uma única chamada, nada a interromper.
                 if (SpecialKeys.TryGetValue(text.Trim(), out string? autoItKey))
                 {
                     AutoItX.Send(autoItKey, 0);
                     return;
                 }
 
-                // Texto livre: pedaços pequenos, checando o cancelamento entre eles.
-                // Percorre por "elemento de texto" para não cortar emoji/acento composto ao meio.
                 var pedaco = new System.Text.StringBuilder();
                 int n = 0;
                 var elementos = System.Globalization.StringInfo.GetTextElementEnumerator(text);
@@ -94,19 +92,19 @@ namespace ExecutorService.Controller
                     pedaco.Append((string)elementos.Current);
                     if (++n < 5) continue;
 
-                    ct.ThrowIfCancellationRequested();
-                    AutoItX.Send(pedaco.ToString(), 1);   // flag 1 = texto literal
+                    if (ct.IsCancellationRequested) return;
+                    AutoItX.Send(pedaco.ToString(), 1);
                     pedaco.Clear();
                     n = 0;
                 }
 
-                if (pedaco.Length > 0)
-                {
-                    ct.ThrowIfCancellationRequested();
+                if (pedaco.Length > 0 && !ct.IsCancellationRequested)
                     AutoItX.Send(pedaco.ToString(), 1);
-                }
-            }, ct);
+            });
+
+            ct.ThrowIfCancellationRequested();
         }
+       
         public async Task SendKeysAsync(string keys)
         {
             await Task.Run(() => AutoItX.Send(keys, 0));

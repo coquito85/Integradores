@@ -13,8 +13,8 @@ namespace OrionAutomator.Servicos
     {
         private const string FiltroFluxos = "Fluxos (*.uax;*.json)|*.uax;*.json|Todos (*.*)|*.*";
         private const string FiltroSalvar = "Fluxo Orion (*.uax)|*.uax";
-        private static readonly string[] IntencoesAbrir = { "AbrirRecente", "AbrirNoEditor", "AbrirArquivo" };
-
+ 
+        private static readonly string[] IntencoesAbrir = { "AbrirRecente", "AbrirNoEditor", "AbrirArquivo", "Pip" };
         private readonly ServicoConta _conta;
         private readonly IWin32Window _dono;
 

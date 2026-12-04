@@ -92,13 +92,15 @@ export default {
     areaCanvas.append(dica);
 
     const logCorpo = h("div", { class: "ed-log-corpo", role: "log", "aria-live": "off" });
+    const acoesLog = h("span", { class: "ed-titulo-acoes" },
+      h("button", { class: "ed-limpar", type: "button", onclick: () => logCorpo.replaceChildren() }, "Limpar"));
     const painelLog = h("div", { class: "ed-log" },
-      h("div", { class: "ed-painel-titulo" }, "Registro de execução", h("button", { onclick: () => logCorpo.replaceChildren() }, "Limpar")),
+      h("div", { class: "ed-painel-titulo" }, h("span", { class: "ed-titulo-texto" }, "Registro de execução"), acoesLog),
       logCorpo);
 
-    const divV1 = h("div", { class: "divisor v", role: "separator", "aria-orientation": "vertical" });
-    const divV2 = h("div", { class: "divisor v", role: "separator", "aria-orientation": "vertical" });
-    const divH = h("div", { class: "divisor h", role: "separator", "aria-orientation": "horizontal" });
+    const divV1 = h("div", { class: "divisor v", role: "separator", "aria-orientation": "vertical", dataset: { div: "catalogo" } });
+    const divV2 = h("div", { class: "divisor v", role: "separator", "aria-orientation": "vertical", dataset: { div: "props" } });
+    const divH = h("div", { class: "divisor h", role: "separator", "aria-orientation": "horizontal", dataset: { div: "log" } });
 
     const centro = h("div", { class: "ed-centro" }, abasEl, areaCanvas, divH, painelLog);
     const corpo = h("div", { class: "ed-corpo" }, catalogo.el, divV1, centro, divV2, props.el);
@@ -136,11 +138,59 @@ export default {
     divisor(divV2, "--larg-props", "props", "x", 240, 520, true);
     divisor(divH, "--alt-log", "log", "y", 70, 420, true);
 
+    // ── Paineis recolhiveis (Acoes, Propriedades, Registro): estado lembrado entre execucoes ──
+    const lerRec = (k) => { try { return localStorage.getItem("orion.rec." + k) === "1"; } catch { return false; } };
+    const gravarRec = (k, v) => { try { localStorage.setItem("orion.rec." + k, v ? "1" : "0"); } catch { /* sem storage */ } };
+    const seta = (dir) => h("span", { class: "ed-seta", dataset: { dir } }, icone("chevron", 15));
+
+    const PAINEIS = {
+      catalogo: { rotulo: "Ações", classe: "rec-catalogo", recolhe: "esq", expande: "dir", painel: catalogo.el },
+      props: { rotulo: "Propriedades", classe: "rec-props", recolhe: "dir", expande: "esq", painel: props.el },
+      log: { rotulo: "Registro de execução", classe: "rec-log", recolhe: "baixo", expande: "cima", painel: painelLog },
+    };
+
+    function atualizarPainel(chave, recolhido) {
+      const p = PAINEIS[chave];
+      const texto = `${recolhido ? "Expandir" : "Recolher"} ${p.rotulo}`;
+      p.botao.title = texto;
+      p.botao.setAttribute("aria-label", texto);
+      p.botao.setAttribute("aria-expanded", String(!recolhido));
+      p.botao.replaceChildren(seta(recolhido ? p.expande : p.recolhe));
+      if (p.faixa) { p.faixa.title = `Expandir ${p.rotulo}`; p.faixa.setAttribute("aria-label", `Expandir ${p.rotulo}`); }
+    }
+
+    function alternarPainel(chave, recolher, gravar = true) {
+      const p = PAINEIS[chave];
+      const novo = recolher ?? !raiz.classList.contains(p.classe);
+      raiz.classList.toggle(p.classe, novo);
+      atualizarPainel(chave, novo);
+      if (gravar) gravarRec(chave, novo);
+      if (chave === "log" && !novo) { painelLog.classList.remove("tem-erro"); logCorpo.scrollTop = logCorpo.scrollHeight; }
+    }
+
+    for (const [chave, p] of Object.entries(PAINEIS)) {
+      p.painel.dataset.painel = chave;
+      p.botao = h("button", { class: "ed-recolher", type: "button", onclick: (e) => { e.stopPropagation(); alternarPainel(chave); } });
+      const titulo = p.painel.querySelector(".ed-painel-titulo");
+
+      if (chave === "log") {
+        acoesLog.append(p.botao);
+        titulo.addEventListener("click", () => { if (raiz.classList.contains(p.classe)) alternarPainel(chave, false); });
+      } else {
+        titulo.append(p.botao);
+        p.faixa = h("button", { class: "ed-faixa", type: "button", onclick: () => alternarPainel(chave, false) },
+          seta(p.expande), h("span", { class: "ed-faixa-texto" }, p.rotulo));
+        p.painel.append(p.faixa);
+      }
+      alternarPainel(chave, lerRec(chave), false);
+    }
+
     // ── Log ────────────────────────────────────────────────────────────────
     function log(texto, tipo, hora = new Date().toTimeString().slice(0, 8)) {
       if (!tipo) tipo = /❌|erro|falh/i.test(texto) ? "erro" : /✓|✔|conclu/i.test(texto) ? "ok" : /⊘|⛔|interromp|cancel/i.test(texto) ? "aviso" : /▶/.test(texto) ? "exec" : "";
       const perto = logCorpo.scrollTop + logCorpo.clientHeight >= logCorpo.scrollHeight - 24;
       logCorpo.append(h("div", { class: `log-linha ${tipo}` }, h("time", null, hora), texto));
+      if (tipo === "erro" && raiz.classList.contains("rec-log")) painelLog.classList.add("tem-erro");
       while (logCorpo.childElementCount > 1500) logCorpo.firstElementChild.remove();
       if (perto) logCorpo.scrollTop = logCorpo.scrollHeight;
     }
@@ -372,7 +422,7 @@ export default {
         { texto: (temPausa(no) ? "Remover ponto de pausa" : "Adicionar ponto de pausa") + " (F9)", icone: "ponto", desabilitado: travado || inicio, aoClicar: () => canvas.alternarPausa(no) },
         { texto: "Executar a partir daqui", icone: "play", desabilitado: travado || !fluxo, aoClicar: () => executar(no.id) },
         "-",
-        { texto: "Propriedades", icone: "engrenagem", aoClicar: () => { canvas.selecionar(no.id); props.focar(); } },
+        { texto: "Propriedades", icone: "engrenagem", aoClicar: () => { alternarPainel("props", false); canvas.selecionar(no.id); props.focar(); } },
         "-",
         { texto: "Copiar", icone: "copiar", atalho: "Ctrl+C", desabilitado: inicio, aoClicar: () => canvas.copiar(no) },
         colar,
