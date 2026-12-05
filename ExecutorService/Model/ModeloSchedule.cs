@@ -74,7 +74,20 @@ namespace ExecutorService.Model
         {
             lock (_lock) return _dados.Count == 0 ? 1 : _dados.Values.Max(s => s.Ordem) + 1;
         }
-
+        public bool Atualizar(string path, Action<ModeloSchedule> alterar)
+        {
+            lock (_lock)
+            {
+                if (!_dados.TryGetValue(path, out var atual)) return false;
+                var copia = atual.Clone();
+                alterar(copia);
+                _dados[path] = copia;
+                try { Gravar(); }
+                catch { _dados[path] = atual; return false; }
+            }
+            Atualizado?.Invoke(path);
+            return true;
+        }
         public (bool ok, string? erro) Salvar(ModeloSchedule novo)
         {
             lock (_lock)

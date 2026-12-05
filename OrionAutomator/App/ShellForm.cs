@@ -1,13 +1,15 @@
-﻿using OrionAutomator.Ponte;
-using OrionAutomator.Servicos;
-
+﻿using ExecutorService.Acoes;
 using ExecutorService.Model;
-using System.Diagnostics;
-using Microsoft.Web.WebView2.WinForms;
-using Microsoft.Web.WebView2.Core;
 using ExecutorService.Tema;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using OrionAutomator.Ponte;
+using OrionAutomator.Servicos;
+using ReferenciaFactory.Collections;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 
 namespace OrionAutomator.App
 {
@@ -25,7 +27,7 @@ namespace OrionAutomator.App
         private readonly ServicoFluxos _fluxos;
         private readonly ServicoExecucao _execucao;
         private readonly ServicoCaptura _captura = new();
-
+        private ServicoAgendador? _agendador;
         private bool _sujo;
 
         private const int GWL_EXSTYLE = -20;
@@ -55,7 +57,7 @@ namespace OrionAutomator.App
             _ponte = new PonteJs(this);
             _fluxos = new ServicoFluxos(_conta, this);
             _execucao = new ServicoExecucao(_catalogo);
-
+            _agendador = new ServicoAgendador(() => _execucao.EmExecucao, ExecutarFluxoAgendadoAsync);
             AplicarCoresNativas();
 
             LigarEventos();
@@ -134,6 +136,7 @@ namespace OrionAutomator.App
             core.AddHostObjectToScript("orionJanela", new PonteJanela(ModoPip));
 
             core.Navigate(Hospedagem.UrlInicial);
+            _agendador.Iniciar();
         }
 
         /// <summary>
@@ -338,8 +341,89 @@ namespace OrionAutomator.App
             TemaManager.TemaAlterado -= OnTemaAlterado;
             AgendamentoStore.Instance.Atualizado -= OnAgendamentoAtualizado;
             _tmrRegras.Stop();
+            _agendador?.Dispose();
             _execucao.Dispose();
             base.OnFormClosed(e);
+        }
+
+        // Minimiza o Orion durante a execucao agendada para ele nao ficar na frente do que o fluxo vai clicar.
+        private const bool MinimizarDuranteAgendada = true;
+
+        private async Task<(IsStatusExecute, string?)> ExecutarFluxoAgendadoAsync(string caminho)
+        {
+            string nome = Path.GetFileNameWithoutExtension(caminho);
+            void Log(string m) => _ponte.Emitir("execucao.log", new { mensagem = m, hora = DateTime.Now.ToString("HH:mm:ss") });
+
+            ModeloFluxo modelo;
+            try { modelo = ModeloFluxo.Abrir(caminho); }
+            catch (Exception ex)
+            {
+                Log($"❌ [Agendador] não foi possível abrir \"{nome}\": {ex.Message}");
+                return (IsStatusExecute.Erro, "Não foi possível abrir o fluxo: " + ex.Message);
+            }
+
+            bool iniciou = false, houveErro = false, interrompido = false;
+            string? ultimoErro = null;
+            var terminou = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            void OnEstado()
+            {
+                if (_execucao.EmExecucao) iniciou = true;
+                else if (iniciou) terminou.TrySetResult(true);
+            }
+            void OnNo(NoFluxo n)
+            {
+                if (string.Equals(n.Estado.ToString(), "Erro", StringComparison.OrdinalIgnoreCase)) houveErro = true;
+            }
+            void OnLog(string m)
+            {
+                if (Regex.IsMatch(m, "❌|erro|falh", RegexOptions.IgnoreCase)) ultimoErro = m;
+                if (Regex.IsMatch(m, "interromp|cancel|⛔|⊘", RegexOptions.IgnoreCase)) interrompido = true;
+            }
+
+            _execucao.EstadoMudou += OnEstado;
+            _execucao.NoAlterado += OnNo;
+            _execucao.Log += OnLog;
+
+            var estadoAnterior = WindowState;
+            bool minimizou = false;
+            try
+            {
+                Log($"▶ [Agendador] iniciando \"{nome}\"");
+
+                if (MinimizarDuranteAgendada && !_pip && WindowState != FormWindowState.Minimized)
+                {
+                    WindowState = FormWindowState.Minimized;
+                    minimizou = true;
+                }
+
+                _execucao.Iniciar(modelo);   // dispara e retorna; o fim vem por EmExecucao
+
+                var sw = Stopwatch.StartNew();
+                while (!terminou.Task.IsCompleted)
+                {
+                    await Task.WhenAny(terminou.Task, Task.Delay(500));
+                    if (_execucao.EmExecucao) iniciou = true;
+                    else if (iniciou) break;                              // terminou
+                    else if (sw.Elapsed > TimeSpan.FromSeconds(5)) break; // nunca ficou "em execucao" (acabou rapido ou nao iniciou)
+                }
+
+                if (houveErro) return (IsStatusExecute.Erro, ultimoErro ?? "Uma etapa terminou com erro.");
+                if (interrompido) return (IsStatusExecute.Nenhum, "Execução interrompida.");
+                return (IsStatusExecute.Sucesso, "Concluído.");
+            }
+            catch (Exception ex)
+            {
+                Log($"❌ [Agendador] {nome}: {ex.Message}");
+                return (IsStatusExecute.Erro, ex.Message);
+            }
+            finally
+            {
+                _execucao.EstadoMudou -= OnEstado;
+                _execucao.NoAlterado -= OnNo;
+                _execucao.Log -= OnLog;
+                if (minimizou && !IsDisposed) { WindowState = estadoAnterior; Activate(); }
+            }
         }
     }
 }
