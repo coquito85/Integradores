@@ -16,6 +16,9 @@ namespace ExecutorService.Executores
 
         public Dictionary<string, TabelaDados> Tabelas { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Estado interno por card durante a execucao (ex.: valor acumulado do Data e hora). Nao aparece como variavel.</summary>
+        public Dictionary<string, object> Estado { get; } = new(StringComparer.OrdinalIgnoreCase);
+
         public ContextoExecucao(AutoItController autoIt, Action<string> log) { AutoIt = autoIt; Log = log; }
 
         public string Resolver(string texto) =>
@@ -31,29 +34,7 @@ namespace ExecutorService.Executores
             string ref_ = m.Groups[2].Value;
             if (!int.TryParse(ref_, out int linha) && Variaveis.TryGetValue(ref_, out var txt)) int.TryParse(txt.Trim(), out linha);
             if (linha < 1 || linha > tabela.Linhas.Count) return "";
-
-            var dados = tabela.Linhas[linha - 1];
-            string coluna = m.Groups[3].Value.Trim();
-
-            // colunas virtuais: montam o texto com TODOS os campos escolhidos no card de extração
-            if (coluna.Equals("registro", StringComparison.OrdinalIgnoreCase))        // um campo por linha
-                return Registro(tabela, dados, "\n");
-            if (coluna.Equals("registro_linha", StringComparison.OrdinalIgnoreCase))  // tudo na mesma linha
-                return Registro(tabela, dados, " | ");
-
-            return tabela.Valor(dados, coluna);
-        }
-
-        private static string Registro(TabelaDados t, IReadOnlyList<string> linha, string separador)
-        {
-            var partes = new List<string>();
-            for (int c = 0; c < t.Colunas.Count; c++)
-            {
-                string valor = c < linha.Count ? linha[c] : "";
-                valor = valor.Replace("\r", " ").Replace("\n", " ");
-                partes.Add($"{t.Colunas[c].ToLowerInvariant()}: {valor}");
-            }
-            return string.Join(separador, partes);
+            return tabela.Valor(tabela.Linhas[linha - 1], m.Groups[3].Value.Trim());
         }
     }
 
@@ -83,6 +64,7 @@ namespace ExecutorService.Executores
             .Registrar(new FluxoBasicoExecutor())
             .Registrar(new LacoExecutor())
             .Registrar(new VariavelExecutor())
+            .Registrar(new DataHoraExecutor())    
             .Registrar(new VisaoExecutor())
             .Registrar(new NavegadorExecutor())
             .Registrar(new JanelaExecutor())

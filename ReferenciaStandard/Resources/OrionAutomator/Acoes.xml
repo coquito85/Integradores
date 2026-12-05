@@ -277,9 +277,13 @@
 			<Propriedade nome="formato" rotulo="Formato" tipo="texto" padrao="dd/MM/yyyy HH:mm:ss" categoria="2 - Ação"
 						 descricao="Formato da data. Ex.: dd/MM/yyyy HH:mm:ss, yyyy-MM-dd, HH:mm, dd/MM/yyyy."/>
 			<Propriedade nome="quantidade" rotulo="Somar/subtrair" tipo="int" padrao="0" min="-99999" max="99999" categoria="2 - Ação"
-						 descricao="Desloca só o valor gravado na variável: +30 com Minutos = daqui a 30 min; -1 com Dias = ontem. 0 = agora. Não faz o horário avançar a cada repetição: isso já acontece sozinho, porque a variável é recalculada com a hora do momento em cada repetição."/>
+						 descricao="Quanto somar (negativo subtrai). Sem 'Acumular': soma à data/hora atual (0 = agora). Com 'Acumular': soma ao valor da execução anterior do card."/>
 			<Propriedade nome="unidade" rotulo="Unidade" tipo="lista" padrao="Dias" opcoes="Segundos|Minutos|Horas|Dias|Meses|Anos" categoria="2 - Ação"
 						 descricao="Unidade usada em Somar/subtrair."/>
+			<Propriedade nome="acumular" rotulo="Acumular a cada execução" tipo="bool" padrao="False" categoria="2 - Ação"
+								 descricao="Desmarcado: a variável recebe AGORA + o deslocamento. Marcado: a 1ª vez grava o Valor inicial e, a cada nova execução do card (ex.: dentro de um laço), soma o deslocamento ao valor anterior. Ex.: +1 Minutos → 00:00, 00:01, 00:02..."/>
+			<Propriedade nome="valorInicial" rotulo="Valor inicial" tipo="texto" padrao="" categoria="2 - Ação" habilitarSe="acumular"
+								 descricao="Valor da 1ª execução, no mesmo formato do campo Formato (ex.: 00:00 ou 07/12/2026 08:30). Vazio = hora atual. Aceita {{variável}}."/>
 			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="dataHora" categoria="2 - Ação"
 						 descricao="Nome da variável que recebe a data (sem chaves)."/>
 
@@ -1157,7 +1161,7 @@
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
-		<Acao nome="extrairTxt" rotulo="Extrair TXT" icone="≡" executor="arquivo.txt"
+		<Acao nome="lerTxt" rotulo="Extrair TXT" icone="≡" executor="arquivo.txt"
 			  resumo="{modo}: {arquivo} → {variavel}"
 			  descricao="Lê um arquivo de texto (.txt, .log...) e guarda o conteúdo numa variável: o texto todo, uma linha ou a contagem de linhas.">
 			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair TXT" categoria="1 - Geral"
