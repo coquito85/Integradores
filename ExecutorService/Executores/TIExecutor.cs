@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 namespace ExecutorService.Executores
 {
     /// <summary>
-    /// Executores da Automacao de TI (chaves ti.*): PowerShell, BAT e Servico do Windows.
+    /// Executores da Automacao de TI (chaves ti.*): PowerShell, BAT, Servico do Windows e Robocopy.
     /// Mesmo contrato dos demais executores: le as propriedades do NoFluxo (as do AcoesTI.xml), resolve {{variaveis}},
     /// escreve no log do fluxo e devolve resultados em variaveis. Qualquer excecao vira falha do card
     /// (a politica "Em caso de erro" Stop/Continue/Retry e aplicada pelo FluxoController).
@@ -18,7 +18,7 @@ namespace ExecutorService.Executores
     {
         public IEnumerable<string> Chaves { get; } = new[]
         {
-            "ti.powershell", "ti.bat", "ti.servico"
+            "ti.powershell", "ti.bat", "ti.servico", "ti.robocopy"
         };
 
         public Task ExecutarAsync(string chave, NoFluxo no, ContextoExecucao ctx, CancellationToken ct) =>
@@ -27,6 +27,7 @@ namespace ExecutorService.Executores
                 "ti.powershell" => PowerShellAsync(no, ctx, ct),
                 "ti.bat" => BatAsync(no, ctx, ct),
                 "ti.servico" => ServicoAsync(no, ctx, ct),
+                "ti.robocopy" => RobocopyAsync(no, ctx, ct),
                 _ => throw new NotSupportedException($"Executor '{chave}' não reconhecido.")
             };
 
@@ -140,6 +141,112 @@ namespace ExecutorService.Executores
             finally { if (temp != null) try { File.Delete(temp); } catch { } }
         }
 
+        // ── Robocopy (copiar / espelhar / mover arquivos e pastas) ─────────────────────
+        private static async Task RobocopyAsync(NoFluxo no, ContextoExecucao ctx, CancellationToken ct)
+        {
+            string origemInformada = T(no, ctx, "origem");
+            string destino = CaminhoRobocopy(T(no, ctx, "destino"));
+            if (origemInformada.Length == 0 || destino.Length == 0) throw new Exception("Informe a origem e a pasta de destino.");
+
+            // a origem pode ser um ARQUIVO: o robocopy so trabalha com pastas, entao separa "pasta" + "nome do arquivo"
+            string? arquivoUnico = null;
+            string origem;
+            if (File.Exists(origemInformada))
+            {
+                arquivoUnico = Path.GetFileName(origemInformada);
+                origem = CaminhoRobocopy(Path.GetDirectoryName(Path.GetFullPath(origemInformada)) ?? "");
+            }
+            else origem = CaminhoRobocopy(origemInformada);
+            if (!Directory.Exists(origem)) throw new FileNotFoundException($"Origem não encontrada (pasta ou arquivo): {origemInformada}");
+
+            string modo = T(no, ctx, "modo");
+            if (modo.Length == 0) modo = "Copiar";
+            if (arquivoUnico != null && modo.Equals("Espelhar", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("O modo Espelhar só vale para pastas (com um arquivo de origem apagaria o resto do destino). Use Copiar ou Mover.");
+            bool subpastas = no.Bool("subpastas", true) && arquivoUnico == null;
+
+            var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "robocopy.exe"));
+            psi.ArgumentList.Add(origem);
+            psi.ArgumentList.Add(destino);
+
+            var arquivos = arquivoUnico != null ? new List<string> { arquivoUnico } : SepararTexto(T(no, ctx, "arquivos"));
+            if (arquivos.Count == 0) arquivos.Add("*.*");
+            foreach (var a in arquivos) psi.ArgumentList.Add(SemOpcao(a, "Arquivos"));
+
+            switch (modo.ToLowerInvariant())
+            {
+                case "copiar": if (subpastas) psi.ArgumentList.Add("/E"); break;
+                case "mover": if (subpastas) psi.ArgumentList.Add("/E"); psi.ArgumentList.Add("/MOVE"); break;
+                case "espelhar":
+                    // /MIR APAGA do destino o que nao existe na origem: nunca num destino que seja a raiz de um disco
+                    if (Path.GetPathRoot(Path.GetFullPath(destino))?.TrimEnd('\\', '/').Equals(Path.GetFullPath(destino).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase) == true)
+                        throw new Exception("Por segurança, o modo Espelhar não pode ter como destino a raiz de um disco.");
+                    psi.ArgumentList.Add("/MIR");
+                    break;
+                default: throw new Exception($"Modo '{modo}' inválido (Copiar, Espelhar ou Mover).");
+            }
+
+            var xd = SepararTexto(T(no, ctx, "excluirPastas"));
+            if (xd.Count > 0) { psi.ArgumentList.Add("/XD"); foreach (var p in xd) psi.ArgumentList.Add(SemOpcao(p, "Excluir pastas")); }
+            var xf = SepararTexto(T(no, ctx, "excluirArquivos"));
+            if (xf.Count > 0) { psi.ArgumentList.Add("/XF"); foreach (var p in xf) psi.ArgumentList.Add(SemOpcao(p, "Excluir arquivos")); }
+
+            psi.ArgumentList.Add($"/R:{Math.Clamp(no.Int("tentativas", 2), 0, 100)}");
+            psi.ArgumentList.Add($"/W:{Math.Clamp(no.Int("esperaS", 5), 0, 3600)}");
+            psi.ArgumentList.Add($"/MT:{Math.Clamp(no.Int("threads", 8), 1, 128)}");
+            foreach (var f in new[] { "/XJ", "/NP", "/NDL", "/NJH" }) psi.ArgumentList.Add(f);   // sem juncoes, sem % de progresso, sem lista de pastas, sem cabecalho
+            bool simular = no.Bool("simular", false);
+            if (simular) psi.ArgumentList.Add("/L");
+
+            ctx.Log($"  ⚙ robocopy [{modo}{(simular ? ", simulação" : "")}] {origem} → {destino}");
+
+            // o robocopy escreve na pagina de codigo OEM do console (nao UTF-8): decodifica assim para os acentos dos nomes
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            var oem = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
+            var r = await ProcessoTI.RodarAsync(psi, null, Timeout(no, 3600), ctx, ct, codificacao: oem);
+
+            GuardarVar(no, ctx, "saidaVar", r.Saida);
+            GuardarVar(no, ctx, "codigoVar", r.Codigo.ToString(CultureInfo.InvariantCulture));
+            ctx.Log($"  ↩ Código {r.Codigo}: {DescreverRobocopy(r.Codigo)}");
+            // robocopy: 0-7 = sucesso (bits de informacao); 8 ou mais = falha
+            if (r.Codigo >= 16) throw new Exception("Robocopy: erro grave, nada foi copiado. Confira origem, destino e permissões.");
+            if (r.Codigo >= 8) throw new Exception($"Robocopy: alguns arquivos não foram copiados (código {r.Codigo}). Veja o registro de execução.");
+        }
+
+        /// <summary>O robocopy mistura o argumento de caminho com aspas e barra final (\" vira aspas): tira a barra final (raiz "C:\" vira "C:\.").</summary>
+        private static string CaminhoRobocopy(string c)
+        {
+            c = c.Trim();
+            if (c.StartsWith('-') || c.StartsWith('/') && !c.StartsWith("//")) throw new Exception($"Caminho inválido: {c}");
+            string t = c.TrimEnd('\\', '/');
+            return t.Length == 2 && t[1] == ':' ? t + "\\." : t;
+        }
+
+        /// <summary>Um valor vindo de variavel nao pode virar opcao do robocopy (ex.: /PURGE).</summary>
+        private static string SemOpcao(string v, string campo) =>
+            v.StartsWith('/') || v.StartsWith('-') ? throw new Exception($"'{campo}': '{v}' não pode começar com / ou -.") : v;
+
+        /// <summary>Separa por espacos ou ponto e virgula, respeitando "aspas duplas".</summary>
+        private static List<string> SepararTexto(string s)
+        {
+            var r = new List<string>();
+            foreach (Match m in Regex.Matches(s, "\"([^\"]*)\"|([^\\s;]+)"))
+                r.Add(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value);
+            return r;
+        }
+
+        private static string DescreverRobocopy(int c)
+        {
+            if (c == 0) return "nada a copiar (origem e destino já iguais)";
+            var p = new List<string>();
+            if ((c & 1) != 0) p.Add("arquivos copiados");
+            if ((c & 2) != 0) p.Add("há arquivos extras no destino");
+            if ((c & 4) != 0) p.Add("diferenças detectadas");
+            if ((c & 8) != 0) p.Add("falha em alguns arquivos");
+            if ((c & 16) != 0) p.Add("erro grave");
+            return string.Join("; ", p);
+        }
+
         // ── Servico do Windows (sc.exe) ─────────────────────────────────────
         // Usa o sc.exe do Windows (sem pacote extra): funciona local e em outro computador (sc \\host). Precisa de administrador.
         private static readonly Regex EstadoSc = new(
@@ -237,13 +344,13 @@ namespace ExecutorService.Executores
     {
         public sealed record Resultado(int Codigo, string Saida);
 
-        public static async Task<Resultado> RodarAsync(ProcessStartInfo psi, string? entrada, int timeoutS, ContextoExecucao ctx, CancellationToken ct, bool silencioso = false)
+        public static async Task<Resultado> RodarAsync(ProcessStartInfo psi, string? entrada, int timeoutS, ContextoExecucao ctx, CancellationToken ct, bool silencioso = false, Encoding? codificacao = null)
         {
             var utf8 = new UTF8Encoding(false);
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
             psi.RedirectStandardOutput = psi.RedirectStandardError = true;
-            psi.StandardOutputEncoding = psi.StandardErrorEncoding = utf8;
+            psi.StandardOutputEncoding = psi.StandardErrorEncoding = codificacao ?? utf8;
             psi.RedirectStandardInput = entrada != null;
             if (entrada != null) psi.StandardInputEncoding = utf8;
 

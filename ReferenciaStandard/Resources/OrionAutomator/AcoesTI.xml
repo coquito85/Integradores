@@ -70,6 +70,50 @@
 		</Acao>
 
 	</Categoria>
+	<Categoria nome="Arquivos" cor="#10B981">
+
+		<!-- ═══ Robocopy ═════════════════════════════════════════════════════ -->
+		<Acao nome="robocopy" rotulo="Robocopy (copiar arquivos e pastas)" icone="⇄" executor="ti.robocopy"
+			  resumo="{modo}: {origem} → {destino}"
+			  descricao="Copia, espelha ou move arquivos e pastas com o robocopy do Windows (rápido, com várias tentativas e vários threads). Só falha se o robocopy reportar erro de verdade.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Robocopy" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="modo" rotulo="Modo" tipo="lista" opcoes="Copiar|Espelhar|Mover" padrao="Copiar" categoria="2 - Origem e destino"
+						 descricao="Copiar = acrescenta/atualiza no destino. Espelhar = deixa o destino IGUAL à origem (APAGA do destino o que não existe na origem; só para pastas). Mover = copia e apaga da origem."/>
+			<Propriedade nome="origem" rotulo="Origem (pasta ou arquivo)" tipo="texto" obrigatorio="true" categoria="2 - Origem e destino"
+						 descricao="Pasta ou arquivo a copiar (ex.: D:\dados, D:\dados\relatorio.xlsx ou \\servidor\compartilhamento\pasta). Se for um arquivo, só ele é copiado. Aceita {{variavel}}."/>
+			<Propriedade nome="destino" rotulo="Pasta de destino" tipo="texto" obrigatorio="true" categoria="2 - Origem e destino"
+						 descricao="Pasta onde gravar (o nome do arquivo é mantido). É criada se não existir. Aceita {{variavel}} (ex.: E:\backup\{{data}})."/>
+			<Propriedade nome="arquivos" rotulo="Arquivos" tipo="texto" padrao="*.*" categoria="2 - Origem e destino"
+						 descricao="Filtro de arquivos quando a origem é uma pasta, separados por espaço ou ponto e vírgula (ex.: *.pdf *.docx). Padrão: todos. Ignorado se a origem for um arquivo."/>
+
+			<Propriedade nome="subpastas" rotulo="Incluir subpastas" tipo="bool" padrao="True" categoria="3 - Opções"
+						 descricao="Copia também as subpastas (inclusive vazias). No modo Espelhar sempre inclui."/>
+			<Propriedade nome="excluirPastas" rotulo="Excluir pastas" tipo="texto" categoria="3 - Opções"
+						 descricao="Nomes ou caminhos de pastas a ignorar, separados por espaço ou ponto e vírgula (ex.: temp node_modules)."/>
+			<Propriedade nome="excluirArquivos" rotulo="Excluir arquivos" tipo="texto" categoria="3 - Opções"
+						 descricao="Arquivos a ignorar, separados por espaço ou ponto e vírgula (ex.: *.tmp ~*)."/>
+			<Propriedade nome="simular" rotulo="Somente simular" tipo="bool" padrao="False" categoria="3 - Opções"
+						 descricao="Não copia nem apaga nada; o registro mostra o que seria feito. Teste primeiro, principalmente no modo Espelhar."/>
+
+			<Propriedade nome="tentativas" rotulo="Tentativas por arquivo" tipo="int" padrao="2" min="0" max="100" categoria="4 - Execução"
+						 descricao="Quantas vezes repetir um arquivo que falhou (ex.: em uso)."/>
+			<Propriedade nome="esperaS" rotulo="Espera entre tentativas (s)" tipo="int" padrao="5" min="0" max="3600" categoria="4 - Execução"
+						 descricao="Segundos entre uma tentativa e outra."/>
+			<Propriedade nome="threads" rotulo="Threads" tipo="int" padrao="8" min="1" max="128" categoria="4 - Execução"
+						 descricao="Cópias simultâneas. Valores altos aceleram muitos arquivos pequenos."/>
+			<Propriedade nome="timeoutS" rotulo="Tempo limite (s)" tipo="int" padrao="3600" min="1" max="86400" categoria="4 - Execução"
+						 descricao="Se passar disso, o processo é encerrado e o passo falha."/>
+
+			<Propriedade nome="saidaVar" rotulo="Guardar saída em (variável)" tipo="texto" categoria="5 - Resultado"
+						 descricao="Nome da variável que recebe o relatório do robocopy."/>
+			<Propriedade nome="codigoVar" rotulo="Guardar código de saída em (variável)" tipo="texto" categoria="5 - Resultado"
+						 descricao="Código do robocopy: 0 nada a copiar, 1 copiou, 2 extras no destino, 3 = 1+2... Até 7 é sucesso; 8 ou mais é falha."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+	</Categoria>
+
 	<Categoria nome="Windows" cor="#0EA5E9">
 
 		<!-- ═══ Serviço do Windows ═══════════════════════════════════════════ -->
