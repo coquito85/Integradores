@@ -436,3 +436,126 @@
     flex-wrap: wrap;
     margin-top: 16px;
 }
+
+/* Personalizar cores (Conta › Aparência) */
+.cor-dica {
+    color: var(--texto-secundario);
+    font-size: 13px;
+    margin: 2px 0 14px;
+}
+
+.cor-grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 18px 28px;
+    margin-top: 6px;
+}
+
+.cor-bloco {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+}
+
+.cor-titulo {
+    font-size: 11.5px;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: var(--texto-secundario);
+    font-weight: 600;
+}
+
+.cor-linha {
+    display: grid;
+    grid-template-columns: 1fr 38px 96px;
+    align-items: center;
+    gap: 10px;
+}
+
+.cor-rotulo {
+    font-size: 13.5px;
+}
+
+.cor-seletor {
+    width: 38px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    background: var(--superficie-alt);
+    cursor: pointer;
+}
+
+    .cor-seletor::-webkit-color-swatch-wrapper {
+        padding: 3px;
+    }
+
+    .cor-seletor::-webkit-color-swatch {
+        border: 0;
+        border-radius: 5px;
+    }
+
+.cor-hex {
+    font-family: var(--fonte-mono);
+    font-size: 12.5px;
+    text-transform: lowercase;
+}
+
+.cor-destaques {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.cor-bolinha {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--borda);
+    padding: 0;
+}
+
+    .cor-bolinha:hover {
+        border-color: var(--texto);
+        transform: scale(1.08);
+    }
+
+.cor-rotulo small {
+    display: block;
+    color: var(--texto-secundario);
+    font-size: 11.5px;
+    line-height: 1.3;
+    margin-top: 2px;
+}
+
+.cor-ajuste > summary {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: var(--texto-secundario);
+    font-weight: 600;
+    list-style: none;
+}
+
+    .cor-ajuste > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .cor-ajuste > summary::after {
+        content: "▸";
+        margin-left: auto;
+        transition: transform .12s;
+    }
+
+.cor-ajuste[open] > summary::after {
+    transform: rotate(90deg);
+}
+
+.cor-ajuste > .cor-dica {
+    margin-top: 12px;
+}

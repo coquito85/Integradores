@@ -58,6 +58,7 @@ namespace OrionAutomator.App
             _fluxos = new ServicoFluxos(_conta, this);
             _execucao = new ServicoExecucao(_catalogo);
             _agendador = new ServicoAgendador(() => _execucao.EmExecucao, ExecutarFluxoAgendadoAsync);
+
             AplicarCoresNativas();
 
             LigarEventos();
@@ -133,10 +134,10 @@ namespace OrionAutomator.App
             // captura de imagem (cards Localizar/Clicar/Aguardar imagem) e pre-visualizacao https://previa.orion/?p=CAMINHO
             core.AddHostObjectToScript("orionCaptura", new PonteCapturaImagem(this));
             PreviaImagemWeb.Ligar(core);
-            core.AddHostObjectToScript("orionJanela", new PonteJanela(ModoPip));
+            core.AddHostObjectToScript("orionJanela", new PonteJanela(ModoPip, AplicarCoresDaInterface));
 
             core.Navigate(Hospedagem.UrlInicial);
-            _agendador.Iniciar();
+            _agendador?.Iniciar();
         }
 
         /// <summary>
@@ -314,6 +315,24 @@ namespace OrionAutomator.App
                 BarraTituloNativa.Aplicar(Handle, ui.Escuro, ui.Cor("BarraTitulo"), ui.Cor("TextoBarraTitulo"), ui.Cor("BordaJanela"));
         }
 
+        /// <summary>Cores escolhidas na tela Aparencia (estilos prontos / ajuste fino) para a barra de titulo e borda nativas.</summary>
+        private void AplicarCoresDaInterface(bool escuro, string fundo, string texto, string borda)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke(new Action(() => AplicarCoresDaInterface(escuro, fundo, texto, borda))); return; }
+            try
+            {
+                var cFundo = ColorTranslator.FromHtml(fundo);
+                var cTexto = ColorTranslator.FromHtml(texto);
+                var cBorda = ColorTranslator.FromHtml(borda);
+
+                BackColor = cFundo;
+                _web.DefaultBackgroundColor = cFundo;
+                if (IsHandleCreated) BarraTituloNativa.Aplicar(Handle, escuro, cFundo, cTexto, cBorda);
+            }
+            catch { /* cor invalida: mantem as cores atuais */ }
+        }
+
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
@@ -346,6 +365,7 @@ namespace OrionAutomator.App
             base.OnFormClosed(e);
         }
 
+        // ══ Agendador ════════════════════════════════════════════════════════
         // Minimiza o Orion durante a execucao agendada para ele nao ficar na frente do que o fluxo vai clicar.
         private const bool MinimizarDuranteAgendada = true;
 
