@@ -239,6 +239,10 @@ export default {
             const ini = h("input", { class: "entrada", type: "time", step: "1", value: dados.horaIni, disabled: !p.ok });
             const fim = h("input", { class: "entrada", type: "time", step: "1", value: dados.horaFim, disabled: !p.ok });
             const chk = h("input", { type: "checkbox", checked: dados.agendado, disabled: !p.ok });
+            // sem "Agendado" ligado, data e horas ficam travadas (so voltam a editar com o interruptor ligado)
+            const travarCampos = () => { data.disabled = ini.disabled = fim.disabled = !p.ok || !chk.checked; };
+            chk.addEventListener("change", travarCampos);
+            travarCampos();
 
             const salvar = async () => {
                 try {

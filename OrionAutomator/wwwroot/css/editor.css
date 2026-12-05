@@ -12,20 +12,20 @@
     --div-log: 5px;
 }
 
-.editor.rec-catalogo {
-    --col-cat: var(--faixa);
-    --div-cat: 0px;
-}
+    .editor.rec-catalogo {
+        --col-cat: var(--faixa);
+        --div-cat: 0px;
+    }
 
-.editor.rec-props {
-    --col-props: var(--faixa);
-    --div-props: 0px;
-}
+    .editor.rec-props {
+        --col-props: var(--faixa);
+        --div-props: 0px;
+    }
 
-.editor.rec-log {
-    --lin-log: 35px;
-    --div-log: 0px;
-}
+    .editor.rec-log {
+        --lin-log: 35px;
+        --div-log: 0px;
+    }
 
 .ed-barra {
     display: flex;
@@ -45,9 +45,20 @@
         background: var(--borda);
     }
 
-.ed-tipo { flex: none; color: var(--primaria); }
+.ed-tipo {
+    flex: none;
+    color: var(--primaria);
+}
 /* janela estreita: so o icone do tipo (o texto continua no tooltip) para a barra nao estourar */
-@media (max-width: 1500px) { .ed-tipo .rot { display: none; } .ed-tipo { padding: 0 9px; } }
+@media (max-width: 1500px) {
+    .ed-tipo .rot {
+        display: none;
+    }
+
+    .ed-tipo {
+        padding: 0 9px;
+    }
+}
 
 .ed-nome {
     background: transparent;
@@ -1020,4 +1031,18 @@
         max-height: 190px;
         object-fit: contain;
         display: block;
+    }
+
+/* Sem fluxo aberto: o painel "Ações" (e seu divisor) nao aparece; o canvas ocupa o espaco */
+.editor.sem-fluxo {
+    --col-cat: 0px;
+    --div-cat: 0px;
+}
+
+    .editor.sem-fluxo .ed-painel[data-painel="catalogo"],
+    .editor.sem-fluxo .divisor[data-div="catalogo"] {
+        visibility: hidden;
+        overflow: hidden;
+        border: 0;
+        pointer-events: none;
     }

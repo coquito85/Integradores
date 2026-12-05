@@ -339,6 +339,7 @@ export default {
             }
             dica.classList.toggle("oculto", temFluxo);
             canvas.host.classList.toggle("sem-fluxo", !temFluxo);
+            raiz.classList.toggle("sem-fluxo", !temFluxo);   // sem fluxo aberto: esconde o painel Ações
             desenharAbas();
         }
 
