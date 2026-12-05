@@ -94,9 +94,22 @@ export function corAtual(variavel) {
 
 // ── Janela nativa (barra de título e borda são do Windows/C#) ──────────────────────────────
 let tmrJanela = 0;
+
+/** Guarda as cores em uso para o js/preboot.js pintar a tela de carregamento certa no proximo start. */
+function guardarUltimo() {
+    try {
+        localStorage.setItem("orion.tema.ultimo", JSON.stringify({
+            fundo: corAtual("--fundo"), texto: corAtual("--texto-secundario"),
+            primaria: corAtual("--primaria"), suave: corAtual("--primaria-suave"),
+            claro: document.documentElement.hasAttribute("data-claro"),
+        }));
+    } catch { /* sem storage */ }
+}
+
 function agendarJanela() {
     clearTimeout(tmrJanela);
     tmrJanela = setTimeout(() => {
+        guardarUltimo();
         try {
             const j = window.chrome?.webview?.hostObjects?.orionJanela;
             if (!j) return;   // fora do WebView2 (modo dev) ou sem o objeto
@@ -176,6 +189,7 @@ export function restaurarCores(id = temaId) {
 export function aplicarTema(t) {
     ultimo = t; temaId = t.id ?? "";
     const raiz = document.documentElement;
+    for (const n of ["--fundo", "--texto-secundario", "--primaria", "--primaria-suave"]) raiz.style.removeProperty(n);   // sobras do preboot.js
     for (const n of aplicadas) raiz.style.removeProperty(n);   // nada do tema anterior sobra
     aplicadas = [];
     const set = (n, v) => { raiz.style.setProperty(n, v); aplicadas.push(n); };

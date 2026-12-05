@@ -146,7 +146,15 @@ async function boot() {
     addEventListener("contextmenu", (e) => { if (!e.target.closest?.("input,textarea")) e.preventDefault(); });
 }
 
-boot().catch((e) => {
+function fecharSplash() {
+    const sp = document.getElementById("splash");
+    if (!sp) return;
+    sp.classList.add("feito");
+    setTimeout(() => sp.remove(), 250);
+}
+
+boot().then(fecharSplash).catch((e) => {
+    fecharSplash();
     console.error(e);
     document.body.append(h("pre", { style: { padding: "24px", color: "#f43f5e", whiteSpace: "pre-wrap", userSelect: "text" } }, "Falha ao iniciar a interface:\n\n" + (e?.stack || e)));
     toast?.(String(e?.message || e), "erro");
