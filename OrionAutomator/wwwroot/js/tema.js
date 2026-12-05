@@ -77,6 +77,7 @@ export const ESTILOS = [
     montarEstilo("contraste", "Contraste alto", true, { fundo: "#000000", superficie: "#0a0a0a", alt: "#151515", borda: "#5a5a5a", primaria: "#ffd60a", texto: "#ffffff", secundario: "#cfcfcf", canvas: "#000000", grade: "#1c1c1c" }),
     montarEstilo("neve", "Neve", false, { fundo: "#f4f6fa", superficie: "#ffffff", alt: "#eef1f6", borda: "#d8dee8", primaria: "#2563eb", texto: "#1b2430", secundario: "#5b6776", canvas: "#fafbfd", grade: "#e8ecf2" }),
     montarEstilo("menta", "Menta", false, { fundo: "#f1f7f4", superficie: "#ffffff", alt: "#e8f1ec", borda: "#cfdfd6", primaria: "#0f9d6b", texto: "#17261f", secundario: "#567064", canvas: "#f8fbf9", grade: "#e3ede7" }),
+    montarEstilo("vista", "Windows Vista", false, { fundo: "#cfe0f4", superficie: "#f4f8fd", alt: "#e1ecf8", borda: "#8fb0d6", primaria: "#2f78c8", texto: "#0e1c2e", secundario: "#45617f", canvas: "#eaf2fb", grade: "#c9dbef" }),
 ];
 
 /** Converte qualquer cor CSS (rgb(), nome, #abc) para #rrggbb; cor com transparencia vira null. */
