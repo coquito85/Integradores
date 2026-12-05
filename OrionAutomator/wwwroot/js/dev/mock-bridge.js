@@ -11,7 +11,7 @@ const TITULO = P("titulo", "Título", "texto", "", { categoria: "Identificação
 const EMERRO = P("emErro", "Em caso de erro", "lista", "Parar", { opcoes: ["Parar", "Continuar"], categoria: "Execução", descricao: "O que fazer se este passo falhar." });
 const VEL = P("velocidade", "Velocidade", "int", "10", { min: 0, max: 100, categoria: "Movimento", descricao: "0 = instantâneo." });
 
-const MOUSE = "#38bdf8", TECLADO = "#a78bfa", FLUXO = "#00ff41";
+const TI = "#f59e0b", MOUSE = "#38bdf8", TECLADO = "#a78bfa", FLUXO = "#00ff41";
 const acoes = [
     cat("inicio", "Início", "▶", "fluxo.inicio", FLUXO, "Fluxo", "", [TITULO]),
     cat("fim", "Fim", "⏹", "fluxo.fim", FLUXO, "Fluxo", "", [TITULO]),
@@ -57,11 +57,22 @@ const acoes = [
         P("separador", "Separador", "lista", "Auto", { opcoes: ["Auto", ";", ",", "Tab"] }), P("cabecalho", "Primeira linha é cabeçalho", "bool", "True"),
         P("campos", "Campos escolhidos", "texto", ""), P("filtros", "Condições (filtro de linhas)", "textoLongo", ""), P("semDuplicadas", "Remover duplicadas", "bool", "False"),
         P("maxLinhas", "Máximo de linhas", "int", "0"), EMERRO]),
+    cat("ps", "PowerShell", "PS", "ti.powershell", TI, "Scripts", "{arquivo}", [TITULO,
+        P("origem", "Origem", "lista", "Arquivo", { opcoes: ["Arquivo", "Inline"], obrigatorio: true }), P("script", "Script (.ps1 ou comando)", "textoLongo", "", { obrigatorio: true }),
+        P("argumentos", "Argumentos", "texto", ""), P("pasta", "Pasta de trabalho", "texto", ""), P("timeoutS", "Timeout (s)", "int", "300", { min: 1, max: 86400 }), P("saidaVar", "Guardar saída em (variável)", "texto", ""), EMERRO]),
+    cat("bat", "BAT / CMD", "▮", "ti.bat", TI, "Scripts", "{arquivo}", [TITULO,
+        P("arquivo", "Arquivo .bat/.cmd ou comando", "textoLongo", "", { obrigatorio: true }), P("argumentos", "Argumentos", "texto", ""), P("pasta", "Pasta de trabalho", "texto", ""), P("timeoutS", "Timeout (s)", "int", "300", { min: 1, max: 86400 }), P("saidaVar", "Guardar saída em (variável)", "texto", ""), EMERRO]),
     cat("ocr", "Ler texto da tela", "🔎", "tela.ocr", "#fb923c", "Tela", "", [TITULO], false),
 ];
-const porCat = {};
-for (const a of acoes) (porCat[a.categoria] ??= { nome: a.categoria, cor: a.cor, itens: [] }).itens.push({ grupo: null, acao: a });
-const catalogo = () => ({ categorias: Object.values(porCat), erro: null });
+const ehTI = (a) => a.categoria === "Scripts" || a.categoria === "Windows";
+const montar = (lista) => {
+    const m = {};
+    for (const a of lista) (m[a.categoria] ??= { nome: a.categoria, cor: a.cor, itens: [] }).itens.push({ grupo: null, acao: a });
+    return Object.values(m);
+};
+// RPA assistido: tudo menos TI. Automacao de TI: categorias proprias + blocos neutros (Fluxo), como o C# monta com AcoesTI.xml + Acoes.xml.
+const catalogo = () => ({ categorias: montar(acoes.filter((a) => !ehTI(a))), erro: null });
+const catalogoTI = () => ({ categorias: [...montar(acoes.filter(ehTI)), ...montar(acoes.filter((a) => a.categoria === "Fluxo"))], erro: null });
 
 const temas = { matrix: ["Matrix", true], classico: ["Clássico (claro)", false] };
 const CORES = {
@@ -104,8 +115,8 @@ const agora = Date.now(), min = 60000;
 const iso = (t) => new Date(t - new Date().getTimezoneOffset() * min).toISOString().slice(0, 19);
 let recentes = [
     { caminho: "C:\\Fluxos\\Cadastro de clientes.uax", tipo: "assistida", agenda: { ordem: 1, agendado: true, dataExecucao: iso(agora + 90 * min), dataFim: iso(agora + 100 * min), ultimoInicio: iso(agora - 26 * 60 * min), ultimoFim: iso(agora - 26 * 60 * min + 74000), duracaoSegundos: 74, ultimoStatus: "Sucesso", ultimoErro: false, ultimoDetalhe: "12 etapas", ignoradoEm: null } },
-    { caminho: "C:\\Fluxos\\Importar planilha.uax", tipo: "naoAssistida", agenda: { ordem: 2, agendado: false, dataExecucao: null, dataFim: null, ultimoInicio: iso(agora - 3 * 60 * min), ultimoFim: iso(agora - 3 * 60 * min + 31000), duracaoSegundos: 31, ultimoStatus: "Erro", ultimoErro: true, ultimoDetalhe: "Janela 'Excel' não encontrada", ignoradoEm: null } },
-    { caminho: "D:\\Backup\\Relatório mensal.uax", tipo: "naoAssistida", agenda: null },
+    { caminho: "C:\\Fluxos\\Importar planilha.uax", tipo: "automacaoTI", agenda: { ordem: 2, agendado: false, dataExecucao: null, dataFim: null, ultimoInicio: iso(agora - 3 * 60 * min), ultimoFim: iso(agora - 3 * 60 * min + 31000), duracaoSegundos: 31, ultimoStatus: "Erro", ultimoErro: true, ultimoDetalhe: "Janela 'Excel' não encontrada", ignoradoEm: null } },
+    { caminho: "D:\\Backup\\Relatório mensal.uax", tipo: "automacaoTI", agenda: null },
 ].map((r) => ({ ...r, nome: r.caminho.split(/[\\/]/).pop().replace(/\.uax$/, ""), pasta: r.caminho.replace(/[\\/][^\\/]*$/, ""), existe: !r.caminho.startsWith("D:") }));
 
 let execTimer = null, pausado = false;
@@ -114,7 +125,7 @@ export function instalar(receber) {
     const emitir = (evento, dados) => setTimeout(() => receber({ evento, dados }), 0);
 
     const canais = {
-        "sistema.iniciar": () => ({ tema: dtoTema(), regras: regras(), catalogo: catalogo() }),
+        "sistema.iniciar": () => ({ tema: dtoTema(), regras: regras(), catalogo: catalogo(), catalogoTI: catalogoTI() }),
         "sistema.sujo": () => null,
         "sistema.abrirUrl": () => null,
         "sistema.lerImagem": () => ({ dados: "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><rect width='120' height='60' rx='8' fill='#2a6'/><text x='60' y='36' font-size='14' text-anchor='middle' fill='#fff'>exemplo</text></svg>") }),
@@ -126,7 +137,7 @@ export function instalar(receber) {
         "tema.abrirPasta": () => null,
         "conta.obter": () => regras(),
         "conta.permite": () => ({ ok: true, motivo: null }),
-        "catalogo.obter": () => catalogo(),
+        "catalogo.obter": (d) => (d?.tipo === "automacaoTI" ? catalogoTI() : catalogo()),
         "fluxos.recentes": () => recentes,
         "fluxos.novo": () => null,
         "fluxos.escolher": () => ({ caminho: "C:\\Fluxos\\Cadastro de clientes.uax" }),

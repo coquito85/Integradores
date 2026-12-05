@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  Catálogo de ações da AUTOMAÇÃO DE TI (fluxos do tipo "automacaoTI").
+  Mesmo formato do Acoes.xml. Os blocos neutros (Fluxo, Variável, Condições, Laços) NÃO ficam aqui:
+  o CatalogoAcoes os reaproveita do Acoes.xml e retira o que depende de mouse, teclado ou tela.
+  Pode ser estendido sem recompilar em Config\AcoesTI.xml (ao lado do .exe), só com o que muda.
+  Textos aceitam {{variavel}}.
+-->
+<Acoes versao="1">
+
+	<Categoria nome="Scripts" cor="#F59E0B">
+
+		<!-- ═══ PowerShell ═══════════════════════════════════════════════════ -->
+		<Acao nome="powershell" rotulo="PowerShell" icone="PS" executor="ti.powershell"
+			  resumo="{arquivo}"
+			  descricao="Executa um script .ps1 ou um comando PowerShell (pwsh se instalado, senão Windows PowerShell). Código de saída diferente de 0 é erro.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="PowerShell" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo .ps1" tipo="arquivo" filtro="PowerShell (*.ps1)|*.ps1|Todos os arquivos (*.*)|*.*" categoria="2 - Script"
+						 descricao="Script a executar. Se vazio, usa o campo 'Comando inline'."/>
+			<Propriedade nome="comando" rotulo="Comando inline" tipo="textoLongo" categoria="2 - Script"
+						 descricao="Comandos PowerShell (várias linhas). Usado somente quando 'Arquivo .ps1' está vazio."/>
+			<Propriedade nome="argumentos" rotulo="Argumentos" tipo="texto" categoria="2 - Script"
+						 descricao="Argumentos passados ao script, como na linha de comando (ex.: -Servidor SRV01 -Verbose)."/>
+			<Propriedade nome="pasta" rotulo="Pasta de trabalho" tipo="texto" categoria="2 - Script"
+						 descricao="Diretório onde o script roda. Vazio = pasta do arquivo (ou a do programa)."/>
+
+			<Propriedade nome="timeoutS" rotulo="Tempo limite (s)" tipo="int" padrao="300" min="1" max="86400" categoria="3 - Execução"
+						 descricao="Se passar disso, o processo é encerrado e o passo falha."/>
+			<Propriedade nome="falharCodigo" rotulo="Falhar se código ≠ 0" tipo="bool" padrao="True" categoria="3 - Execução"
+						 descricao="Desligue para tratar o código de saída você mesmo, com um If."/>
+			<Propriedade nome="codigosOk" rotulo="Códigos de saída aceitos" tipo="texto" categoria="3 - Execução"
+						 descricao="Códigos, além do 0, que contam como sucesso (ex.: 3010 ou 1, 2). Vazio = só o 0. Vale quando 'Falhar se código ≠ 0' está ligado."/>
+			<Propriedade nome="saidaVar" rotulo="Guardar saída em (variável)" tipo="texto" categoria="4 - Resultado"
+						 descricao="Nome da variável que recebe o texto que o script imprimiu."/>
+			<Propriedade nome="codigoVar" rotulo="Guardar código de saída em (variável)" tipo="texto" categoria="4 - Resultado"
+						 descricao="Nome da variável que recebe o código de saída (0 = sucesso)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<!-- ═══ BAT / CMD ════════════════════════════════════════════════════ -->
+		<Acao nome="bat" rotulo="BAT / CMD" icone="▮" executor="ti.bat"
+			  resumo="{arquivo}"
+			  descricao="Executa um arquivo .bat/.cmd ou comandos do prompt (cmd.exe). Código de saída diferente de 0 é erro.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="BAT / CMD" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo .bat / .cmd" tipo="arquivo" filtro="Batch (*.bat;*.cmd)|*.bat;*.cmd|Todos os arquivos (*.*)|*.*" categoria="2 - Script"
+						 descricao="Arquivo a executar. Se vazio, usa o campo 'Comandos inline'."/>
+			<Propriedade nome="comando" rotulo="Comandos inline" tipo="textoLongo" categoria="2 - Script"
+						 descricao="Comandos do cmd (um por linha). Usado somente quando 'Arquivo' está vazio."/>
+			<Propriedade nome="argumentos" rotulo="Argumentos" tipo="texto" categoria="2 - Script"
+						 descricao="Argumentos passados ao arquivo (%1, %2...)."/>
+			<Propriedade nome="pasta" rotulo="Pasta de trabalho" tipo="texto" categoria="2 - Script"
+						 descricao="Diretório onde o script roda. Vazio = pasta do arquivo (ou a do programa)."/>
+
+			<Propriedade nome="timeoutS" rotulo="Tempo limite (s)" tipo="int" padrao="300" min="1" max="86400" categoria="3 - Execução"
+						 descricao="Se passar disso, o processo é encerrado e o passo falha."/>
+			<Propriedade nome="falharCodigo" rotulo="Falhar se código ≠ 0" tipo="bool" padrao="True" categoria="3 - Execução"
+						 descricao="Desligue para tratar o código de saída você mesmo, com um If."/>
+			<Propriedade nome="codigosOk" rotulo="Códigos de saída aceitos" tipo="texto" categoria="3 - Execução"
+						 descricao="Códigos, além do 0, que contam como sucesso (ex.: 3010 ou 1, 2). Vazio = só o 0. Vale quando 'Falhar se código ≠ 0' está ligado."/>
+			<Propriedade nome="saidaVar" rotulo="Guardar saída em (variável)" tipo="texto" categoria="4 - Resultado"
+						 descricao="Nome da variável que recebe o texto impresso."/>
+			<Propriedade nome="codigoVar" rotulo="Guardar código de saída em (variável)" tipo="texto" categoria="4 - Resultado"
+						 descricao="Nome da variável que recebe o código de saída (0 = sucesso)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+	</Categoria>
+	<Categoria nome="Windows" cor="#0EA5E9">
+
+		<!-- ═══ Serviço do Windows ═══════════════════════════════════════════ -->
+		<Acao nome="servico" rotulo="Serviço do Windows" icone="⟳" executor="ti.servico"
+			  resumo="{operacao} {servico}"
+			  descricao="Reinicia, inicia, para ou consulta um serviço do Windows (local ou de outro computador) e espera o estado final. Requer administrador.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Serviço do Windows" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="operacao" rotulo="Operação" tipo="lista" opcoes="Reiniciar|Iniciar|Parar|Status" padrao="Reiniciar" categoria="2 - Serviço"
+						 descricao="Reiniciar = para (se estiver rodando) e inicia. Iniciar/Parar não fazem nada se já estiver no estado pedido. Status só consulta."/>
+			<Propriedade nome="servico" rotulo="Nome do serviço" tipo="texto" obrigatorio="true" categoria="2 - Serviço"
+						 descricao="Nome curto do serviço (services.msc → Propriedades → Nome do serviço), como Spooler ou W32Time. Aceita {{variavel}}."/>
+			<Propriedade nome="maquina" rotulo="Computador" tipo="texto" categoria="2 - Serviço"
+						 descricao="Nome ou IP de outro computador. Vazio = este computador. O acesso remoto exige permissão de administrador lá."/>
+
+			<Propriedade nome="timeoutS" rotulo="Tempo limite (s)" tipo="int" padrao="60" min="1" max="3600" categoria="3 - Execução"
+						 descricao="Tempo máximo para o serviço chegar ao estado final. Se passar, o passo falha."/>
+			<Propriedade nome="estadoVar" rotulo="Guardar estado em (variável)" tipo="texto" categoria="4 - Resultado"
+						 descricao="Nome da variável que recebe o estado final: RUNNING, STOPPED, PAUSED..."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+	</Categoria>
+</Acoes>

@@ -11,9 +11,10 @@ import fluxos from "./paginas/fluxos.js";
 import editor from "./paginas/editor.js";
 import historico from "./paginas/historico.js";
 import conta from "./paginas/conta.js";
+import ajuda from "./paginas/ajuda.js";
 
-const paginas = { fluxos, editor, historico, conta };
-const rotulos = { fluxos: ["Fluxos", "fluxo"], editor: ["Editor", "editor"], historico: ["Histórico", "historico"] };
+const paginas = { fluxos, editor, historico, conta, ajuda };
+const rotulos = { fluxos: ["Fluxos", "fluxo"], editor: ["Editor", "editor"], historico: ["Histórico", "historico"], ajuda: ["Ajuda", "info"] };
 
 const secoes = {};      // rota -> <section>
 const limpezas = {};    // rota -> funcao de limpeza
@@ -110,13 +111,21 @@ function iniciarLateral() {
     app.lateral = { recolher: () => aplicarLateral(true), expandir: () => aplicarLateral(false), alternar };
 }
 
+/** Um catalogo por tipo de fluxo. O do RPA assistido e obrigatorio; o de Automacao de TI e opcional (versoes antigas do C# nao o enviam). */
+async function recarregarCatalogos(inicial) {
+    app.catalogo = indexarCatalogo(inicial ?? await chamar("catalogo.obter", { tipo: "assistida" }));
+    app.catalogos = { assistida: app.catalogo };
+    try { app.catalogos.automacaoTI = indexarCatalogo(await chamar("catalogo.obter", { tipo: "automacaoTI" })); }
+    catch (e) { console.warn("Catálogo de Automação de TI indisponível:", e); }
+}
+
 // ── Boot ────────────────────────────────────────────────────────────────────────
 async function boot() {
     iniciarLateral();
     await iniciar();
 
     const ini = await chamar("sistema.iniciar");
-    app.tema = ini.tema; app.regras = ini.regras; app.catalogo = indexarCatalogo(ini.catalogo);
+    app.tema = ini.tema; app.regras = ini.regras; await recarregarCatalogos(ini.catalogo);
     aplicarTema(app.tema);
 
     document.getElementById("marca-icone").append(icone("orbita", 22));
@@ -127,7 +136,7 @@ async function boot() {
     // eventos do C#
     ouvir("tema.alterado", async (t) => {
         app.tema = t; aplicarTema(t);
-        try { app.catalogo = indexarCatalogo(await chamar("catalogo.obter")); } catch (e) { falhou(e); }
+        try { await recarregarCatalogos(); } catch (e) { falhou(e); }
         emitApp("tema", t); emitApp("catalogo", app.catalogo);
     });
     ouvir("regras.alteradas", (r) => { app.regras = r; desenharConta(); desenharAviso(); emitApp("regras", r); });

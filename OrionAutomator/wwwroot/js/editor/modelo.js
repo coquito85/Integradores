@@ -24,18 +24,28 @@ export function novoNo(def, x, y) {
 
 // ── Tipo do fluxo ───────────────────────────────────────────────────────────────
 // "assistida"    = RPA assistida: roda com o usuario presente (assume mouse/teclado, ele acompanha e pode intervir).
-// "naoAssistida" = roda sozinha, sem ninguem na frente (ideal para agendamento).
+// "automacaoTI" = Automacao de TI: roda scripts/ferramentas (PowerShell, BAT, Servico do Windows) sem interface, sem mouse/teclado.
+// (o antigo "naoAssistida" foi renomeado: arquivos .uax antigos sao migrados em normalizar())
 // Arquivos antigos (.uax sem "tipo") sao tratados como assistidos: e o que eles ja faziam.
 export const TIPOS_FLUXO = [
     { id: "assistida", rotulo: "Assistida (RPA)", curto: "Assistida", icone: "usuario",
       descricao: "O usuário acompanha a execução. O Orion assume o mouse e o teclado e o fluxo pode ser interrompido a qualquer momento." },
-    { id: "naoAssistida", rotulo: "Não assistida", curto: "Não assistida", icone: "robo",
-      descricao: "Executa sozinho, sem interação do usuário. Indicado para fluxos agendados que rodam em segundo plano." },
+    // Tipo novo, em construcao (emDesenvolvimento): o editor mostra uma tela "em desenvolvimento" no lugar do canvas/catalogo.
+    // Quando for definido, remova emDesenvolvimento e crie o catalogo proprio.
+    { id: "inteligente", rotulo: "Automação inteligente", curto: "Inteligente", icone: "faiscas", emBreve: true, emDesenvolvimento: true,
+      descricao: "Combina a automação tradicional com recursos inteligentes para lidar com variações e decisões durante a execução." },
+    // Habilitada novamente.
+    // Arquivos .uax que ja sao desse tipo continuam abrindo normalmente.
+    { id: "automacaoTI", rotulo: "Automação de TI", curto: "Automação de TI", icone: "engrenagem",
+      descricao: "Executa scripts e ferramentas de infraestrutura sem interface: PowerShell, BAT e serviços do Windows. Indicado para rotinas agendadas em segundo plano." },
 ];
+export const TECNOLOGIAS_TI = ["PowerShell", "BAT"];
+// Compatibilidade: nome antigo do tipo
+export const TIPO_LEGADO = { naoAssistida: "automacaoTI" };
 export const TIPO_PADRAO = "assistida";
-export const tipoValido = (t) => TIPOS_FLUXO.some((x) => x.id === t);
+export const tipoValido = (t) => t in TIPO_LEGADO || TIPOS_FLUXO.some((x) => x.id === t);
 /** Definicao do tipo (cai no padrao se vier vazio/desconhecido). */
-export const tipoDe = (t) => TIPOS_FLUXO.find((x) => x.id === (typeof t === "object" ? t?.tipo : t)) ?? TIPOS_FLUXO[0];
+export const tipoDe = (t) => TIPOS_FLUXO.find((x) => x.id === (TIPO_LEGADO[typeof t === "object" ? t?.tipo : t] ?? (typeof t === "object" ? t?.tipo : t))) ?? TIPOS_FLUXO[0];
 
 export function novoFluxo(cat, nome = "Novo fluxo", tipo = TIPO_PADRAO) {
     const f = { nome, caminho: null, tipo: tipoValido(tipo) ? tipo : TIPO_PADRAO, nos: [] };
@@ -46,7 +56,7 @@ export function novoFluxo(cat, nome = "Novo fluxo", tipo = TIPO_PADRAO) {
 
 /** Arruma um fluxo vindo do C#: chaves de valores na grafia do catalogo e estado inicial. */
 export function normalizar(fluxo, cat) {
-    fluxo.tipo = tipoValido(fluxo.tipo) ? fluxo.tipo : TIPO_PADRAO;
+    fluxo.tipo = TIPO_LEGADO[fluxo.tipo] ?? (tipoValido(fluxo.tipo) ? fluxo.tipo : TIPO_PADRAO);
     for (const no of fluxo.nos) {
         no.estado = "normal";
         const def = cat.buscar(no.acao);

@@ -6,7 +6,7 @@ using OrionAutomator.Ponte;
 
 namespace OrionAutomator.Servicos
 {
- 
+
     public sealed class ServicoExecucao : IDisposable
     {
         private readonly FluxoController _motor = new();
@@ -29,14 +29,15 @@ namespace OrionAutomator.Servicos
         public bool Pausado => _motor.Pausado;
 
         /// <param name="inicioId">Null = desde o "Início". Informado = "Executar a partir daqui".</param>
-        public void Iniciar(ModeloFluxo modelo, string? inicioId = null)
+        /// <param name="tipo">Tipo do fluxo ("assistida" / "automacaoTI"). Null (ex.: agendador) = deduzido pelas acoes do fluxo.</param>
+        public void Iniciar(ModeloFluxo modelo, string? inicioId = null, string? tipo = null)
         {
             if (_motor.EmExecucao) throw new PonteException("Já existe uma execução em andamento.");
             if (modelo.Nos.Count == 0) throw new PonteException("O fluxo está vazio.");
             if (inicioId != null && modelo.Buscar(inicioId) == null) throw new PonteException("O nó escolhido para iniciar não existe mais no fluxo.");
 
             // Dispara e segue: o motor trata o proprio erro/cancelamento e avisa pelos eventos.
-            _ = _motor.ExecutarAsync(modelo, _catalogo.Catalogo, _catalogo.Registro, _autoIt, inicioId);
+            _ = _motor.ExecutarAsync(modelo, _catalogo.Para(modelo, tipo), _catalogo.Registro, _autoIt, inicioId);
         }
 
         public void Pausar() => _motor.Pausar();

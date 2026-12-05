@@ -155,10 +155,29 @@ namespace ExecutorService.Acoes
     ///   1) Acoes.xml embutido na DLL ReferenciaStandard;
     ///   2) Config\Acoes.xml ao lado do .exe (opcional; so precisa conter o que muda).
     /// Recarregue (Carregar de novo) quando o tema mudar: as cores "@Nome" sao resolvidas na carga.
+    ///
+    /// Cada TIPO de fluxo tem o seu catalogo:
+    ///   "assistida"   → Acoes.xml (RPA: mouse, teclado, janela, imagem, OCR, navegador...);
+    ///   "automacaoTI" → AcoesTI.xml (PowerShell, BAT, Bash, Ansible, Jenkins) + blocos neutros do Acoes.xml
+    ///                   (Fluxo, Variavel, Condicoes, Lacos), sem o que depende de mouse/teclado/tela.
     /// </summary>
     public sealed class CatalogoAcoes
     {
         public const string NomeArquivo = "Acoes";
+        public const string NomeArquivoTI = "AcoesTI";
+        public const string TipoAssistida = "assistida", TipoAutomacaoTI = "automacaoTI";
+
+        /// <summary>So "automacaoTI". O nome antigo "naoAssistida" era RPA sem usuario na frente: o catalogo dele e deduzido pelas acoes (ServicoCatalogo.Para).</summary>
+        public static bool EhAutomacaoTI(string? tipo) =>
+            string.Equals(tipo, TipoAutomacaoTI, StringComparison.OrdinalIgnoreCase);
+
+        // categorias do Acoes.xml que fazem sentido sem interface grafica
+        private static readonly HashSet<string> CategoriasNeutras = new(StringComparer.OrdinalIgnoreCase)
+            { "Fluxo", "Variável", "Condições", "Laços de Repetição" };
+
+        // acoes dessas categorias que precisam de uma pessoa ou de uma tela
+        private static readonly HashSet<string> ExecutoresSomenteRpa = new(StringComparer.OrdinalIgnoreCase)
+            { "fluxo.pausaManual", "variavel.posicao" };
 
         public List<CategoriaAcao> Categorias { get; } = new();
         public string? Erro { get; private set; }
@@ -170,14 +189,32 @@ namespace ExecutorService.Acoes
 
         public IEnumerable<DefinicaoAcao> Todas => _porId.Values;
 
-        public static CatalogoAcoes Carregar(UiConfig ui)
+        public static CatalogoAcoes Carregar(UiConfig ui, string? tipo = TipoAssistida)
         {
             var cat = new CatalogoAcoes();
             var erros = new List<string>();
             var dados = new Entid_AcoesDados();
 
-            Mesclar(dados, FilesRepository.LerEmbutido(NomeArquivo), "Acoes.xml embutido", erros);
-            Mesclar(dados, FilesRepository.LerExterno(NomeArquivo), "Config\\Acoes.xml", erros);
+            if (!EhAutomacaoTI(tipo))
+            {
+                Mesclar(dados, FilesRepository.LerEmbutido(NomeArquivo), "Acoes.xml embutido", erros);
+                Mesclar(dados, FilesRepository.LerExterno(NomeArquivo), "Config\\Acoes.xml", erros);
+            }
+            else
+            {
+                // 1) categorias proprias da Automacao de TI (aparecem primeiro)
+                Mesclar(dados, FilesRepository.LerEmbutido(NomeArquivoTI), "AcoesTI.xml embutido", erros);
+                Mesclar(dados, FilesRepository.LerExterno(NomeArquivoTI), "Config\\AcoesTI.xml", erros);
+
+                // 2) blocos neutros reaproveitados do Acoes.xml
+                var neutro = new Entid_AcoesDados();
+                Mesclar(neutro, FilesRepository.LerEmbutido(NomeArquivo), "Acoes.xml embutido", erros);
+                Mesclar(neutro, FilesRepository.LerExterno(NomeArquivo), "Config\\Acoes.xml", erros);
+                neutro.Categorias.RemoveAll(c => !CategoriasNeutras.Contains(c.Nome ?? ""));
+                foreach (var c in neutro.Categorias)
+                    c.Itens.RemoveAll(i => i.Tag == "Acao" && ExecutoresSomenteRpa.Contains(i.Texto("executor") ?? ""));
+                MesclarDados(dados, neutro);
+            }
 
             foreach (var c in dados.Categorias)
             {
@@ -306,7 +343,7 @@ namespace ExecutorService.Acoes
             if (string.IsNullOrWhiteSpace(xml))
             {
                 // o embutido e obrigatorio; o externo e opcional (LerExterno devolve null se o arquivo nao existe)
-                if (origem.StartsWith("Acoes.xml")) erros.Add($"{origem}: não encontrado ({FilesRepository.UltimoErro})");
+                if (origem.Contains("embutido")) erros.Add($"{origem}: não encontrado ({FilesRepository.UltimoErro})");
                 return;
             }
 
@@ -314,6 +351,12 @@ namespace ExecutorService.Acoes
             try { novo = XmlHelper.LerAcoes(xml); }
             catch (Exception ex) { erros.Add($"{origem}: {ex.Message}"); return; }
 
+            MesclarDados(destino, novo);
+        }
+
+        /// <summary>Junta as categorias de 'novo' em 'destino' (mesma regra de mesclagem por nome).</summary>
+        private static void MesclarDados(Entid_AcoesDados destino, Entid_AcoesDados novo)
+        {
             foreach (var c in novo.Categorias)
             {
                 var existente = destino.Categorias.FirstOrDefault(x => string.Equals(x.Nome, c.Nome, StringComparison.OrdinalIgnoreCase));

@@ -51,7 +51,7 @@ export function confirmar({ titulo, mensagem, ok = "Confirmar", cancelar = "Canc
 }
 
 // ── Escolha do tipo de fluxo ──────────────────────────────────────────────────
-/** escolherTipoFluxo(atual?) → Promise<"assistida" | "naoAssistida" | null> (null = cancelou) */
+/** escolherTipoFluxo(atual?) → Promise<"assistida" | "automacaoTI" | null> (null = cancelou) */
 export function escolherTipoFluxo(atual = TIPO_PADRAO) {
   return new Promise((resolve) => {
     const raiz = document.getElementById("modal-root");
@@ -65,17 +65,20 @@ export function escolherTipoFluxo(atual = TIPO_PADRAO) {
     };
 
     const opcoes = TIPOS_FLUXO.map((t) => h("button", {
-      type: "button", class: "opcao-tipo", role: "radio", "aria-checked": String(t.id === escolhido), "data-tipo": t.id,
-      onclick: () => { escolhido = t.id; opcoes.forEach((o) => o.setAttribute("aria-checked", String(o.dataset.tipo === escolhido))); },
-      ondblclick: () => fechar(t.id),
+      type: "button", class: "opcao-tipo" + (t.emBreve ? " em-breve" : ""), role: "radio", "aria-checked": String(t.id === escolhido),
+      "aria-disabled": t.emBreve ? "true" : null, disabled: !!t.emBreve, "data-tipo": t.id,
+      onclick: () => { if (t.emBreve) return; escolhido = t.id; opcoes.forEach((o) => o.setAttribute("aria-checked", String(o.dataset.tipo === escolhido))); },
+      ondblclick: () => { if (!t.emBreve) fechar(t.id); },
     },
       h("span", { class: "opcao-tipo-icone" }, icone(t.icone, 22)),
-      h("span", { class: "opcao-tipo-texto" }, h("b", null, t.rotulo), h("span", null, t.descricao))));
+      h("span", { class: "opcao-tipo-texto" },
+        h("b", null, t.rotulo, t.emBreve ? h("em", { class: "selo-breve" }, "Em breve") : null),
+        h("span", null, t.descricao))));
 
     const veu = h("div", { class: "veu", onmousedown: (e) => { if (e.target === veu) fechar(null); } },
       h("div", { class: "modal modal-tipo", role: "dialog", "aria-modal": "true", "aria-label": "Tipo do fluxo" },
         h("h2", null, "Qual o tipo do fluxo?"),
-        h("p", null, "Você pode mudar isso depois, na barra do editor."),
+        h("p", null, "O tipo define o ambiente do fluxo e não pode ser alterado depois."),
         h("div", { class: "opcoes-tipo", role: "radiogroup", "aria-label": "Tipo do fluxo" }, opcoes),
         h("div", { class: "rodape" },
           h("button", { class: "btn", onclick: () => fechar(null) }, "Cancelar"),

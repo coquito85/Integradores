@@ -2,7 +2,8 @@
 export const app = {
   tema: null,        // TemaDto
   regras: null,      // RegrasDto (licenca/versao + permissoes por funcionalidade)
-  catalogo: null,    // CatalogoDto + indice por id (ver indexarCatalogo)
+  catalogo: null,    // CatalogoDto do RPA assistido + indice por id (ver indexarCatalogo)
+  catalogos: {},     // um catalogo por tipo de fluxo: { assistida, automacaoTI }
   editor: null,      // API do editor (preenchida por paginas/editor.js)
   navegar: (_rota) => {},
   rotaAtual: "fluxos",
@@ -21,6 +22,9 @@ export function emitApp(evento, dados) {
     try { fn(dados); } catch (e) { console.error(`[app ${evento}]`, e); }
   }
 }
+
+/** Catalogo do tipo de fluxo (cai no RPA assistido se o C# ainda nao enviou o do tipo pedido). */
+export const catalogoDe = (tipo) => app.catalogos?.[tipo] ?? app.catalogo;
 
 /** Acrescenta `porId` ao catalogo (acao.id → definicao) e `acoes` (lista plana). */
 export function indexarCatalogo(cat) {

@@ -47,6 +47,9 @@
 
 .ed-tipo {
     flex: none;
+    height: 28px;
+    padding: 0 11px;
+    cursor: default;
     color: var(--primaria);
 }
 /* janela estreita: so o icone do tipo (o texto continua no tooltip) para a barra nao estourar */
@@ -1046,3 +1049,72 @@
         border: 0;
         pointer-events: none;
     }
+
+/* Tipo "em desenvolvimento" (Automação inteligente): sem Ações, Propriedades e Registro; tela de aviso no lugar do canvas */
+.editor.em-desenvolvimento {
+    --col-cat: 0px;
+    --div-cat: 0px;
+    --col-props: 0px;
+    --div-props: 0px;
+    --div-log: 0px;
+    --lin-log: 0px;
+}
+
+    .editor.em-desenvolvimento .ed-painel[data-painel="catalogo"],
+    .editor.em-desenvolvimento .ed-painel[data-painel="props"],
+    .editor.em-desenvolvimento .divisor,
+    .editor.em-desenvolvimento .ed-log {
+        visibility: hidden;
+        overflow: hidden;
+        border: 0;
+        pointer-events: none;
+    }
+
+.canvas .em-dev {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    background: var(--superficie);
+    text-align: center;
+    padding: 24px;
+}
+
+    .canvas .em-dev > div {
+        display: grid;
+        gap: 10px;
+        justify-items: center;
+        max-width: 420px;
+    }
+
+    .canvas .em-dev b { font-size: 20px; }
+
+    .canvas .em-dev p {
+        margin: 2px 0 8px;
+        color: var(--texto-secundario);
+        font-size: 13.5px;
+        line-height: 1.5;
+    }
+
+.em-dev-icone {
+    width: 76px;
+    height: 76px;
+    border-radius: 20px;
+    display: grid;
+    place-items: center;
+    color: var(--primaria);
+    background: var(--primaria-suave);
+    border: 1px solid color-mix(in srgb, var(--primaria) 35%, transparent);
+}
+
+.em-dev-selo {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 11px;
+    color: var(--aviso);
+    border: 1px solid color-mix(in srgb, var(--aviso) 45%, transparent);
+}

@@ -53,6 +53,8 @@ namespace OrionAutomator.Ponte
     public sealed record RecenteDto(string Caminho, string Nome, string Pasta, bool Existe, AgendaDto? Agenda);
 
     // ── Pedidos simples ─────────────────────────────────────────────────────
+    /// <summary>Pedido do canal "catalogo.obter": Tipo = "assistida" (padrao) ou "automacaoTI".</summary>
+    public sealed record CatalogoReq(string? Tipo = null);
     public sealed record CaminhoReq(string Caminho);
     public sealed record AbrirReq(string Caminho, string Intencao);
     public sealed record SalvarReq(FluxoDto Fluxo, string? Caminho, bool SalvarComo);

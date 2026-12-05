@@ -1,7 +1,7 @@
 // Pagina "Editor": designer de fluxos (substitui frmDesignerFluxos + CanvasFluxo + PainelAcoes + PainelPropriedades).
 // A instancia vive o tempo todo (so e escondida ao trocar de pagina): navegar nao perde o fluxo aberto nem a execucao.
 import { chamar, ouvir } from "../bridge.js";
-import { app, permitido, onApp } from "../estado.js";
+import { app, permitido, onApp, catalogoDe } from "../estado.js";
 import { h, limitar, uuid } from "../util.js";
 import { icone } from "../icones.js";
 import { toast, falhou, confirmar, menu, escolherTipoFluxo } from "../ui.js";
@@ -30,7 +30,7 @@ export default {
         let zoomAtual = 1;
 
         const ro = () => exec.emExecucao;
-        const cat = () => app.catalogo;
+        const cat = () => catalogoDe(fluxo?.tipo);   // catalogo do tipo do fluxo da aba ativa
 
         // ── Barra de ferramentas ───────────────────────────────────────────────
         const btn = (ic, rotulo, aoClicar, extra = {}) =>
@@ -60,11 +60,8 @@ export default {
         const bMais = btn("zoomMais", "", () => canvas.zoomMais(), { soIcone: true, dica: "Aumentar zoom" });
         const lblZoom = h("button", { class: "ed-zoom btn fantasma pequeno", title: "Zoom 100%", onclick: () => canvas.zoom100() }, "100%");
 
-        // Tipo do fluxo: Assistida (RPA) x Não assistida (botao compacto que abre um menu)
-        const bTipo = h("button", {
-            type: "button", class: "btn pequeno ed-tipo", "aria-haspopup": "menu",
-            onclick: () => { const r = bTipo.getBoundingClientRect(); menuTipo(r.left, r.bottom + 4); }
-        });
+        // Tipo do fluxo: so informativo. Nao da para trocar aqui (cada tipo tem catalogo e plataforma de execucao proprios).
+        const bTipo = h("span", { class: "selo tipo ed-tipo" });
 
         const barra = h("div", { class: "ed-barra", role: "toolbar", "aria-label": "Ferramentas do editor" },
             nome, marcaSujo, bTipo, h("span", { class: "sep" }),
@@ -100,6 +97,15 @@ export default {
                 h("button", { class: "btn primario", onclick: () => novo() }, icone("mais", 16), "Novo fluxo"),
                 h("button", { class: "btn", onclick: () => escolherEAbrir() }, icone("pasta", 16), "Abrir arquivo"))));
         areaCanvas.append(dica);
+
+        // Tela de "em desenvolvimento": cobre o editor quando o fluxo e do tipo Automação inteligente (ainda nao definido).
+        const emDev = h("div", { class: "em-dev oculto" }, h("div", null,
+            h("span", { class: "em-dev-icone" }, icone("faiscas", 40)),
+            h("b", null, "Automação inteligente"),
+            h("span", { class: "em-dev-selo" }, "Em desenvolvimento"),
+            h("p", null, "Este tipo de automação ainda está sendo construído e ficará disponível em uma próxima versão."),
+            h("button", { class: "btn", onclick: () => app.navegar?.("fluxos") }, icone("fluxo", 16), "Voltar para Fluxos")));
+        areaCanvas.append(emDev);
 
         const logCorpo = h("div", { class: "ed-log-corpo", role: "log", "aria-live": "off" });
         const acoesLog = h("span", { class: "ed-titulo-acoes" },
@@ -265,6 +271,7 @@ export default {
             ativa = tab;
             fluxo = tab?.fluxo ?? null;
             if (tab && !tab.hist) { tab.hist = new Historico(); tab.hist.iniciar(tab.fluxo); }
+            catalogo.atualizar();   // cada tipo de fluxo tem o seu catalogo de acoes
             canvas.limparEstados();
             canvas.estado = tab?.estado ?? {};
             canvas.selecionar(null);
@@ -329,13 +336,20 @@ export default {
             bDesfazer.disabled = !nos || !ativa?.hist?.podeDesfazer;
             bRefazer.disabled = !nos || !ativa?.hist?.podeRefazer;
             nome.disabled = !nos || !temFluxo;
-            bTipo.disabled = !nos || !temFluxo;
             bTipo.classList.toggle("oculto", !temFluxo);
             if (temFluxo) {
                 const t = tipoDe(fluxo);
                 bTipo.title = `Tipo do fluxo: ${t.rotulo}. ${t.descricao}`;
-                bTipo.replaceChildren(icone(t.icone, 15), h("span", { class: "rot" }, t.rotulo), icone("chevron", 14));
+                bTipo.className = `selo tipo ed-tipo ${t.id}`;
+                bTipo.replaceChildren(icone(t.icone, 14), h("span", { class: "rot" }, t.rotulo));
                 bTipo.setAttribute("aria-label", `Tipo do fluxo: ${t.rotulo}`);
+            }
+            const emDesenv = temFluxo && !!tipoDe(fluxo).emDesenvolvimento;
+            raiz.classList.toggle("em-desenvolvimento", emDesenv);
+            emDev.classList.toggle("oculto", !emDesenv);
+            if (emDesenv) {
+                bSalvar.disabled = bSalvarComo.disabled = bExec.disabled = bPip.disabled = bOrg.disabled = true;
+                bDesfazer.disabled = bRefazer.disabled = bMenos.disabled = bMais.disabled = bAjustar.disabled = lblZoom.disabled = true;
             }
             dica.classList.toggle("oculto", temFluxo);
             canvas.host.classList.toggle("sem-fluxo", !temFluxo);
@@ -344,28 +358,14 @@ export default {
         }
 
         // ── Abrir / novo / salvar ──────────────────────────────────────────────
-        function menuTipo(x, y) {
-            menu(x, y, [
-                { cabecalho: "Tipo do fluxo" },
-                ...TIPOS_FLUXO.map((t) => ({ texto: t.rotulo + (t.id === fluxo?.tipo ? "  ✓" : ""), icone: t.icone, dica: t.descricao, aoClicar: () => definirTipo(t.id) })),
-            ]);
-        }
-
-        function definirTipo(id) {
-            if (!fluxo || ro() || fluxo.tipo === id) return;
-            fluxo.tipo = id;
-            registrar();
-            marcarSujo();
-            atualizarStatus();
-            log(`Tipo do fluxo alterado para ${tipoDe(id).rotulo}.`, "");
-        }
-
-        async function novo() {
+        // perguntar = true (vindo da tela Fluxos): sempre pergunta o tipo.
+        // Dentro do editor (Novo / aba +) com um fluxo aberto: a nova aba herda o tipo dele, sem perguntar.
+        async function novo({ perguntar = false } = {}) {
             if (ro()) return;
-            const tipo = await escolherTipoFluxo(fluxo?.tipo);
+            const tipo = (!perguntar && fluxo?.tipo) || await escolherTipoFluxo();
             if (!tipo) return;   // cancelou
             try { await chamar("fluxos.novo"); } catch (e) { return falhou(e); }
-            novaAba(novoFluxo(cat(), nomeLivre("Novo fluxo"), tipo));
+            novaAba(novoFluxo(catalogoDe(tipo), nomeLivre("Novo fluxo"), tipo));
         }
 
         /** Abre em uma aba nova (ou ativa a aba que ja tem esse arquivo). Uma aba "virgem" (novo e intacto) e reaproveitada. */
@@ -374,7 +374,9 @@ export default {
             const existente = abas.find((t) => mesmoCaminho(t.fluxo.caminho, dto.caminho));
             if (existente) { ativarAba(existente); app.navegar("editor"); }
             else {
-                const f = normalizar(dto, cat());
+                // "naoAssistida" (nome antigo) era RPA sem usuario na frente: so vira Automacao de TI se todos os cards existirem nesse catalogo
+                if (dto.tipo === "naoAssistida") dto.tipo = dto.nos.every((n) => catalogoDe("automacaoTI").buscar(n.acao)) ? "automacaoTI" : "assistida";
+                const f = normalizar(dto, catalogoDe(tipoDe(dto).id));
                 f.nome = nomeDoArquivo(f.caminho) || f.nome || "Novo fluxo";   // a aba mostra o nome do arquivo aberto
                 const virgem = ativa && !ativa.sujo && !ativa.fluxo.caminho && ativa.fluxo.nos.length <= 1;
                 if (virgem) { ativa.fluxo = f; ativa.hist = null; ativa.vista = null; ativa.estado = {}; ativa.sel = []; const t = ativa; ativa = null; ativarAba(t); app.navegar("editor"); }

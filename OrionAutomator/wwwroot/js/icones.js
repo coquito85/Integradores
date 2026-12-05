@@ -48,6 +48,7 @@ const P = {
     colar: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3.5h6V5M9 11h6M9 15h4"/>',
     alvo: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
     raio: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    faiscas: '<path d="M10 4l1.8 4.7L16.5 10.5l-4.7 1.8L10 17l-1.8-4.7L3.5 10.5l4.7-1.8z"/><path d="M18 3v4M16 5h4M18 15v4M16 17h4"/>',
 };
 
 /** icone("play", 18) → <svg> */

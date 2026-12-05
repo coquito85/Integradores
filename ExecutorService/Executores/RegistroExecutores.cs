@@ -64,11 +64,13 @@ namespace ExecutorService.Executores
             .Registrar(new FluxoBasicoExecutor())
             .Registrar(new LacoExecutor())
             .Registrar(new VariavelExecutor())
-            .Registrar(new DataHoraExecutor())    
+            .Registrar(new DataHoraExecutor())
             .Registrar(new VisaoExecutor())
             .Registrar(new NavegadorExecutor())
             .Registrar(new JanelaExecutor())
             .Registrar(new DadosExecutor())
-            .Registrar(new ArquivoTxtExecutor());
+            .Registrar(new ArquivoTxtExecutor())
+            .Registrar(new TIExecutor());
+            
     }
 }

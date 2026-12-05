@@ -1,3 +1,4 @@
+using ExecutorService.Acoes;
 using ExecutorService.Dados;
 using ExecutorService.Tema;
 using OrionAutomator.Servicos;
@@ -36,7 +37,8 @@ namespace OrionAutomator.Ponte
             {
                 tema = c.Tema.Dto(),
                 regras = c.Conta.Estado(),
-                catalogo = c.Catalogo.Dto()
+                catalogo = c.Catalogo.Dto(),
+                catalogoTI = c.Catalogo.Dto(CatalogoAcoes.TipoAutomacaoTI)
             });
 
             p.Sincrono<SujoReq>("sistema.sujo", r => { c.DefinirSujo(r.Sujo); return null; });
@@ -82,7 +84,7 @@ namespace OrionAutomator.Ponte
             p.Sincrono<FuncionalidadeReq>("conta.permite", r => c.Conta.Permite(r.Funcionalidade));
 
             // ── Catalogo de acoes ───────────────────────────────────────────
-            p.Sincrono("catalogo.obter", () => c.Catalogo.Dto());
+            p.Sincrono<CatalogoReq>("catalogo.obter", r => c.Catalogo.Dto(r.Tipo));   // um catalogo por tipo de fluxo
 
             // ── Fluxos ──────────────────────────────────────────────────────
             p.Sincrono("fluxos.recentes", () => c.Fluxos.Recentes());
@@ -130,7 +132,7 @@ namespace OrionAutomator.Ponte
             // ── Execucao ────────────────────────────────────────────────────
             p.Sincrono<ExecucaoReq>("execucao.iniciar", r =>
             {
-                c.Execucao.Iniciar(Conversor.Modelo(r.Fluxo), r.InicioId);
+                c.Execucao.Iniciar(Conversor.Modelo(r.Fluxo), r.InicioId, r.Fluxo.Tipo);
                 return null;
             });
             p.Sincrono("execucao.pausar", () => { c.Execucao.Pausar(); return null; });

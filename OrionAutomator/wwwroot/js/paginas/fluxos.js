@@ -151,7 +151,7 @@ export default {
 
         // ── Acoes ──────────────────────────────────────────────────────────────
         async function novo() {
-            try { await app.editor.novo(); } catch (e) { falhou(e); }   // o editor pergunta o tipo e chama "fluxos.novo"
+            try { await app.editor.novo({ perguntar: true }); } catch (e) { falhou(e); }   // o editor pergunta o tipo e chama "fluxos.novo"
         }
 
         async function abrirArquivo() {
