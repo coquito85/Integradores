@@ -2,7 +2,6 @@ using System.Globalization;
 
 namespace ExecutorService.Dados
 {
-    /// <summary>Uma condicao de filtro de linhas: Coluna + operador + valor (mesmos operadores do card If).</summary>
     public sealed record CondicaoDados(string Coluna, string Operador, string Valor)
     {
         public static readonly string[] Operadores =
@@ -11,7 +10,6 @@ namespace ExecutorService.Dados
             "contém", "não contém", "começa com", "termina com", "está vazio", "não está vazio"
         };
 
-        /// <summary>Le o texto da propriedade "filtros": uma condicao por linha, no formato  Coluna|operador|valor.</summary>
         public static List<CondicaoDados> Analisar(string? texto)
         {
             var lista = new List<CondicaoDados>();
@@ -58,7 +56,6 @@ namespace ExecutorService.Dados
             };
         }
 
-        /// <summary>Aceita 1234.5 e 1.234,5 (formato brasileiro).</summary>
         public static bool TentarNumero(string? texto, out double numero)
         {
             numero = 0;
@@ -69,7 +66,6 @@ namespace ExecutorService.Dados
         }
     }
 
-    /// <summary>Tabela em memoria: o que toda extracao (CSV, Excel, PDF, XML, JSON) devolve. Tudo texto, como as variaveis do fluxo.</summary>
     public sealed class TabelaDados
     {
         public List<string> Colunas { get; } = new();
@@ -83,7 +79,6 @@ namespace ExecutorService.Dados
             return i >= 0 && i < linha.Length ? linha[i] : "";
         }
 
-        /// <summary>Mantem so as colunas pedidas, na ordem pedida. Lista vazia = todas. Coluna inexistente = erro com as disponiveis.</summary>
         public TabelaDados Selecionar(IReadOnlyList<string> campos)
         {
             if (campos.Count == 0) return this;
@@ -100,7 +95,6 @@ namespace ExecutorService.Dados
             return nova;
         }
 
-        /// <summary>Todas as condicoes precisam ser verdadeiras (E). O valor de cada condicao passa por "resolver" ({{variavel}}).</summary>
         public TabelaDados Filtrar(IEnumerable<CondicaoDados> condicoes, Func<string, string> resolver)
         {
             var regras = condicoes.Select(c =>

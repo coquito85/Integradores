@@ -264,7 +264,7 @@ namespace ExecutorService.Executores
             if (nome.Length > 0) ctx.Variaveis[nome] = valor;
         }
 
-        private static string NomeVar(string? s)
+        internal static string NomeVar(string? s)
         {
             var m = Regex.Match(s ?? "", @"\{\{\s*(\w+)\s*\}\}");
             return (m.Success ? m.Groups[1].Value : s ?? "").Trim();

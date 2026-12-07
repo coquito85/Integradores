@@ -12,10 +12,6 @@ using UglyToad.PdfPig.Content;
 
 namespace ExecutorService.Dados
 {
-    /// <summary>
-    /// Leitura de arquivos para TabelaDados (port do DataExtractor do UIAutomator, agora sempre devolvendo tabela).
-    /// "prop" devolve o valor ja resolvido de uma propriedade do card (separador, planilha, xpath...).
-    /// </summary>
     public static class LeitorDados
     {
         public static TabelaDados Ler(string executor, string caminho, Func<string, string> prop)
@@ -35,14 +31,12 @@ namespace ExecutorService.Dados
         public static bool Flag(string? v, bool padrao) =>
             string.IsNullOrWhiteSpace(v) ? padrao : v.Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
 
-        // ── CSV ──────────────────────────────────────────────────────────────
         public static TabelaDados Csv(string caminho, string separador, bool cabecalho)
         {
             string texto = LerTexto(caminho);
             return Montar(ParseCsv(texto, Delimitador(separador, texto)), cabecalho);
         }
 
-        // ── Excel ────────────────────────────────────────────────────────────
         public static TabelaDados Excel(string caminho, string planilha, bool cabecalho)
         {
             using var fs = Abrir(caminho);
@@ -58,7 +52,6 @@ namespace ExecutorService.Dados
             return Montar(linhas, cabecalho);
         }
 
-        // ── JSON ─────────────────────────────────────────────────────────────
         public static TabelaDados Json(string caminho, string jsonPath)
         {
             JToken raiz;
@@ -74,7 +67,7 @@ namespace ExecutorService.Dados
             try { tokens = expr.Length == 0 || expr == "$" ? new List<JToken> { raiz } : raiz.SelectTokens(expr).ToList(); }
             catch (JsonException ex) { throw new Exception($"JSONPath inválido: {ex.Message}", ex); }
 
-            if (tokens.Count == 1 && tokens[0] is JArray arr) tokens = arr.ToList();   // [ {...}, {...} ] vira uma linha por item
+            if (tokens.Count == 1 && tokens[0] is JArray arr) tokens = arr.ToList();
 
             var registros = tokens.Select(t =>
             {
@@ -108,7 +101,6 @@ namespace ExecutorService.Dados
             return t.ToString(Formatting.None);
         }
 
-        // ── XML ──────────────────────────────────────────────────────────────
         public static TabelaDados Xml(string caminho, string xpath)
         {
             if (string.IsNullOrWhiteSpace(xpath)) throw new Exception("XPath vazio.");
@@ -150,8 +142,6 @@ namespace ExecutorService.Dados
             return DeRegistros(registros);
         }
 
-        // ── PDF ──────────────────────────────────────────────────────────────
-        /// <summary>Sem padrao: uma linha por linha de texto (colunas pagina, linha). Com regex: uma linha por ocorrencia; grupos nomeados (?&lt;nome&gt;...) viram colunas.</summary>
         public static TabelaDados Pdf(string caminho, string paginas, string padrao)
         {
             var quer = IntervalosPaginas(paginas);
@@ -222,7 +212,6 @@ namespace ExecutorService.Dados
             return string.Join("\n", linhas.Select(l => string.Join(" ", l.OrderBy(w => w.BoundingBox.Left).Select(w => w.Text))));
         }
 
-        // ── Utilitarios ──────────────────────────────────────────────────────
         private static TabelaDados DeRegistros(List<Dictionary<string, string>> registros)
         {
             var t = new TabelaDados();
@@ -264,21 +253,30 @@ namespace ExecutorService.Dados
 
         private static FileStream Abrir(string c) => new(c, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
-        private static string LerTexto(string caminho)
+        private static string LerTexto(string caminho) => LerTextoComCodificacao(caminho, out _);
+
+        internal static string LerTextoComCodificacao(string caminho, out Encoding codificacao)
         {
             byte[] b;
             using (var fs = Abrir(caminho)) using (var ms = new MemoryStream()) { fs.CopyTo(ms); b = ms.ToArray(); }
-            if (b.Length >= 2 && b[0] == 0xFF && b[1] == 0xFE) return Encoding.Unicode.GetString(b, 2, b.Length - 2);
-            if (b.Length >= 2 && b[0] == 0xFE && b[1] == 0xFF) return Encoding.BigEndianUnicode.GetString(b, 2, b.Length - 2);
-            try { return new UTF8Encoding(false, true).GetString(b).TrimStart('\uFEFF'); }
+            if (b.Length >= 2 && b[0] == 0xFF && b[1] == 0xFE) { codificacao = Encoding.Unicode; return Encoding.Unicode.GetString(b, 2, b.Length - 2); }
+            if (b.Length >= 2 && b[0] == 0xFE && b[1] == 0xFF) { codificacao = Encoding.BigEndianUnicode; return Encoding.BigEndianUnicode.GetString(b, 2, b.Length - 2); }
+            bool bom = b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF;
+            try
+            {
+                string t = new UTF8Encoding(false, true).GetString(b).TrimStart('\uFEFF');
+                codificacao = new UTF8Encoding(bom);
+                return t;
+            }
             catch (DecoderFallbackException)
             {
                 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-                return Encoding.GetEncoding(1252).GetString(b);
+                codificacao = Encoding.GetEncoding(1252);
+                return codificacao.GetString(b);
             }
         }
 
-        private static char Delimitador(string separador, string texto)
+        internal static char Delimitador(string separador, string texto)
         {
             switch ((separador ?? "").Trim().ToLowerInvariant())
             {
@@ -298,7 +296,7 @@ namespace ExecutorService.Dados
             return melhor;
         }
 
-        private static List<string[]> ParseCsv(string texto, char delim)
+        internal static List<string[]> ParseCsv(string texto, char delim)
         {
             var linhas = new List<string[]>(); var linha = new List<string>(); var campo = new StringBuilder(); bool asp = false;
             for (int i = 0; i < texto.Length; i++)

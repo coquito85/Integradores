@@ -91,7 +91,16 @@ export default {
             const atual = estiloAtual();
             const c = t.cores ?? {};   // cores do tema puro (nao as do estilo ativo)
             const doTema = [c.Fundo ?? "var(--fundo)", c.SuperficieAlt ?? "var(--superficie-alt)", c.Borda ?? "var(--borda)", c.Primaria ?? "var(--primaria)", c.Texto ?? "var(--texto)"];
-            const faixa = (cores) => h("div", { class: "amostra" }, cores.map((x) => h("i", { style: { background: x } })));
+            const paletaDe = (k) => k ? [k.Fundo, k.SuperficieAlt, k.Borda, k.Primaria, k.Texto].map((v, i) => v ?? doTema[i]) : null;
+            const CHAVE = "orion.tema.paletas";
+            const lerGuardadas = () => { try { return JSON.parse(localStorage.getItem(CHAVE) || "{}"); } catch { return {}; } };
+            const guardadas = lerGuardadas();
+            if (c.Fundo && c.Primaria) { guardadas[t.id] = doTema; try { localStorage.setItem(CHAVE, JSON.stringify(guardadas)); } catch { } }
+            const MATRIX = ["#000000", "#0a1a0e", "#0f3d1a", "#00ff41", "#d6ffe0"];
+            const paletaTema = (x) => paletaDe(x.cores) ?? (x.ativo ? doTema : null) ?? guardadas[x.id] ?? (/matrix/i.test(x.id + x.nome) ? MATRIX : null);
+            const faixa = (cores) => cores
+                ? h("div", { class: "amostra" }, cores.map((x) => h("i", { style: { background: x } })))
+                : h("div", { class: "amostra sem-cores", title: "A paleta aparece depois que você usar este tema uma vez." });
 
             const cartao = (nome, cores, ativo, aoClicar) =>
                 h("button", { class: "tema-card", type: "button", "aria-pressed": ativo ? "true" : "false", onclick: aoClicar },
@@ -101,7 +110,7 @@ export default {
                 h("div", { class: "titulo-secao" }, icone("paleta", 14), "Tema e estilo"),
                 h("div", { class: "cor-dica" }, "Escolha um tema ou um estilo pronto. O estilo é uma paleta completa aplicada em todas as telas, inclusive a barra da janela."),
                 h("div", { class: "temas" },
-                    t.temas.map((x) => cartao(x.nome, x.ativo ? doTema : ["var(--superficie-alt)"], x.ativo && !atual, () => trocarTema(x))),
+                    t.temas.map((x) => cartao(x.nome, paletaTema(x), x.ativo && !atual, () => trocarTema(x))),
                     ESTILOS.map((e) => cartao(e.nome, [e.c.fundo, e.c.superficie, e.c.alt, e.c.primaria, e.c.texto], atual === e.id,
                         () => { aplicarEstilo(e.id); desenhar(); }))),
                 t.erro ? h("div", { class: "mensagens" }, h("div", { class: "mensagem aviso" }, "O tema foi carregado com avisos:\n" + t.erro)) : null);

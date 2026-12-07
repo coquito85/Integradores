@@ -1,9 +1,5 @@
 namespace ExecutorService.Dados
 {
-    /// <summary>
-    /// Servico do canal "dados.previa" (botao "Pré-visualizar e escolher campos" do painel de propriedades).
-    /// Le o arquivo com as propriedades do card, aplica os filtros e devolve uma amostra. Nao grava nada no fluxo.
-    /// </summary>
     public static class ServicoPreviaDados
     {
         public sealed record Resposta(string[] Colunas, string[][] Linhas, int Lidas, int Filtradas, string? Aviso, string? Erro);

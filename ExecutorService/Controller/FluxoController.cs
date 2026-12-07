@@ -83,6 +83,28 @@ namespace ExecutorService.Controller
             return saidas.Count > 1 ? modelo.Buscar(saidas[1]) : null;
         }
 
+        private static bool EhTesteImagem(string executor) =>
+            executor.Equals("imagem.existe", StringComparison.OrdinalIgnoreCase);
+
+        private static NoFluxo? EscolherSaidaPorResultado(NoFluxo no, Corrida c)
+        {
+            var saidas = no.Saidas();
+            string variavel = VisaoExecutor.NomeVar(no.Texto("variavel"));
+            bool existe = variavel.Length > 0
+                && c.Ctx.Variaveis.TryGetValue(variavel, out var valor)
+                && valor.Equals("True", StringComparison.OrdinalIgnoreCase);
+
+            if (saidas.Count > 2)
+                c.Ctx.Log("  ⚠ Este card usa só 2 saídas (✓ Existe e ✗ Não existe); as outras são ignoradas.");
+
+            c.Ctx.Log($"  ➜ '{no.Titulo(c.Catalogo.Buscar(no.AcaoId))}' → {(existe ? "EXISTE (1ª saída)" : "NÃO EXISTE (2ª saída)")}");
+
+            var destino = c.Modelo.Buscar(saidas[existe ? 0 : 1]);
+            if (destino == null)
+                c.Ctx.Log($"  ℹ Sem ligação na saída {(existe ? "1" : "2")}: o fluxo termina aqui.");
+            return destino;
+        }
+
         private static void ValidarPropriedades(NoFluxo no, DefinicaoAcao def)
         {
             foreach (var p in def.Propriedades)
@@ -234,6 +256,13 @@ namespace ExecutorService.Controller
                 if (!continuar) return true;
 
                 if (def.Executor.Equals("fluxo.fim", StringComparison.OrdinalIgnoreCase)) return true;
+
+                if (EhTesteImagem(def.Executor) && atual.Saidas().Count > 1)
+                {
+                    atual = EscolherSaidaPorResultado(atual, c);
+                    continue;
+                }
+
                 atual = c.Modelo.Buscar(atual.ProximoId);
             }
             return false;

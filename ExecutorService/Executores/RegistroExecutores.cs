@@ -16,7 +16,6 @@ namespace ExecutorService.Executores
 
         public Dictionary<string, TabelaDados> Tabelas { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Estado interno por card durante a execucao (ex.: valor acumulado do Data e hora). Nao aparece como variavel.</summary>
         public Dictionary<string, object> Estado { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public ContextoExecucao(AutoItController autoIt, Action<string> log) { AutoIt = autoIt; Log = log; }
@@ -70,8 +69,8 @@ namespace ExecutorService.Executores
             .Registrar(new NavegadorExecutor())
             .Registrar(new JanelaExecutor())
             .Registrar(new DadosExecutor())
+            .Registrar(new GravarDadosExecutor())
             .Registrar(new ArquivoTxtExecutor())
             .Registrar(new TIExecutor());
-            
     }
 }

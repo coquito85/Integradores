@@ -5,22 +5,17 @@ using System.IO;
 
 namespace OrionAutomator.Servicos
 {
-    /// <summary>
-    /// Fluxos em disco: recentes, abrir/salvar (.uax) e agendamento. Substitui a logica de dados que ficava dentro do
-    /// frmGerenciadorFluxos; a tela agora e HTML e so conversa com estes metodos pela ponte.
-    /// </summary>
     public sealed class ServicoFluxos
     {
         private const string FiltroFluxos = "Fluxos (*.uax;*.json)|*.uax;*.json|Todos (*.*)|*.*";
         private const string FiltroSalvar = "Fluxo Orion (*.uax)|*.uax";
- 
+
         private static readonly string[] IntencoesAbrir = { "AbrirRecente", "AbrirNoEditor", "AbrirArquivo", "Pip" };
         private readonly ServicoConta _conta;
         private readonly IWin32Window _dono;
 
         public ServicoFluxos(ServicoConta conta, IWin32Window dono) { _conta = conta; _dono = dono; }
 
-        // ══ Recentes ═════════════════════════════════════════════════════════
         public List<RecenteDto> Recentes()
         {
             var agendas = AgendamentoStore.Instance.Snapshot();
@@ -45,8 +40,6 @@ namespace OrionAutomator.Servicos
             RecentesStore.Gravar(lista);
         }
 
-        // ══ Arquivos ═════════════════════════════════════════════════════════
-        /// <summary>Dialogo "Abrir fluxo". Devolve null se o usuario cancelar.</summary>
         public string? EscolherFluxo()
         {
             _conta.Exigir("AbrirArquivo");
@@ -54,7 +47,6 @@ namespace OrionAutomator.Servicos
             return dlg.ShowDialog(_dono) == DialogResult.OK ? dlg.FileName : null;
         }
 
-        /// <summary>Dialogo generico (propriedades do tipo "arquivo"). O filtro vem do Acoes.xml.</summary>
         public string? EscolherArquivo(string? titulo, string? filtro)
         {
             using var dlg = new OpenFileDialog
@@ -65,7 +57,6 @@ namespace OrionAutomator.Servicos
             return dlg.ShowDialog(_dono) == DialogResult.OK ? dlg.FileName : null;
         }
 
-        // filtro do OpenFileDialog tem de ter pares "texto|padrao"; um XML mal escrito nao pode derrubar o dialogo
         private static bool FiltroValido(string? f) =>
             !string.IsNullOrWhiteSpace(f) && f.Split('|').Length % 2 == 0;
 
@@ -76,7 +67,7 @@ namespace OrionAutomator.Servicos
 
             if (!File.Exists(caminho)) throw new PonteException("Arquivo não encontrado:\n" + caminho);
 
-            var modelo = ModeloFluxo.Abrir(caminho);   // lanca com mensagem amigavel (JSON antigo, versao nova...)
+            var modelo = ModeloFluxo.Abrir(caminho);
             RecentesStore.Adicionar(caminho);
             return Conversor.Fluxo(modelo, caminho);
         }
@@ -115,14 +106,12 @@ namespace OrionAutomator.Servicos
             return string.IsNullOrWhiteSpace(nome) ? "Novo fluxo" : nome;
         }
 
-        // ══ Agendamento ══════════════════════════════════════════════════════
         private static DateTime PadraoInicio()
         {
             var d = DateTime.Now.AddMinutes(5);
             return new DateTime(d.Year, d.Month, d.Day, d.Hour, d.Minute, 0);
         }
 
-        /// <summary>Valores iniciais do formulario de agendamento + historico da ultima execucao.</summary>
         public object AgendaObter(string caminho)
         {
             var s = AgendamentoStore.Instance.Obter(caminho);
@@ -164,7 +153,6 @@ namespace OrionAutomator.Servicos
             if (req.Agendado && ini < DateTime.Now)
                 throw new PonteException("O horário inicial já passou. Escolha um horário futuro.");
 
-            // trabalha numa copia: se a validacao do store falhar, o agendamento salvo nao e alterado
             var existente = AgendamentoStore.Instance.Obter(req.Caminho);
             var sched = existente?.Clone() ?? new ModeloSchedule { FilePath = req.Caminho };
             sched.Ordem = existente?.Ordem ?? AgendamentoStore.Instance.ProximaOrdem();
