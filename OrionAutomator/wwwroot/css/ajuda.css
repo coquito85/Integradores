@@ -109,8 +109,8 @@ const SECOES = [ {
 ,
 {
     id: "condicoes", titulo: "Condições (If / Else If)", icone: "trocar", corpo: () => [
-      p("O ", h("b", null, "If / Else"), " testa uma comparação. Se o resultado for verdadeiro o fluxo segue pela ", h("b", null, "1ª saída (✓ Sim)"),
-        "; se for falso, pela ", h("b", null, "2ª (✗ Não)"), ". O ", h("b", null, "Else If"), " é outra condição ligada na 2ª saída do If (ou de outro Else If)."),
+      p("O ", h("b", null, "If / Else"), " testa uma comparação. Se o resultado for verdadeiro o fluxo segue pela ", h("b", null, "porta ✓ (Sim)"),
+        "; se for falso, pela ", h("b", null, "porta ✗ (Não)"), ". O ", h("b", null, "Else If"), " é outra condição ligada na porta ✗ do If (ou de outro Else If)."),
       p("Se Valor A e Valor B forem números, a comparação é numérica (", cod("1.234,5"), " = ", cod("1234.5"), "); senão é de texto, sem diferenciar maiúsculas."),
       tabelaSimples(["Operadores", "Observação"], [
         ["igual a · diferente de · maior que · maior ou igual a · menor que · menor ou igual a", "Números ou texto."],
@@ -133,8 +133,8 @@ const SECOES = [ {
 ,
 {
     id: "lacos", titulo: "Laços de repetição", icone: "atualizar", corpo: () => [
-      p(h("b", null, "For (contador)"), ", ", h("b", null, "While (condição)"), " e ", h("b", null, "ForEach (lista)"), " têm duas saídas: a ", h("b", null, "1ª (↻)"),
-        " é o ", h("b", null, "corpo"), ", repetido a cada volta; a ", h("b", null, "2ª"), " segue quando o laço termina."),
+      p(h("b", null, "For (contador)"), ", ", h("b", null, "While (condição)"), " e ", h("b", null, "ForEach (lista)"), " têm três portas: ", h("b", null, "↻"),
+        " (embaixo) é o ", h("b", null, "corpo"), ", repetido a cada volta; ", h("b", null, "✓"), " segue quando o laço termina normalmente; ", h("b", null, "✗"), " segue quando um \"Sair do loop\" interrompe o laço (sem ligação, segue pela ✓)."),
       lista(
         ["No editor, o laço e os cards do corpo ficam dentro de uma ", h("b", null, "borda tracejada"), " com o rótulo ", h("b", null, "↻ corpo do laço"),
           ". No For, e no ForEach com lista escrita no card, aparece também ", h("b", null, "×N repetições"), "."],

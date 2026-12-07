@@ -61,6 +61,7 @@ namespace ExecutorService.Controller
                 Log?.Invoke("✓ Execução concluída com sucesso.");
             }
             catch (OperationCanceledException) { Log?.Invoke("⛔ Execução interrompida pelo usuário."); }
+            catch (ObjectDisposedException) { Log?.Invoke("⛔ Execução encerrada."); }
             catch (Exception ex) { Log?.Invoke($"❌ Erro: {ex.Message}"); }
             finally
             {
@@ -69,7 +70,6 @@ namespace ExecutorService.Controller
                 GlobalHook.Uninstall();
                 EmExecucao = false;
                 _pausado = false;
-                _cts?.Dispose();
                 _cts = null;
                 EstadoMudou?.Invoke();
             }
@@ -432,6 +432,7 @@ namespace ExecutorService.Controller
                     return true;
                 }
                 catch (OperationCanceledException) { throw; }
+                catch (ObjectDisposedException) { throw new OperationCanceledException(ct); }
                 catch (Exception ex)
                 {
                     Log?.Invoke($"  ❌ {def.Rotulo}: {ex.Message}" + (t < tentativas ? $"  (tentativa {t}/{tentativas})" : ""));

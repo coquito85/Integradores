@@ -13,7 +13,7 @@ function foto(fluxo) {
         tipo: fluxo.tipo,
         nos: fluxo.nos.map((n) => ({
             id: n.id, acao: n.acao, x: n.x, y: n.y,
-            proximos: [...n.proximos], valores: { ...n.valores },
+            proximos: [...n.proximos], ramos: n.ramos ? { ...n.ramos } : undefined, valores: { ...n.valores },
         })),
     });
 }

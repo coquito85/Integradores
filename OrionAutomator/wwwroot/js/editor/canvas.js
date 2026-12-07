@@ -1,9 +1,9 @@
 // Canvas do editor em SVG: nos, ligacoes, pan/zoom, arrastar, ligar pela porta de saida, soltar acoes do catalogo.
 import { limitar } from "../util.js";
 import {
-    LARGURA as W, ALTURA as H, GRADE, buscar, novoNo, conectarAoFim, excluir, organizarVertical,
-    podeConectar, conectar, religarDestino, removerConexao, moverOrdem, destinos, numerarNos, tituloNo, resumoNo, descricaoNo, referenciasDe, remapearReferencias, ehInicio, ehFim, ehIgnorado, temPausa,
-    alternarIgnorado, alternarPausa, ehLaco, ehCondicao, ramoDe, corpoDoLaco, voltasDoLaco
+    LARGURA as W, ALTURA as H, GRADE, buscar, novoNo, conectarAoFim, ultimoDaCadeia, excluir, organizarVertical,
+    podeConectar, conectar, sincronizar, religarDestino, removerConexao, moverOrdem, destinos, numerarNos, tituloNo, resumoNo, descricaoNo, referenciasDe, remapearReferencias, ehInicio, ehFim, ehIgnorado, temPausa,
+    alternarIgnorado, alternarPausa, ehLaco, ehCondicao, RAMOS, ramoPara, chavesDe, corpoDoLaco, voltasDoLaco
 } from "./modelo.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -17,6 +17,14 @@ const DICA_PORTA = {
     entrada: ["Entrada", "Recebe a conexão do nó anterior — define qual ação é executada ANTES desta."],
     saida: ["Saída", "Conecte ao próximo nó — define qual ação será executada DEPOIS desta."],
 };
+
+/** Portas de saida nomeadas (laço e condição): ↻ corpo embaixo; ✓ e ✗ na borda direita. */
+const PORTA_Y = { ok: 26, sim: 26, erro: 48, nao: 48 };
+/** Ponto de saida de um card (no mundo) e o lado por onde a curva sai: "b" = baixo, "d" = direita. */
+function saidaDe(no, ramo) {
+    if (ramo && ramo !== "corpo") return { x: no.x + W, y: no.y + PORTA_Y[ramo], lado: "d" };
+    return { x: no.x + W / 2, y: no.y + H, lado: "b" };
+}
 
 /** Area de transferencia do editor (so em memoria: o WebView2 nega a permissao do clipboard do sistema). */
 let areaTransf = null;
@@ -322,8 +330,8 @@ export class Canvas {
     }
 
     #moverReligacao(e) {
-        const p = this.#mundoDe(e), de = this.religar.de;
-        this.temp.setAttribute("d", `M${de.x + W / 2} ${de.y + H}L${p.x} ${p.y}`);
+        const p = this.#mundoDe(e), de = this.religar.de, s = saidaDe(de, ramoPara(de, this.religar.paraId));
+        this.temp.setAttribute("d", `M${s.x} ${s.y}L${p.x} ${p.y}`);
         const alvo = this.#noEm(e);
         this.gNos.querySelectorAll(".porta.alvo").forEach((c) => c.classList.remove("alvo"));
         if (alvo && alvo !== de && podeConectar(this.o.fluxo(), de, alvo, this.o.catalogo(), this.religar.paraId).ok)
@@ -350,7 +358,8 @@ export class Canvas {
             x0, y0, largura: x1 - x0, altura: y1 - y0, vezes: 0,
             nos: nos.map((n) => ({
                 id: n.id, acao: n.acao, dx: n.x - x0, dy: n.y - y0, valores: { ...n.valores },
-                proximos: n.proximos.filter((id) => ids.has(id))
+                proximos: n.proximos.filter((id) => ids.has(id)),
+                ramos: n.ramos ? Object.fromEntries(Object.entries(n.ramos).filter(([, id]) => ids.has(id))) : null
             })),
         };
     }
@@ -370,7 +379,11 @@ export class Canvas {
         if (!criados.length) return [];
         for (const d of dados.nos) {
             const no = mapa.get(d.id);
-            if (no) no.proximos = d.proximos.map((id) => mapa.get(id)?.id).filter(Boolean);
+            if (!no) continue;
+            if (no.ramos && d.ramos) {
+                no.ramos = Object.fromEntries(Object.entries(d.ramos).map(([k, id]) => [k, mapa.get(id)?.id]).filter(([, id]) => id));
+                sincronizar(no);
+            } else no.proximos = d.proximos.map((id) => mapa.get(id)?.id).filter(Boolean);
         }
         const ids = new Map([...mapa].map(([velho, n]) => [velho, n.id]));
         for (const no of criados) for (const k of Object.keys(no.valores)) no.valores[k] = remapearReferencias(no.valores[k], ids);
@@ -402,7 +415,18 @@ export class Canvas {
         return true;
     }
 
-    /** Cola ao lado da selecao atual, ou (com "ponto" em coordenadas de tela, ex.: clique direito no fundo) naquele ponto. */
+    /** Posicao livre logo abaixo do fim da cadeia: e onde um card unico colado vai se ligar, entao fica colado nele (sem conector longo). */
+    #abaixoDoFim(f, cat) {
+        const fim = ultimoDaCadeia(f, cat);
+        if (!fim || ehFim(cat, fim)) return null;
+        const x = fim.x;
+        let y = fim.y + H + GRADE * 2;
+        while (f.nos.some((n) => Math.abs(n.x - x) < W && Math.abs(n.y - y) < H)) y += H + GRADE * 2;
+        return { x, y };
+    }
+
+    /** Cola ao lado da selecao atual, ou (com "ponto" em coordenadas de tela, ex.: clique direito no fundo) naquele ponto.
+     *  Um card unico sem ponto escolhido entra abaixo do fim da cadeia, onde sera ligado. */
     colar(ponto = null) {
         if (!areaTransf) return null;
         const f = this.o.fluxo();
@@ -410,6 +434,8 @@ export class Canvas {
         if (ponto) {
             const p = this.#mundoDe({ clientX: ponto.x, clientY: ponto.y });
             pos = { x: p.x, y: p.y };
+        } else if (areaTransf.nos.length === 1 && (pos = this.#abaixoDoFim(f, this.o.catalogo()))) {
+            // pos ja definido: abaixo do ultimo card da cadeia
         } else {
             const sel = f.nos.filter((n) => this.multi.has(n.id));
             pos = sel.length ? this.#aoLado(sel) : { x: areaTransf.x0 + GRADE * 2 * ++areaTransf.vezes, y: areaTransf.y0 + GRADE * 2 * areaTransf.vezes };
@@ -507,7 +533,16 @@ export class Canvas {
         g.append(...this.#badge(this.numeros.get(no.id)));
         if (pausa) g.append(svg("circle", { class: "marca-pausa", cx: W - 14, cy: 32, r: 5 }, svg("title", {}, "Ponto de pausa (F9)")));
         if (!inicio) g.append(svg("circle", { class: "porta", cx: W / 2, cy: 0, r: 5 }), svg("circle", { class: "porta-area entrada-hit", "data-porta": "entrada", cx: W / 2, cy: 0, r: 11 }));
-        if (!fim) g.append(svg("circle", { class: "porta saida", cx: W / 2, cy: H, r: 5 }), svg("circle", { class: "porta-area saida-hit", "data-porta": "saida", cx: W / 2, cy: H, r: 11 }));
+        const chaves = fim ? null : chavesDe(cat, no);
+        if (chaves) {   // laço / condição: uma porta para cada saida, com cor e símbolo (↻ corpo, ✓, ✗)
+            for (const k of chaves) {
+                const s = saidaDe({ x: 0, y: 0 }, k), r = RAMOS[k], ligada = !!no.ramos?.[k];
+                g.append(
+                    svg("circle", { class: `porta saida ramo ${ligada ? "ligada" : ""}`, style: `--cor-ramo:${r.cor}`, cx: s.x, cy: s.y, r: 8 }),
+                    svg("text", { class: "porta-glifo", style: `--cor-ramo:${r.cor}`, x: s.x, y: s.y + .5, "text-anchor": "middle", "dominant-baseline": "central" }, r.icone),
+                    svg("circle", { class: "porta-area saida-hit", "data-porta": "saida", "data-ramo": k, cx: s.x, cy: s.y, r: 12 }));
+            }
+        } else if (!fim) g.append(svg("circle", { class: "porta saida", cx: W / 2, cy: H, r: 5 }), svg("circle", { class: "porta-area saida-hit", "data-porta": "saida", cx: W / 2, cy: H, r: 11 }));
         return g;
     }
 
@@ -542,17 +577,13 @@ export class Canvas {
         if (!porta) return this.#esconderDica();
         const r = this.host.getBoundingClientRect();
         const x = e.clientX - r.left + 16, y = e.clientY - r.top + 18;
-        if (this.dicaDe === porta + e.target.parentNode?.dataset?.id) return this.#posicionarDica(x, y, r);
+        const ramo = e.target.dataset.ramo ?? "";
+        if (this.dicaDe === porta + ramo + e.target.parentNode?.dataset?.id) return this.#posicionarDica(x, y, r);
         this.#esconderDica();
-        this.dicaDe = porta + e.target.parentNode?.dataset?.id;
+        this.dicaDe = porta + ramo + e.target.parentNode?.dataset?.id;
         this.dicaTimer = setTimeout(() => {
-            const noPorta = buscar(this.o.fluxo(), e.target.parentNode?.dataset?.id);
-            const cat = this.o.catalogo();
-            const [titulo, texto] = porta === "saida" && noPorta && ehLaco(cat, noPorta)
-                ? ["Saída do laço", "1ª ligação = ↻ corpo (repete a cada volta). 2ª ligação = ➜ depois (segue quando o laço terminar)."]
-                : porta === "saida" && noPorta && ehCondicao(cat, noPorta)
-                    ? ["Saída da condição", "1ª ligação = ✓ Sim (condição verdadeira). 2ª ligação = ✗ Não (falsa): ligue um Else If aqui para encadear."]
-                    : DICA_PORTA[porta];
+            const rm = RAMOS[ramo];
+            const [titulo, texto] = rm ? [rm.titulo, rm.texto] : DICA_PORTA[porta];
             this.dicaTitulo.textContent = titulo; this.dicaTexto.textContent = texto;
             this.dica.hidden = false;
             this.#posicionarDica(x, y, r);
@@ -575,9 +606,18 @@ export class Canvas {
      * - Ligação "para trás" (b acima de a, ex.: card colado/copiado acima): a curva sai de lado numa volta compacta,
      *   em vez de descer e subir uma distância proporcional à altura (que gerava o "laço" gigante).
      */
-    #controles(a, b) {
-        const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y - 8;
+    #controles(a, b, ramo = null) {
+        const s = saidaDe(a, ramo), x1 = s.x, y1 = s.y, x2 = b.x + W / 2, y2 = b.y - 8;
         const dist = y2 - y1;
+        if (s.lado === "d") {   // porta ✓/✗ na borda direita: sai para o lado e entra por cima do destino
+            const bx = 70;
+            if (dist >= 24) {
+                const dy = Math.min(110, Math.max(30, dist / 2));
+                return { x1, y1, c1x: x1 + bx, c1y: y1, c2x: x2, c2y: y2 - dy, x2, y2 };
+            }
+            const dy = 70 + Math.min(60, Math.abs(dist) * 0.1);
+            return { x1, y1, c1x: x1 + bx * 1.6, c1y: y1, c2x: x2, c2y: y2 - dy, x2, y2 };
+        }
         if (dist >= 30) {
             const dy = Math.min(120, Math.max(30, dist / 2));
             return { x1, y1, c1x: x1, c1y: y1 + dy, c2x: x2, c2y: y2 - dy, x2, y2 };
@@ -589,14 +629,14 @@ export class Canvas {
         return { x1, y1, c1x: x1 + bx, c1y: y1 + dy, c2x: mesmaColuna ? x2 + bx : x2 - bx, c2y: y2 - dy, x2, y2 };
     }
 
-    #caminho(a, b) {   // da porta de baixo de "a" ate a porta de cima de "b"
-        const p = this.#controles(a, b);
+    #caminho(a, b, ramo = null) {   // da porta de saida de "a" ate a porta de cima de "b"
+        const p = this.#controles(a, b, ramo);
         return `M${p.x1} ${p.y1}C${p.c1x} ${p.c1y} ${p.c2x} ${p.c2y} ${p.x2} ${p.y2}`;
     }
 
     /** Ponto da curva (t de 0 a 1) da porta de baixo de "a" ate a de cima de "b" (para a bolinha de ordem). */
-    #pontoNaCurva(a, b, t) {
-        const p = this.#controles(a, b), u = 1 - t;
+    #pontoNaCurva(a, b, t, ramo = null) {
+        const p = this.#controles(a, b, ramo), u = 1 - t;
         return {
             x: u ** 3 * p.x1 + 3 * u * u * t * p.c1x + 3 * u * t * t * p.c2x + t ** 3 * p.x2,
             y: u ** 3 * p.y1 + 3 * u * u * t * p.c1y + 3 * u * t * t * p.c2y + t ** 3 * p.y2
@@ -644,22 +684,22 @@ export class Canvas {
         this.gArestas.replaceChildren(); this.gOrdem.replaceChildren();
         this.#desenharLacos();
         for (const de of f.nos) {
-            const ramo = ramoDe(cat, de);   // laço (↻ corpo / ➜ depois) ou condição (✓ Sim / ✗ Não): o selo aparece mesmo com uma só ligação
-            const varias = !!ramo || de.proximos.length > 1;
+            const nomeada = !!de.ramos;   // laço / condição: cada ligação sai de uma porta (↻ ✓ ✗) e leva o símbolo dela
+            const varias = nomeada || de.proximos.length > 1;
             de.proximos.forEach((id, i) => {
                 const para = buscar(f, id);
                 if (!para) return;
-                const sl = ramo ? ramo[i] : null;
-                const d = this.#caminho(de, para), cor = sl ? sl.cor : CORES_ORDEM[i % CORES_ORDEM.length];
+                const k = ramoPara(de, id), sl = k ? RAMOS[k] : null;
+                const d = this.#caminho(de, para, k), cor = sl ? sl.cor : CORES_ORDEM[i % CORES_ORDEM.length];
                 const sel = this.selAresta?.de === de.id && this.selAresta?.para === id;
                 const g = svg("g", { class: `aresta-grupo ${varias ? "ordem" : ""} ${sel ? "sel" : ""}`, "data-de": de.id, "data-para": id, style: varias ? `--cor-ordem:${cor}` : null },
                     svg("path", { class: "aresta-area", d }), svg("path", { class: "aresta", d, "marker-end": "url(#seta)" }));
-                if (varias) {
-                    const c = this.#pontoNaCurva(de, para, 0.5);
+                if (varias && k !== "corpo") {   // ↻ corpo: a propria porta (laranja, com o símbolo) ja identifica a conexao
+                    const c = this.#pontoNaCurva(de, para, 0.5, k);
                     // as bolinhas ficam numa camada acima de todas as curvas (a area clicavel de outra curva nao pode cobri-las)
                     selos.push(svg("g", { class: `aresta-ordem ${sel ? "sel" : ""}`, "data-de": de.id, "data-para": id, transform: `translate(${c.x} ${c.y})`, style: `--cor-ordem:${cor}` },
                         svg("circle", { r: 9 }), svg("text", { "text-anchor": "middle", "dominant-baseline": "central" }, sl ? sl.icone : String(i + 1)),
-                        svg("title", {}, sl ? `${sl.ordem}: ${sl.titulo}` : ramo ? `Saída extra (${i + 1}ª): ignorada na execução` : `Executa em ${i + 1}º lugar`)));
+                        svg("title", {}, sl ? `${sl.icone} ${sl.curto}` : `Executa em ${i + 1}º lugar`)));
                 }
                 this.gArestas.append(g);
             });
@@ -700,8 +740,12 @@ export class Canvas {
         if (e.button !== 0) return;
 
         if (alvo.classList?.contains("saida-hit") && g && !ro) {
-            const de = buscar(f, g.dataset.id);
-            this.interacao = { tipo: "ligar", de, id: e.pointerId };
+            const de = buscar(f, g.dataset.id), ramo = alvo.dataset.ramo || null;
+            if (ramo && de.ramos?.[ramo]) {   // porta ja ligada: clicar seleciona a conexao (Delete exclui; botao direito move para outro card)
+                this.selecionar(de.id); this.#selecionarAresta(de.id, de.ramos[ramo]);
+                return;
+            }
+            this.interacao = { tipo: "ligar", de, ramo, id: e.pointerId };
             this.svg.setPointerCapture(e.pointerId);
             this.selecionar(de.id);
             return;
@@ -782,11 +826,11 @@ export class Canvas {
         } else if (i.tipo === "marquee") {
             this.#moverMarquee(e, i);
         } else if (i.tipo === "ligar") {
-            const p = this.#mundoDe(e), de = i.de;
-            this.temp.setAttribute("d", `M${de.x + W / 2} ${de.y + H}L${p.x} ${p.y}`);
+            const p = this.#mundoDe(e), de = i.de, s = saidaDe(de, i.ramo);
+            this.temp.setAttribute("d", `M${s.x} ${s.y}L${p.x} ${p.y}`);
             const alvo = this.#noEm(e);
             this.gNos.querySelectorAll(".porta.alvo").forEach((c) => c.classList.remove("alvo"));
-            if (alvo && podeConectar(this.o.fluxo(), de, alvo, this.o.catalogo()).ok)
+            if (alvo && podeConectar(this.o.fluxo(), de, alvo, this.o.catalogo(), null, i.ramo).ok)
                 this.gNos.querySelector(`.no[data-id="${alvo.id}"] .porta`)?.classList.add("alvo");
         }
     }
@@ -842,9 +886,9 @@ export class Canvas {
             this.gNos.querySelectorAll(".porta.alvo").forEach((c) => c.classList.remove("alvo"));
             const alvo = cancelado ? null : this.#noEm(e);
             if (alvo) {
-                const r = podeConectar(this.o.fluxo(), i.de, alvo, this.o.catalogo());
+                const r = podeConectar(this.o.fluxo(), i.de, alvo, this.o.catalogo(), null, i.ramo);
                 if (!r.ok) this.o.aoAviso("⊘ " + r.motivo);
-                else { conectar(this.o.fluxo(), i.de, alvo); this.#desenharArestas(); this.#renumerar(); this.o.aoAlterar(); }
+                else { conectar(this.o.fluxo(), i.de, alvo, i.ramo, this.o.catalogo()); if (i.de.ramos) this.atualizarNo(i.de); this.#desenharArestas(); this.#renumerar(); this.o.aoAlterar(); }
             }
         }
     }

@@ -19,7 +19,9 @@ export function definirValor(no, nome, v) {
 export function novoNo(def, x, y) {
     const valores = {};
     for (const p of def.propriedades) valores[p.nome] = p.padrao;
-    return { id: uuid(), acao: def.id, x, y, proximos: [], valores, estado: "normal" };
+    const no = { id: uuid(), acao: def.id, x, y, proximos: [], valores, estado: "normal" };
+    if (chavesPorExecutor(def.executor)) no.ramos = {};   // laco / condicao: cada saida tem porta propria
+    return no;
 }
 
 // ── Tipo do fluxo ───────────────────────────────────────────────────────────────
@@ -78,6 +80,15 @@ export function normalizar(fluxo, cat) {
         const lista = Array.isArray(no.proximos) ? no.proximos : no.proximo ? [no.proximo] : [];
         no.proximos = [...new Set(lista.filter(Boolean))];
         delete no.proximo;
+        // laco / condicao: cada saida (↻ corpo, ✓, ✗) e uma porta propria. Arquivos antigos so tem a ordem: 1ª = corpo/✓ Sim, 2ª = depois/✗ Não.
+        const chaves = chavesPorExecutor(def?.executor);
+        if (chaves) {
+            const r = {};
+            if (no.ramos && typeof no.ramos === "object") { for (const k of chaves) if (typeof no.ramos[k] === "string" && no.ramos[k]) r[k] = no.ramos[k]; }
+            else chaves.slice(0, 2).forEach((k, i) => { if (no.proximos[i]) r[k] = no.proximos[i]; });
+            no.ramos = r;
+            sincronizar(no);
+        } else delete no.ramos;
     }
     return fluxo;
 }
@@ -88,7 +99,16 @@ export function serializar(fluxo) {
         nome: fluxo.nome,
         caminho: fluxo.caminho ?? null,
         tipo: tipoValido(fluxo.tipo) ? fluxo.tipo : TIPO_PADRAO,
-        nos: fluxo.nos.map((n) => ({ id: n.id, acao: n.acao, x: Math.round(n.x), y: Math.round(n.y), proximo: n.proximos[0] ?? null, proximos: [...n.proximos], valores: { ...n.valores } })),
+        nos: fluxo.nos.map((n) => {
+            const o = { id: n.id, acao: n.acao, x: Math.round(n.x), y: Math.round(n.y), proximo: n.proximos[0] ?? null, proximos: [...n.proximos], valores: { ...n.valores } };
+            if (n.ramos) {   // "ramos" = saida de cada porta; "proximos" continua na ordem antiga (corpo, depois) para motores que ainda nao leem "ramos"
+                o.ramos = { ...n.ramos };
+                const { corpo, ok, sim, nao } = n.ramos;
+                o.proximos = (corpo !== undefined || ok !== undefined ? [corpo, ok] : [sim, nao]).filter(Boolean);
+                o.proximo = o.proximos[0] ?? null;
+            }
+            return o;
+        }),
     };
 }
 
@@ -99,28 +119,44 @@ export const ehInicio = (cat, no) => executor(cat, no) === "fluxo.inicio";
 export const ehFim = (cat, no) => executor(cat, no) === "fluxo.fim";
 
 // ── Laços ───────────────────────────────────────────────────────────────────────
-// Um laço (For, While, ForEach) usa as 2 primeiras saidas pela ORDEM: 1ª = ↻ corpo (repete a cada volta), 2ª = ➜ depois (segue ao terminar).
+// Um laço (For, While, ForEach) tem 3 saidas, cada uma com a sua porta (como no editor antigo):
+//   ↻ corpo (embaixo)  = o 1º nó das ações repetidas a cada volta
+//   ✓ (direita, cima)  = segue quando o laço termina normalmente
+//   ✗ (direita, baixo) = segue quando o laço e interrompido por um "Sair do loop" (sem ligação: segue pela ✓)
+// Cada porta guarda o destino em no.ramos[chave]; no.proximos e so a lista (sem buracos) de todos os destinos.
 const LACOS = new Set(["laco.for", "laco.while", "laco.foreach"]);
 export const ehLaco = (cat, no) => LACOS.has(executor(cat, no));
 export const ehSinalLaco = (cat, no) => ["laco.proximo", "laco.sair"].includes(executor(cat, no));
-export const SAIDAS_LACO = [
-    { icone: "↻", cor: "#e67e22", titulo: "Repete (corpo do laço)", ordem: "1ª saída" },
-    { icone: "➜", cor: "#2980b9", titulo: "Depois (quando o laço terminar)", ordem: "2ª saída" },
-];
+const CHAVES_LACO = ["corpo", "ok", "erro"], CHAVES_COND = ["sim", "nao"];
+const ORDEM_RAMOS = ["corpo", "ok", "erro", "sim", "nao"];
+export const chavesPorExecutor = (ex) => (LACOS.has(ex) ? CHAVES_LACO : CONDICOES.has(ex) ? CHAVES_COND : null);
+export const chavesDe = (cat, no) => chavesPorExecutor(executor(cat, no));
+/** Refaz no.proximos (todos os destinos, sem repetir) a partir de no.ramos. */
+export function sincronizar(no) {
+    if (!no.ramos) return;
+    no.proximos = [...new Set(ORDEM_RAMOS.map((k) => no.ramos[k]).filter(Boolean))];
+}
+/** Chave da porta que leva a "paraId" (null se o no nao tem portas proprias ou nao liga a ele). */
+export const ramoPara = (no, paraId) => (no.ramos ? ORDEM_RAMOS.find((k) => no.ramos[k] === paraId) ?? null : null);
+/** Primeira porta livre (↻ corpo, depois ✓; a ✗ so se liga de proposito). */
+const portaLivre = (cat, no) => chavesDe(cat, no)?.slice(0, 2).find((k) => !no.ramos[k]) ?? null;
 
 
 // ── Condições (If / Else If) ────────────────────────────────────────────────────
-// Igual ao laço, pela ORDEM das saidas: 1ª = ✓ Sim (condicao verdadeira), 2ª = ✗ Não (falsa).
+// 2 portas na direita: ✓ Sim (condicao verdadeira) e ✗ Não (falsa).
 // "Else If" e so outra condicao ligada na saida ✗ Não da anterior (encadeia: if → senao se → senao se...).
 const CONDICOES = new Set(["fluxo.if", "fluxo.elseif"]);
 export const ehCondicao = (cat, no) => CONDICOES.has(executor(cat, no));
 export const ehElseIf = (cat, no) => executor(cat, no) === "fluxo.elseif";
-export const SAIDAS_CONDICAO = [
-    { icone: "✓", cor: "#27ae60", titulo: "Sim (condição verdadeira)", ordem: "1ª saída" },
-    { icone: "✗", cor: "#c0392b", titulo: "Não (condição falsa)", ordem: "2ª saída" },
-];
-/** Saidas nomeadas do card (laço ou condição); null = card comum, cujas saidas apenas se numeram. */
-export const ramoDe = (cat, no) => (ehLaco(cat, no) ? SAIDAS_LACO : ehCondicao(cat, no) ? SAIDAS_CONDICAO : null);
+
+/** Aparencia e textos de cada porta de saida nomeada (laço e condição). */
+export const RAMOS = {
+    corpo: { icone: "↻", cor: "#e67e22", titulo: "Corpo do laço (↻)", texto: "Conecte aqui o primeiro nó das ações que serão repetidas em cada iteração.", curto: "Repete (corpo do laço)" },
+    ok: { icone: "✓", cor: "#27ae60", titulo: "Saída \"✓\"", texto: "Seguida quando o laço terminar normalmente (contagem concluída / condição encerrada).", curto: "Depois do laço (terminou normalmente)" },
+    erro: { icone: "✗", cor: "#c0392b", titulo: "Saída \"✗\"", texto: "Seguida quando o laço for interrompido por um nó \"Sair do loop\". Sem ligação, o fluxo segue pela saída ✓.", curto: "Depois do laço (interrompido por Sair do loop)" },
+    sim: { icone: "✓", cor: "#27ae60", titulo: "Saída \"✓\" (Sim)", texto: "Seguida quando a condição for verdadeira.", curto: "Sim (condição verdadeira)" },
+    nao: { icone: "✗", cor: "#c0392b", titulo: "Saída \"✗\" (Não)", texto: "Seguida quando a condição for falsa. Ligue um Else If aqui para encadear outra condição.", curto: "Não (condição falsa)" },
+};
 
 export const inicioDe = (f, cat) => f.nos.find((n) => ehInicio(cat, n)) ?? f.nos[0] ?? null;
 export const totalConexoes = (f) => f.nos.reduce((t, n) => t + n.proximos.filter((id) => buscar(f, id)).length, 0);
@@ -165,7 +201,11 @@ export function conectarAoFim(f, novo, cat) {
     if (ehInicio(cat, novo)) return;
     const fim = ultimoDaCadeia(f, cat);
     if (!fim || fim === novo || ehFim(cat, fim)) return;
-    if ((ehLaco(cat, fim) || ehCondicao(cat, fim)) && fim.proximos.length >= 2) return;   // laço/condição completo (2 saídas): o novo card fica solto
+    if (fim.ramos) {   // laço/condição: entra na primeira porta livre (↻ corpo, depois ✓); sem porta livre o novo card fica solto
+        const k = portaLivre(cat, fim);
+        if (k) conectar(f, fim, novo, k);
+        return;
+    }
     fim.proximos.push(novo.id);
 }
 
@@ -176,7 +216,10 @@ export function excluir(f, no, cat) {
         const i = a.proximos.indexOf(no.id);
         if (i < 0) continue;
         const novos = no.proximos.filter((id) => id !== a.id && !a.proximos.includes(id));
-        a.proximos.splice(i, 1, ...novos);
+        if (a.ramos) {   // cada porta guarda um destino so: quem estava ligado ao excluido passa para o 1º destino dele (ou fica sem ligação)
+            for (const k of Object.keys(a.ramos)) if (a.ramos[k] === no.id) { if (novos[0]) a.ramos[k] = novos[0]; else delete a.ramos[k]; }
+            sincronizar(a);
+        } else a.proximos.splice(i, 1, ...novos);
     }
     f.nos.splice(f.nos.indexOf(no), 1);
     return null;
@@ -202,8 +245,8 @@ export function corpoDoLaco(f, laco) {
         }
         return vistos;
     };
-    const corpo = alcancar(buscar(f, laco.proximos[0]));
-    const depois = alcancar(buscar(f, laco.proximos[1]));
+    const corpo = alcancar(buscar(f, laco.ramos?.corpo));
+    const depois = new Set([...alcancar(buscar(f, laco.ramos?.ok)), ...alcancar(buscar(f, laco.ramos?.erro))]);
     return f.nos.filter((n) => corpo.has(n.id) && !depois.has(n.id));
 }
 
@@ -235,15 +278,16 @@ export function voltasDoLaco(cat, no) {
 
 /** Regras de ligacao manual (arrastar da porta de saida ate outro no). */
 /** "substituindo": id do destino que esta sendo trocado (mover para outro card) — nao conta como uma saida a mais. */
-export function podeConectar(f, de, para, cat, substituindo = null) {
+export function podeConectar(f, de, para, cat, substituindo = null, ramo = null) {
     if (de === para) return { ok: false, motivo: "Um nó não pode ligar a si mesmo." };
     if (ehFim(cat, de)) return { ok: false, motivo: "Nada vem depois do nó Fim." };
     if (ehInicio(cat, para)) return { ok: false, motivo: "Nada vem antes do nó Início." };
     if (de.proximos.includes(para.id)) return { ok: false, motivo: "Já existe uma conexão igual para esse card." };
-    if (ehLaco(cat, de) && de.proximos.length >= 2 && !substituindo)
-        return { ok: false, motivo: "Um laço tem só 2 saídas: ↻ repete (1ª) e ➜ depois (2ª). Exclua uma conexão antes de ligar outra." };
-    if (ehCondicao(cat, de) && de.proximos.length >= 2 && !substituindo)
-        return { ok: false, motivo: "Uma condição tem só 2 saídas: ✓ Sim (1ª) e ✗ Não (2ª). Exclua uma conexão antes de ligar outra." };
+    if (de.ramos && !substituindo) {   // laço/condição: cada porta liga a um card so
+        const k = ramo ?? portaLivre(cat, de);
+        if (!k) return { ok: false, motivo: "As saídas ↻ e ✓ já estão ligadas. Arraste a partir da porta ✗ ou exclua uma conexão antes." };
+        if (de.ramos[k]) return { ok: false, motivo: `A saída ${RAMOS[k].icone} já está ligada. Exclua a conexão dela (ou use \"Mover para outro card\") antes de ligar outra.` };
+    }
     // Pode ligar a QUALQUER card (inclusive um que ja tem conexoes ou que fica antes na sequencia: o fluxo volta e repete).
     // Unica excecao: de dentro do corpo de um laco de volta ao proprio laco. O corpo ja repete sozinho a cada volta; ligar de
     // volta faria o laco ser aberto de novo dentro de si mesmo.
@@ -253,22 +297,39 @@ export function podeConectar(f, de, para, cat, substituindo = null) {
 }
 
 /** Nova saida de "de" (entra no fim da ordem). Um cartao pode ter varias entradas: as ligacoes anteriores de "para" continuam. */
-export function conectar(f, de, para) {
+export function conectar(f, de, para, ramo = null, cat = null) {
+    if (de.ramos) {
+        const k = ramo ?? (cat ? portaLivre(cat, de) : null);
+        if (!k) return;
+        de.ramos[k] = para.id; sincronizar(de);
+        return;
+    }
     if (!de.proximos.includes(para.id)) de.proximos.push(para.id);
 }
 
 /** "Mover para outro card": troca o destino mantendo a posicao na ordem de execucao. */
 export function religarDestino(f, de, antigoId, novo) {
+    if (de.ramos) {
+        for (const k of Object.keys(de.ramos)) if (de.ramos[k] === antigoId) de.ramos[k] = novo.id;
+        sincronizar(de);
+        return;
+    }
     const i = de.proximos.indexOf(antigoId);
     if (i >= 0) de.proximos[i] = novo.id; else de.proximos.push(novo.id);
 }
 
 export function removerConexao(de, paraId) {
+    if (de.ramos) {
+        for (const k of Object.keys(de.ramos)) if (de.ramos[k] === paraId) delete de.ramos[k];
+        sincronizar(de);
+        return;
+    }
     de.proximos = de.proximos.filter((id) => id !== paraId);
 }
 
 /** Muda a ordem de execucao de uma saida (dir = -1 antes, +1 depois). Devolve false se nao deu. */
 export function moverOrdem(de, paraId, dir) {
+    if (de.ramos) return false;   // laço/condição: a porta decide o que executa, nao a ordem
     const i = de.proximos.indexOf(paraId), j = i + dir;
     if (i < 0 || j < 0 || j >= de.proximos.length) return false;
     [de.proximos[i], de.proximos[j]] = [de.proximos[j], de.proximos[i]];
@@ -376,7 +437,7 @@ function antecessores(f, no) {
 function dentroDeLaco(f, cat, no) {
     for (const l of f.nos) {
         if (!ehLaco(cat, l)) continue;
-        const corpo = destinos(f, l)[0];
+        const corpo = buscar(f, l.ramos?.corpo);
         if (!corpo) continue;
         const vistos = new Set(), pilha = [corpo];
         while (pilha.length) {
@@ -401,14 +462,14 @@ export function problemas(f, cat, desde = null) {
             const m = validar(p, valor(no, p.nome));
             if (m) lista.push({ no, titulo: tituloNo(def, no), mensagem: m });
         }
-        if (ehLaco(cat, no) && !destinos(f, no)[0])
-            lista.push({ no, titulo: tituloNo(def, no), mensagem: "O laço não tem corpo: ligue a 1ª saída (↻) ao que deve se repetir." });
-        if (ehCondicao(cat, no) && !destinos(f, no)[0])
-            lista.push({ no, titulo: tituloNo(def, no), mensagem: "A condição não tem saída: ligue a 1ª saída (✓ Sim) ao que deve rodar quando for verdadeira." });
-        if (ehElseIf(cat, no) && !f.nos.some((c) => ehCondicao(cat, c) && c.proximos[1] === no.id))
-            lista.push({ no, titulo: tituloNo(def, no), mensagem: "O Else If precisa estar ligado à saída ✗ Não (2ª) de um If ou de outro Else If." });
+        if (ehLaco(cat, no) && !buscar(f, no.ramos?.corpo))
+            lista.push({ no, titulo: tituloNo(def, no), mensagem: "O laço não tem corpo: ligue a porta ↻ (embaixo do card) ao que deve se repetir." });
+        if (ehCondicao(cat, no) && !buscar(f, no.ramos?.sim))
+            lista.push({ no, titulo: tituloNo(def, no), mensagem: "A condição não tem saída: ligue a porta ✓ (Sim) ao que deve rodar quando for verdadeira." });
+        if (ehElseIf(cat, no) && !f.nos.some((c) => ehCondicao(cat, c) && c.ramos?.nao === no.id))
+            lista.push({ no, titulo: tituloNo(def, no), mensagem: "O Else If precisa estar ligado à porta ✗ (Não) de um If ou de outro Else If." });
         if (ehSinalLaco(cat, no) && !dentroDeLaco(f, cat, no))
-            lista.push({ no, titulo: tituloNo(def, no), mensagem: "Só funciona dentro de um laço: ligue este card ao corpo (↻) de um For, While ou ForEach." });
+            lista.push({ no, titulo: tituloNo(def, no), mensagem: "Só funciona dentro de um laço: ligue este card à porta ↻ (corpo) de um For, While ou ForEach." });
         for (const r of referenciasDe(no)) {   // posicao/valor vindo de outro card: o card precisa existir e executar ANTES
             const origem = buscar(f, r.id);
             if (!origem) lista.push({ no, titulo: tituloNo(def, no), mensagem: `Usa '${r.prop}' de um card que não existe mais (foi excluído?). Desvincule ou escolha outro card.` });

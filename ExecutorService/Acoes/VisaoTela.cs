@@ -69,6 +69,19 @@ namespace ExecutorService.Acoes
             lock (_travaRun) ocr.Run(m);
         }
 
+        private static void Esperar(CancellationToken ct, int ms, Action<string>? log)
+        {
+            try
+            {
+                if (ct.WaitHandle.WaitOne(ms)) ct.ThrowIfCancellationRequested();
+            }
+            catch (ObjectDisposedException)
+            {
+                log?.Invoke("⛔ Execução encerrada: a leitura da tela foi interrompida.");
+                throw new OperationCanceledException(ct);
+            }
+        }
+
         public static System.Drawing.Point? LocalizarImagem(string caminhoModelo, double confianca, int timeoutMs,
             System.Drawing.Rectangle? regiao, string? origemEstatica, CancellationToken ct, Action<string>? log = null, bool soRapido = false)
         {
@@ -121,7 +134,7 @@ namespace ExecutorService.Acoes
                     return new System.Drawing.Point(offX + a.X, offY + a.Y);
                 }
 
-                if (timeoutMs > 0 && ct.WaitHandle.WaitOne(IntervaloMs)) ct.ThrowIfCancellationRequested();
+                if (timeoutMs > 0) Esperar(ct, IntervaloMs, log);
             }
             while (timeoutMs > 0 && DateTime.UtcNow < limite);
 
@@ -150,7 +163,7 @@ namespace ExecutorService.Acoes
                 ct.ThrowIfCancellationRequested();
                 if (LocalizarImagem(caminhoModelo, confianca, 0, regiao, null, ct, null, soRapido: true) == null) return true;
                 log?.Invoke("   ⏳ imagem ainda na tela...");
-                if (ct.WaitHandle.WaitOne(IntervaloMs)) ct.ThrowIfCancellationRequested();
+                Esperar(ct, IntervaloMs, log);
             }
             while (DateTime.UtcNow < limite);
             return false;
@@ -231,7 +244,7 @@ namespace ExecutorService.Acoes
                     return r;
                 }
 
-                if (!estatica && timeoutMs > 0 && ct.WaitHandle.WaitOne(IntervaloMs)) ct.ThrowIfCancellationRequested();
+                if (!estatica && timeoutMs > 0) Esperar(ct, IntervaloMs, log);
             }
             while (!estatica && timeoutMs > 0 && DateTime.UtcNow < limite);
 

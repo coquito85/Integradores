@@ -2,15 +2,16 @@
 // A instancia vive o tempo todo (so e escondida ao trocar de pagina): navegar nao perde o fluxo aberto nem a execucao.
 import { chamar, ouvir } from "../bridge.js";
 import { app, permitido, onApp, catalogoDe } from "../estado.js";
-import { h, limitar, uuid } from "../util.js";
+import { h, limitar, uuid, debounce } from "../util.js";
 import { icone } from "../icones.js";
 import { toast, falhou, confirmar, menu, escolherTipoFluxo } from "../ui.js";
 import { Canvas, temAreaTransf } from "../editor/canvas.js";
 import { criarCatalogo } from "../editor/catalogo.js";
 import { criarPropriedades } from "../editor/propriedades.js";
 import { Historico } from "../editor/historico.js";
+import { gerarCodigo, tokenizarLinha } from "../editor/codigo.js";
 import { armarPip, desarmarPip } from "../pip.js";
-import { TIPOS_FLUXO, tipoDe, novoFluxo, normalizar, serializar, totalConexoes, problemas, tituloNo, ehInicio, ehIgnorado, temPausa } from "../editor/modelo.js";
+import { TIPOS_FLUXO, tipoDe, novoFluxo, normalizar, serializar, totalConexoes, problemas, tituloNo, ehInicio, ehIgnorado, temPausa, ramoPara, RAMOS } from "../editor/modelo.js";
 
 const pref = (k, p) => { try { return Number(localStorage.getItem("orion." + k)) || p; } catch { return p; } };
 const gravarPref = (k, v) => { try { localStorage.setItem("orion." + k, String(Math.round(v))); } catch { /* sem storage */ } };
@@ -108,11 +109,60 @@ export default {
         areaCanvas.append(emDev);
 
         const logCorpo = h("div", { class: "ed-log-corpo", role: "log", "aria-live": "off" });
+        const codCorpo = h("div", { class: "ed-cod-corpo", "aria-label": "Código C# gerado do fluxo" });
+        const codContagem = h("span", { class: "ed-cod-contagem" }, "");
+        let abaPainel = "log", codSujo = true, codTexto = "";
+
+        const abaLog = h("button", { class: "ed-ptab ed-titulo-texto ativa", type: "button", role: "tab", "aria-selected": "true", onclick: () => trocarAbaPainel("log") }, "Registro de execução");
+        const abaCod = h("button", { class: "ed-ptab", type: "button", role: "tab", "aria-selected": "false", onclick: () => trocarAbaPainel("codigo") }, "</> Código C#");
         const acoesLog = h("span", { class: "ed-titulo-acoes" },
-            h("button", { class: "ed-limpar", type: "button", onclick: () => logCorpo.replaceChildren() }, "Limpar"));
-        const painelLog = h("div", { class: "ed-log" },
-            h("div", { class: "ed-painel-titulo" }, h("span", { class: "ed-titulo-texto" }, "Registro de execução"), acoesLog),
-            logCorpo);
+            h("button", { class: "ed-limpar ac-log", type: "button", onclick: () => logCorpo.replaceChildren() }, "Limpar"),
+            codContagem,
+            h("button", { class: "ed-acao ac-cod", type: "button", title: "Copiar o código", onclick: () => copiarCodigo() }, icone("copiar", 14), "Copiar"),
+            h("button", { class: "ed-acao ac-cod", type: "button", title: "Gerar o código de novo", onclick: () => desenharCodigo() }, icone("atualizar", 14), "Atualizar"));
+        const painelLog = h("div", { class: "ed-log", dataset: { aba: "log" } },
+            h("div", { class: "ed-painel-titulo" }, h("div", { class: "ed-ptabs", role: "tablist", "aria-label": "Painel inferior" }, abaLog, abaCod), acoesLog),
+            logCorpo, codCorpo);
+
+        // ── Código C# (gerado a partir do fluxo da aba ativa; realce de sintaxe + números de linha) ──
+        function desenharCodigo() {
+            codSujo = false;
+            if (!fluxo) { codTexto = ""; codCorpo.replaceChildren(h("div", { class: "ed-cod-vazio" }, "Abra um fluxo para ver o código C#.")); codContagem.textContent = ""; return; }
+            codTexto = gerarCodigo(fluxo, cat());
+            const linhas = codTexto.split("\n"), frag = document.createDocumentFragment();
+            linhas.forEach((ln, i) => frag.append(h("div", { class: "cod-lin" },
+                h("span", { class: "cod-n" }, String(i + 1)),
+                h("span", { class: "cod-t" }, ...tokenizarLinha(ln).map(([c, t]) => (c ? h("span", { class: c }, t) : t))))));
+            const topo = codCorpo.scrollTop;
+            codCorpo.replaceChildren(frag);
+            codCorpo.scrollTop = topo;
+            codContagem.textContent = `${linhas.length} linhas geradas`;
+        }
+        const pedirCodigo = debounce(() => {
+            if (abaPainel === "codigo" && !raiz.classList.contains("rec-log")) desenharCodigo(); else codSujo = true;
+        }, 250);
+
+        function trocarAbaPainel(qual) {
+            abaPainel = qual;
+            painelLog.dataset.aba = qual;
+            abaLog.classList.toggle("ativa", qual === "log"); abaLog.setAttribute("aria-selected", String(qual === "log"));
+            abaCod.classList.toggle("ativa", qual === "codigo"); abaCod.setAttribute("aria-selected", String(qual === "codigo"));
+            if (qual === "codigo" && (codSujo || !codCorpo.childElementCount)) desenharCodigo();
+            if (qual === "log") logCorpo.scrollTop = logCorpo.scrollHeight;
+        }
+
+        async function copiarCodigo() {
+            if (!codTexto) return;
+            let ok = false;
+            try { await navigator.clipboard.writeText(codTexto); ok = true; } catch { /* WebView2 pode negar: usa o plano B */ }
+            if (!ok) {
+                const t = h("textarea", { value: codTexto, style: { position: "fixed", opacity: "0", pointerEvents: "none" } });
+                document.body.append(t); t.select();
+                try { ok = document.execCommand("copy"); } catch { ok = false; }
+                t.remove();
+            }
+            ok ? toast("Código C# copiado.", "ok", 1800) : toast("Não foi possível copiar. Selecione o texto e use Ctrl+C.", "aviso");
+        }
 
         const divV1 = h("div", { class: "divisor v", role: "separator", "aria-orientation": "vertical", dataset: { div: "catalogo" } });
         const divV2 = h("div", { class: "divisor v", role: "separator", "aria-orientation": "vertical", dataset: { div: "props" } });
@@ -181,7 +231,10 @@ export default {
             raiz.classList.toggle(p.classe, novo);
             atualizarPainel(chave, novo);
             if (gravar) gravarRec(chave, novo);
-            if (chave === "log" && !novo) { painelLog.classList.remove("tem-erro"); logCorpo.scrollTop = logCorpo.scrollHeight; }
+            if (chave === "log" && !novo) {
+                painelLog.classList.remove("tem-erro"); logCorpo.scrollTop = logCorpo.scrollHeight;
+                if (abaPainel === "codigo" && codSujo) desenharCodigo();
+            }
         }
 
         for (const [chave, p] of Object.entries(PAINEIS)) {
@@ -225,6 +278,7 @@ export default {
             marcaSujo.classList.toggle("oculto", !v);
             desenharAbas();
             notificarSujo();
+            pedirCodigo();
         }
 
         // ── Desfazer / refazer (historico por aba) ─────────────────────────────
@@ -283,6 +337,7 @@ export default {
             else if (tab) requestAnimationFrame(() => canvas.ajustarVista());
             if (tab?.sel?.length) canvas.selecionarVarios(tab.sel);
             atualizarStatus();
+            pedirCodigo();
         }
 
         function novaAba(f) {
@@ -494,9 +549,10 @@ export default {
         function menuAresta(de, para, x, y) {
             const travado = ro();
             const nome = (n) => tituloNo(cat().buscar(n.acao), n);
-            const idx = de.proximos.indexOf(para.id), varias = de.proximos.length > 1;
+            const idx = de.proximos.indexOf(para.id), varias = !de.ramos && de.proximos.length > 1;   // laço/condição: a porta decide, nao a ordem
+            const porta = ramoPara(de, para.id);
             menu(x, y, [
-                { cabecalho: `${nome(de)}  →  ${nome(para)}` },
+                { cabecalho: `${nome(de)}${porta ? `  ${RAMOS[porta].icone}` : ""}  →  ${nome(para)}` },
                 // varias saidas: a ordem em que cada uma executa pode ser trocada (o numero na bolinha da conexao)
                 ...(varias ? [
                     { texto: "Mover para antes (executa mais cedo)", icone: "subir", desabilitado: travado || idx <= 0, aoClicar: () => canvas.moverOrdemAresta(de, para.id, -1) },
@@ -526,7 +582,7 @@ export default {
                 desenharAbas();
             }),
             // catalogo novo (troca de tema muda as cores das acoes): redesenha tudo
-            onApp("catalogo", () => { catalogo.atualizar(); canvas.render(); props.mostrar(fluxo?.nos.find((n) => n.id === canvas.sel) ?? null); }),
+            onApp("catalogo", () => { catalogo.atualizar(); canvas.render(); pedirCodigo(); props.mostrar(fluxo?.nos.find((n) => n.id === canvas.sel) ?? null); }),
         ];
 
         // ── Atalhos (so com o editor visivel) ──────────────────────────────────

@@ -163,9 +163,11 @@
 
 .ed-centro {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);   /* sem isto a coluna cresce até a linha mais longa do código C# e cobre as Propriedades */
     grid-template-rows: auto minmax(0, 1fr) var(--div-log) var(--lin-log);
     min-width: 0;
     min-height: 0;
+    overflow: hidden;
 }
 
 /* catalogo */
@@ -537,6 +539,34 @@
         cursor: default;
     }
 
+/* portas nomeadas do laço e da condição: ↻ corpo, ✓ e ✗ (vazada = livre; cheia = ligada) */
+.porta.ramo {
+    fill: var(--superficie);
+    stroke: var(--cor-ramo);
+    stroke-width: 2.5;
+}
+
+    .porta.ramo.ligada, .porta.ramo:hover {
+        fill: var(--cor-ramo);
+    }
+
+.porta-glifo {
+    fill: var(--cor-ramo, var(--texto));
+    font-size: 11px;
+    font-weight: 700;
+    font-family: var(--fonte-ui);
+    pointer-events: none;
+    user-select: none;
+}
+
+.no .porta.ramo.ligada + .porta-glifo {
+    fill: #fff;
+}
+
+.no .porta.ramo:hover + .porta-glifo {
+    fill: #fff;
+}
+
 /* numero do cartao (ordem de execucao) */
 .no .badge-ordem rect {
     fill: #3c3c3c;
@@ -756,6 +786,8 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
+    overflow: hidden;
     background: var(--superficie);
 }
 
@@ -1144,3 +1176,121 @@
     stroke-linejoin: round;
     user-select: none;
 }
+
+/* ── Painel inferior com abas: Registro de execução | Código C# ───────────── */
+.ed-ptabs {
+    display: flex;
+    align-self: stretch;
+    gap: 2px;
+    margin-left: -6px;
+}
+
+.ed-log .ed-painel-titulo .ed-ptab {
+    height: 100%;
+    padding: 0 12px;
+    margin: 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--texto-secundario);
+    font: inherit;
+    font-size: 11.5px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+    .ed-log .ed-painel-titulo .ed-ptab:hover {
+        color: var(--primaria);
+    }
+
+    .ed-log .ed-painel-titulo .ed-ptab.ativa {
+        color: var(--primaria);
+        border-bottom-color: var(--primaria);
+    }
+
+.ed-log .ed-painel-titulo .ed-acao {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+
+    .ed-log .ed-painel-titulo .ed-acao:hover {
+        background: var(--primaria-suave);
+    }
+
+.ed-cod-contagem {
+    margin-right: 6px;
+    font-size: 11.5px;
+    letter-spacing: .3px;
+    text-transform: none;
+    color: var(--texto-desabilitado);
+}
+
+.ed-log[data-aba="log"] .ac-cod,
+.ed-log[data-aba="log"] .ed-cod-corpo,
+.ed-log[data-aba="codigo"] .ac-log,
+.ed-log[data-aba="codigo"] .ed-log-corpo,
+.editor.rec-log .ed-log .ed-cod-corpo,
+.editor.rec-log .ed-log .ac-cod,
+.editor.rec-log .ed-log .ed-cod-contagem {
+    display: none;
+}
+
+.ed-cod-corpo {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    padding: 6px 0;
+    font-family: var(--fonte-mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    user-select: text;
+    background: var(--superficie);
+}
+
+.cod-lin {
+    display: flex;
+    min-width: max-content;
+}
+
+.cod-n {
+    position: sticky;
+    left: 0;
+    flex: none;
+    width: 54px;
+    padding-right: 12px;
+    margin-right: 14px;
+    text-align: right;
+    color: var(--texto-desabilitado);
+    background: var(--superficie);
+    border-right: 1px solid var(--borda);
+    user-select: none;
+}
+
+.cod-t {
+    white-space: pre;
+    color: var(--texto);
+    padding-right: 24px;
+}
+
+.ed-cod-vazio {
+    padding: 14px;
+    color: var(--texto-secundario);
+    font-family: var(--fonte-ui);
+}
+
+.cs-kw { color: #5aa9ff; }
+.cs-tipo { color: #3fd0b8; }
+.cs-str { color: #f0a86a; }
+.cs-num { color: #b5d99c; }
+.cs-com { color: #4fbf6b; font-style: italic; }
+
+:root[data-claro] .cs-kw { color: #0b5cad; }
+:root[data-claro] .cs-tipo { color: #0f766e; }
+:root[data-claro] .cs-str { color: #a8531a; }
+:root[data-claro] .cs-num { color: #3d7a1f; }
+:root[data-claro] .cs-com { color: #2f7d3f; }
