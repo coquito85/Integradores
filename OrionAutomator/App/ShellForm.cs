@@ -13,11 +13,6 @@ using System.Text.RegularExpressions;
 
 namespace OrionAutomator.App
 {
-    /// <summary>
-    /// A UNICA janela do programa. Ela so faz o que o HTML nao consegue: hospedar o WebView2, pintar a barra de titulo
-    /// nativa, abrir dialogos de arquivo e rodar o motor de automacao (AutoIt). Todas as telas (Fluxos, Editor,
-    /// Historico, Conta) estao em wwwroot\ e conversam com o C# pela ponte (Ponte\Canais.cs).
-    /// </summary>
     public sealed partial class ShellForm : Form
     {
         private readonly PonteJs _ponte;
@@ -51,7 +46,8 @@ namespace OrionAutomator.App
 
         public ShellForm()
         {
-            InitializeComponent();   // controles e propriedades da janela: ShellForm.Designer.cs
+            RegistrarFalhasGlobais();
+            InitializeComponent();
 
             _catalogo.Recarregar(_tema.Ui);
             _ponte = new PonteJs(this);
@@ -62,9 +58,9 @@ namespace OrionAutomator.App
             AplicarCoresNativas();
 
             LigarEventos();
+            Registrar($"Iniciado. Verificação de regras a cada {_conta.IntervaloVerificacaoSegundos} s.");
         }
 
-        // ══ Inicializacao do WebView2 ════════════════════════════════════════
         protected override async void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
@@ -79,7 +75,6 @@ namespace OrionAutomator.App
 
         private async Task IniciarWebAsync()
         {
-            // pasta de dados do WebView2 em %LocalAppData%: a pasta do .exe pode ser somente leitura (Program Files)
             string dados = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "WebView2");
             Directory.CreateDirectory(dados);
 
@@ -94,28 +89,27 @@ namespace OrionAutomator.App
             s.IsSwipeNavigationEnabled = false;
             s.IsGeneralAutofillEnabled = false;
             s.IsPasswordAutosaveEnabled = false;
-            s.AreDefaultContextMenusEnabled = false;   // menus de contexto sao da interface
+            s.AreDefaultContextMenusEnabled = false;
 #if DEBUG
-            s.AreDevToolsEnabled = true;               // F12
+            s.AreDevToolsEnabled = true;
             s.AreBrowserAcceleratorKeysEnabled = true;
             try { await core.CallDevToolsProtocolMethodAsync("Network.setCacheDisabled", "{\"cacheDisabled\":true}"); } catch { }
 #else
             s.AreDevToolsEnabled = false;
-            s.AreBrowserAcceleratorKeysEnabled = false; // sem F5/Ctrl+P/Ctrl+F do navegador
+            s.AreBrowserAcceleratorKeysEnabled = false;
 #endif
 
-            // https://app.orion/  →  pasta wwwroot (ORION_WWWROOT aponta para a pasta do fonte durante o desenvolvimento)
             string raiz = ResolverWwwroot();
             core.SetVirtualHostNameToFolderMapping(Hospedagem.Host, raiz, CoreWebView2HostResourceAccessKind.DenyCors);
 
-            // a janela nao e um navegador: nada fora da interface carrega aqui
             core.NavigationStarting += (_, ev) =>
             {
                 if (!EhInterno(ev.Uri)) { ev.Cancel = true; AbrirExterno(ev.Uri); }
             };
             core.NewWindowRequested += (_, ev) => { ev.Handled = true; AbrirExterno(ev.Uri); };
             core.PermissionRequested += (_, ev) => ev.State = CoreWebView2PermissionState.Deny;
-            core.WindowCloseRequested += (_, _) => Close();
+            core.WindowCloseRequested += (_, _) => { Registrar("A interface (JavaScript) pediu para fechar a janela."); Close(); };
+            core.ProcessFailed += (_, ev) => Registrar($"WebView2 falhou: tipo={ev.ProcessFailedKind}, motivo={ev.Reason}, código={ev.ExitCode}");
 
             _ponte.Conectar(core);
             Canais.Registrar(new ContextoCanais
@@ -131,7 +125,6 @@ namespace OrionAutomator.App
                 Janela = this
             });
 
-            // captura de imagem (cards Localizar/Clicar/Aguardar imagem) e pre-visualizacao https://previa.orion/?p=CAMINHO
             core.AddHostObjectToScript("orionCaptura", new PonteCapturaImagem(this));
             PreviaImagemWeb.Ligar(core);
             core.AddHostObjectToScript("orionJanela", new PonteJanela(ModoPip, AplicarCoresDaInterface));
@@ -140,10 +133,6 @@ namespace OrionAutomator.App
             _agendador?.Iniciar();
         }
 
-        /// <summary>
-        /// Acha a pasta da interface (a que tem index.html). Ordem: ORION_WWWROOT, wwwroot ao lado do .exe e, em
-        /// desenvolvimento, wwwroot do fonte (sobe a partir de bin\Debug\...). Sem ela o WebView2 falha com 0x80070003.
-        /// </summary>
         private static string ResolverWwwroot()
         {
             var tentativas = new List<string>();
@@ -178,21 +167,16 @@ namespace OrionAutomator.App
             }
         }
 
-        // ══ Eventos do C# que a interface precisa receber ════════════════════
         private void LigarEventos()
         {
-            // tema trocado/recarregado (o TemaManager pode disparar de qualquer thread)
             TemaManager.TemaAlterado += OnTemaAlterado;
 
-            // agendador em segundo plano gravou algo (ultima execucao, "ignorado"...)
             AgendamentoStore.Instance.Atualizado += OnAgendamentoAtualizado;
 
-            // licenca/versao reavaliadas periodicamente (prazo pode vencer com o app aberto)
             _tmrRegras.Interval = _conta.IntervaloVerificacaoSegundos * 1000;
-            _tmrRegras.Tick += (_, _) => _ponte.Emitir("regras.alteradas", _conta.Estado());
+            _tmrRegras.Tick += (_, _) => { RegistrarRegras(); _ponte.Emitir("regras.alteradas", _conta.Estado()); };
             _tmrRegras.Start();
 
-            // execucao
             _execucao.Log += m => _ponte.Emitir("execucao.log", new { mensagem = m, hora = DateTime.Now.ToString("HH:mm:ss") });
             _execucao.NoAlterado += n => _ponte.Emitir("execucao.no", new { id = n.Id, estado = n.Estado.ToString().ToLowerInvariant() });
             _execucao.EstadoMudou += () => _ponte.Emitir("execucao.estado", new { emExecucao = _execucao.EmExecucao, pausado = _execucao.Pausado });
@@ -209,14 +193,13 @@ namespace OrionAutomator.App
         private void RecarregarTema()
         {
             _tema.Recarregar();
-            _catalogo.Recarregar(_tema.Ui);   // cores das acoes vem do tema
+            _catalogo.Recarregar(_tema.Ui);
             AplicarCoresNativas();
             _ponte.Emitir("tema.alterado", _tema.Dto());
         }
 
         private void OnAgendamentoAtualizado(string caminho) => _ponte.Emitir("agenda.atualizada", new { caminho });
 
-        // ══ Picture in Picture ═══════════════════════════════════════════════
         private void ModoPip(bool ativo)
         {
             if (IsDisposed) return;
@@ -304,18 +287,16 @@ namespace OrionAutomator.App
             SetWindowLong(Handle, GWL_EXSTYLE, ativo ? estilo | WS_EX_NOACTIVATE : estilo & ~WS_EX_NOACTIVATE);
         }
 
-        // ══ Janela nativa ════════════════════════════════════════════════════
         private void AplicarCoresNativas()
         {
             var ui = _tema.Ui;
             BackColor = ui.Cor("Fundo");
-            _web.DefaultBackgroundColor = ui.Cor("Fundo");   // evita o "flash" branco antes da pagina carregar
+            _web.DefaultBackgroundColor = ui.Cor("Fundo");
 
             if (IsHandleCreated)
                 BarraTituloNativa.Aplicar(Handle, ui.Escuro, ui.Cor("BarraTitulo"), ui.Cor("TextoBarraTitulo"), ui.Cor("BordaJanela"));
         }
 
-        /// <summary>Cores escolhidas na tela Aparencia (estilos prontos / ajuste fino) para a barra de titulo e borda nativas.</summary>
         private void AplicarCoresDaInterface(bool escuro, string fundo, string texto, string borda)
         {
             if (IsDisposed) return;
@@ -330,7 +311,7 @@ namespace OrionAutomator.App
                 _web.DefaultBackgroundColor = cFundo;
                 if (IsHandleCreated) BarraTituloNativa.Aplicar(Handle, escuro, cFundo, cTexto, cBorda);
             }
-            catch { /* cor invalida: mantem as cores atuais */ }
+            catch { }
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -340,8 +321,40 @@ namespace OrionAutomator.App
             BarraTituloNativa.Aplicar(Handle, ui.Escuro, ui.Cor("BarraTitulo"), ui.Cor("TextoBarraTitulo"), ui.Cor("BordaJanela"));
         }
 
+        private static readonly object _travaLog = new();
+
+        private static readonly string ArquivoLog =
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "diagnostico.log");
+
+        private static void Registrar(string mensagem)
+        {
+            try
+            {
+                lock (_travaLog)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(ArquivoLog)!);
+                    File.AppendAllText(ArquivoLog, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {mensagem}{Environment.NewLine}");
+                }
+            }
+            catch { }
+        }
+
+        private void RegistrarRegras()
+        {
+            try { Registrar("Regras: " + System.Text.Json.JsonSerializer.Serialize(_conta.Estado())); }
+            catch (Exception ex) { Registrar("Regras: falha ao ler o estado: " + ex.Message); }
+        }
+
+        private static void RegistrarFalhasGlobais()
+        {
+            AppDomain.CurrentDomain.UnhandledException += (_, ev) => Registrar("Exceção não tratada: " + ev.ExceptionObject);
+            TaskScheduler.UnobservedTaskException += (_, ev) => Registrar("Task não observada: " + ev.Exception);
+            Application.ThreadException += (_, ev) => Registrar("Exceção na interface: " + ev.Exception);
+        }
+
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            Registrar($"Fechando a janela. Motivo={e.CloseReason}, sujo={_sujo}, executando={_execucao.EmExecucao}{Environment.NewLine}{Environment.StackTrace}");
             if (_sujo || _execucao.EmExecucao)
             {
                 string msg = _execucao.EmExecucao
@@ -356,6 +369,7 @@ namespace OrionAutomator.App
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            Registrar("Janela fechada.");
             if (_pip) GuardarLimitesPip();
             TemaManager.TemaAlterado -= OnTemaAlterado;
             AgendamentoStore.Instance.Atualizado -= OnAgendamentoAtualizado;
@@ -365,8 +379,6 @@ namespace OrionAutomator.App
             base.OnFormClosed(e);
         }
 
-        // ══ Agendador ════════════════════════════════════════════════════════
-        // Minimiza o Orion durante a execucao agendada para ele nao ficar na frente do que o fluxo vai clicar.
         private const bool MinimizarDuranteAgendada = true;
 
         private async Task<(IsStatusExecute, string?)> ExecutarFluxoAgendadoAsync(string caminho)
@@ -417,15 +429,15 @@ namespace OrionAutomator.App
                     minimizou = true;
                 }
 
-                _execucao.Iniciar(modelo);   // dispara e retorna; o fim vem por EmExecucao
+                _execucao.Iniciar(modelo);
 
                 var sw = Stopwatch.StartNew();
                 while (!terminou.Task.IsCompleted)
                 {
                     await Task.WhenAny(terminou.Task, Task.Delay(500));
                     if (_execucao.EmExecucao) iniciou = true;
-                    else if (iniciou) break;                              // terminou
-                    else if (sw.Elapsed > TimeSpan.FromSeconds(5)) break; // nunca ficou "em execucao" (acabou rapido ou nao iniciou)
+                    else if (iniciou) break;
+                    else if (sw.Elapsed > TimeSpan.FromSeconds(5)) break;
                 }
 
                 if (houveErro) return (IsStatusExecute.Erro, ultimoErro ?? "Uma etapa terminou com erro.");

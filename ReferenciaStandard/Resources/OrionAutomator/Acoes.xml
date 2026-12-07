@@ -1017,25 +1017,25 @@
 
 		<Acao nome="digitarCampo" rotulo="Digitar no campo" icone="T" executor="navegador.digitar"
 			  resumo="{busca}: {valor} ← {texto}"
-			  descricao="Espera o campo aparecer e digita o texto nele.">
+			  descricao="Preenche um campo da página aberta pelo fluxo (por 'Abrir navegador' ou 'Selecionar janela'). Espera o campo ficar visível, acha pelo ID ou pelo nome e digita o texto. Exemplo de login: card 1 com Localizar por = ID HTML, Valor = email, Texto = {{usuario}}; card 2 com ID HTML, Valor = senha, Texto = {{senha}} e 'Pressionar Enter ao final' marcado. Para achar o ID: no navegador aperte F12, clique com o botão direito no campo, escolha Inspecionar e copie o atributo id. Sem id, use Nome contém com o rótulo do campo (ex.: Senha).">
 			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Digitar no Campo" categoria="1 - Geral"
 						 descricao="Título mostrado no cartão do fluxo."/>
 			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="ID HTML" categoria="2 - Ação"
-						 descricao="Nome = rótulo do campo. ID HTML = atributo id."/>
+						 descricao="Como achar o campo. ID HTML: atributo id igual ao Valor, diferenciando maiúsculas (o mais confiável). Nome contém: o nome do campo (rótulo, placeholder) contém o Valor, sem diferenciar maiúsculas. Nome exato: o nome é igual ao Valor, sem diferenciar maiúsculas."/>
 			<Propriedade nome="valor" rotulo="Valor" tipo="texto" obrigatorio="true" categoria="2 - Ação"
-						 descricao="Texto ou id a procurar. Aceita {{variável}}."/>
+						 descricao="O que procurar, conforme 'Localizar por'. Exemplos: ID HTML → email (sem #); Nome contém → Senha; Nome exato → Pesquisar. Aceita {{variável}}."/>
 			<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
-						 descricao="1 = primeiro campo encontrado, 2 = segundo, etc."/>
+						 descricao="Use quando vários campos casam com a busca. 1 = primeiro encontrado na página, 2 = segundo, etc. Ex.: dois campos com nome Telefone e você quer o segundo → 2."/>
 			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
-						 descricao="Texto a digitar. Aceita {{variável}}."/>
+						 descricao="Texto a digitar. Aceita {{variável}}. Exemplos: joao@empresa.com  |  {{usuario}}  |  {{dados[i].Email}} (e-mail da linha i de uma tabela lida em Extração de Dados, dentro de um laço). No modo Teclado, cada quebra de linha vira Enter."/>
 			<Propriedade nome="modoDigitar" rotulo="Modo de digitação" tipo="lista" opcoes="Automático|Teclado" padrao="Automático" categoria="2 - Ação"
-						 descricao="Automático preenche direto no campo (rápido). Teclado clica no campo e digita tecla a tecla (use se o site não reconhecer o texto)."/>
+						 descricao="Automático: preenche o valor direto no campo (rápido); se o campo não aceitar, clica nele e digita pelo teclado. Teclado: sempre clica no campo e digita tecla a tecla. Use Teclado quando o site não reconhecer o texto preenchido direto (máscara de CPF/telefone, ou validação enquanto digita)."/>
 			<Propriedade nome="limpar" rotulo="Limpar antes" tipo="bool" padrao="True" categoria="2 - Ação"
-						 descricao="Apaga o conteúdo atual antes de digitar."/>
+						 descricao="Marcado: apaga o que já está no campo antes de digitar (no modo Teclado usa Ctrl+A e Delete). Desmarcado: no modo Automático o texto é acrescentado ao final do que já existe; no modo Teclado é digitado sem apagar nada."/>
 			<Propriedade nome="enter" rotulo="Pressionar Enter ao final" tipo="bool" padrao="False" categoria="2 - Ação"
-						 descricao="Envia Enter depois do texto (buscas e logins)."/>
+						 descricao="Marcado: foca o campo e pressiona Enter depois de digitar. Ex.: em um campo de busca ou no último campo do login, para confirmar sem precisar de outro card."/>
 			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="100" max="3600000" categoria="2 - Ação"
-						 descricao="Quanto esperar o campo aparecer."/>
+						 descricao="Quanto esperar o campo ficar visível na página antes de dar erro (testa a cada 0,3 s). 5000 = 5 segundos. Aumente em páginas lentas. Campo fora da área visível não conta: role a página antes."/>
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
