@@ -1,10 +1,5 @@
 ﻿namespace ExecutorService.Engine
 {
-    /// <summary>
-    /// Atalhos globais durante a execucao: F7 / Esc = parar, F6 = pausar/retomar.
-    /// O hook roda em thread propria (nao trava nem some se a interface ficar ocupada) e os eventos sao
-    /// entregues FORA do callback nativo, no contexto de quem chamou Install (a thread da UI).
-    /// </summary>
     public static class GlobalHook
     {
         private static readonly object _trava = new();
@@ -30,9 +25,9 @@
                     CaptureScroll = false,
                     TrackWindowFocus = false,
                     DetectPauses = false,
-                    IgnoreInjected = true,    // Esc/F6/F7 enviados pelo proprio fluxo (AutoIt) nao contam; so o teclado fisico
-                    DedicatedThread = true,   // independe da thread da UI (evita o timeout do Windows)
-                    ResolveKeyChar = false    // so precisamos do codigo da tecla; ToUnicode nao e chamado
+                    IgnoreInjected = true,
+                    DedicatedThread = true,
+                    ResolveKeyChar = false
                 };
 
                 hook.EventCaptured += OnEvent;
@@ -63,7 +58,6 @@
             hook.Dispose();
         }
 
-        // Roda na thread do hook: so decide o que fazer e devolve rapido. Nada pesado aqui.
         private static void OnEvent(object? sender, RecordedEvent e)
         {
             if (e.Kind != RecordedEvent.EventKind.KeyDown) return;

@@ -5,33 +5,37 @@ using ReferenciaStandard.Repository;
 
 namespace OrionAutomator.Servicos
 {
-    /// <summary>
-    /// Vigia os agendamentos (AgendamentoStore) e dispara o fluxo quando chega o horario.
-    /// Regras:
-    ///  - roda quando  DataExecucao &lt;= agora &lt; DataFim  e o horario ainda nao foi processado;
-    ///  - se o motor estiver ocupado, espera (ate o fim da janela);
-    ///  - se a janela terminar sem executar, grava IgnoradoEm ("horario passou sem executar");
-    ///  - um horario so e processado uma vez (UltimoInicio/IgnoradoEm &gt;= DataExecucao).
-    /// O timer e o do WinForms (thread da interface), tick de 1 s porque a hora inicial tem segundos.
-    /// </summary>
     public sealed class ServicoAgendador : IDisposable
     {
         private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
         private readonly Func<bool> _motorOcupado;
         private readonly Func<string, Task<(IsStatusExecute status, string? detalhe)>> _executar;
         private bool _verificando;
+        private readonly Action<string>? _log;
+        private string? _ultimoErro;
 
-        /// <param name="motorOcupado">true enquanto ha uma execucao em andamento.</param>
-        /// <param name="executar">executa o fluxo (caminho) e devolve o resultado quando TERMINAR.</param>
-        public ServicoAgendador(Func<bool> motorOcupado, Func<string, Task<(IsStatusExecute, string?)>> executar)
+        public ServicoAgendador(Func<bool> motorOcupado, Func<string, Task<(IsStatusExecute, string?)>> executar, Action<string>? log = null)
         {
             _motorOcupado = motorOcupado;
             _executar = executar;
-            _timer.Tick += async (_, _) => await VerificarAsync();
+            _log = log;
+            _timer.Tick += async (_, _) =>
+            {
+                try { await VerificarAsync(); }
+                catch (Exception ex) { Falhou("Tick", ex); }
+            };
         }
 
         public void Iniciar() => _timer.Start();
         public void Dispose() { _timer.Stop(); _timer.Dispose(); }
+
+        private void Falhou(string onde, Exception ex)
+        {
+            string chave = onde + ex.GetType().Name + ex.Message;
+            if (chave == _ultimoErro) return;
+            _ultimoErro = chave;
+            try { _log?.Invoke($"{onde}: {ex}"); } catch { }
+        }
 
         private static bool Processado(ModeloSchedule s) =>
             (s.UltimoInicio.HasValue && s.UltimoInicio >= s.DataExecucao) ||
@@ -39,7 +43,7 @@ namespace OrionAutomator.Servicos
 
         private async Task VerificarAsync()
         {
-            if (_verificando) return;   // execucao anterior ainda em curso
+            if (_verificando) return;
             _verificando = true;
             try
             {
@@ -51,27 +55,26 @@ namespace OrionAutomator.Servicos
 
                 foreach (var s in fila)
                 {
-                    if (agora >= s.DataFim)                     // janela acabou sem executar
+                    if (agora >= s.DataFim)
                     {
                         AgendamentoStore.Instance.Atualizar(s.FilePath, x => x.IgnoradoEm = agora);
                         continue;
                     }
-                    if (agora < s.DataExecucao) continue;       // ainda nao chegou
+                    if (agora < s.DataExecucao) continue;
 
-                    if (_motorOcupado()) return;                // espera o motor liberar (dentro da janela)
+                    if (_motorOcupado()) return;
 
                     await DispararAsync(s);
-                    return;                                     // um por vez; o proximo sai no proximo tick
+                    return;
                 }
             }
-            catch { /* nunca derruba a janela por causa do agendador */ }
+            catch (Exception ex) { Falhou("Verificação", ex); }
             finally { _verificando = false; }
         }
 
         private async Task DispararAsync(ModeloSchedule s)
         {
             var inicio = DateTime.Now;
-            // grava ANTES de executar: evita disparar de novo no tick seguinte
             AgendamentoStore.Instance.Atualizar(s.FilePath, x =>
             {
                 x.UltimoInicio = inicio; x.UltimoFim = null;
@@ -80,7 +83,7 @@ namespace OrionAutomator.Servicos
 
             IsStatusExecute status; string? detalhe;
             try { (status, detalhe) = await _executar(s.FilePath); }
-            catch (Exception ex) { status = IsStatusExecute.Erro; detalhe = ex.Message; }
+            catch (Exception ex) { Falhou("Execução", ex); status = IsStatusExecute.Erro; detalhe = ex.Message; }
 
             AgendamentoStore.Instance.Atualizar(s.FilePath, x =>
             {

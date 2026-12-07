@@ -19,7 +19,6 @@ namespace ExecutorService.Controller
         public event Action<NoFluxo>? NoAlterado;
         public event Action<string>? Log;
         public event Action? EstadoMudou;
-        /// <summary>Detalhes tecnicos (stack trace) para o diagnostico.log; nao vai para a tela do usuario.</summary>
         public event Action<string>? Diagnostico;
 
         public void Pausar() { if (EmExecucao && !_pausado) { _pausado = true; Log?.Invoke("⏸ Execução pausada."); EstadoMudou?.Invoke(); } }
@@ -38,8 +37,6 @@ namespace ExecutorService.Controller
             Action parar = () => { try { Parar(); } catch (Exception ex) { Diagnostico?.Invoke("parar: " + ex); } };
             bool hookInstalado = false;
 
-            // Tudo que pode falhar fica DENTRO do try: o chamador descarta a Task (fire-and-forget), entao uma
-            // excecao fora daqui sumiria e deixaria EmExecucao = true para sempre.
             try
             {
                 var ctx = new ContextoExecucao(autoIt, m => Log?.Invoke(m));
@@ -53,7 +50,6 @@ namespace ExecutorService.Controller
                 }
                 catch (Exception ex)
                 {
-                    // Sem os atalhos globais o fluxo ainda roda; so nao da para parar/pausar pelo teclado.
                     Log?.Invoke("  ⚠ Atalhos globais (F6 pausa, F7/Esc para) indisponíveis: " + ex.Message);
                     Diagnostico?.Invoke("GlobalHook.Install falhou: " + ex);
                 }
@@ -154,8 +150,6 @@ namespace ExecutorService.Controller
             while (atual != null)
             {
                 ct.ThrowIfCancellationRequested();
-                // Cede a thread de vez em quando: sem isso, um fluxo que so tem passos sincronos (ou que volta a um no
-                // anterior) roda sem parar na thread da UI, congela a janela e inunda o WebView2 de mensagens.
                 if ((++passos & 31) == 0) await Task.Yield();
                 while (_pausado) await Task.Delay(100, ct);
 

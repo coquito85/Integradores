@@ -2,7 +2,6 @@ using ReferenciaFactory.Engine;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-
 namespace ExecutorService.Engine
 {
     public class RecordedEvent
@@ -139,20 +138,10 @@ namespace ExecutorService.Engine
         public bool CaptureScroll { get; set; } = false;
         public bool DetectPauses { get; set; } = true;
         public bool TrackWindowFocus { get; set; } = true;
-        /// <summary>Ignora teclas sinteticas (SendInput/AutoIt). Padrao false: o gravador continua vendo tudo.</summary>
         public bool IgnoreInjected { get; set; } = false;
 
-        /// <summary>
-        /// true = o hook roda numa thread propria, com loop de mensagens proprio. Assim ele NAO depende da thread da
-        /// interface: se a UI ficar ocupada por mais de ~300 ms, o Windows remove em silencio um hook de baixo nivel
-        /// (LowLevelHooksTimeout) e o F6/F7/Esc simplesmente para de funcionar. Nesse modo EventCaptured dispara
-        /// nessa thread (nao na da UI). Padrao false = comportamento antigo (gravador).
-        /// </summary>
         public bool DedicatedThread { get; set; } = false;
 
-        /// <summary>
-        /// Resolve o caractere digitado (ToUnicode). So o gravador precisa; o executor so usa o codigo da tecla.
-        /// </summary>
         public bool ResolveKeyChar { get; set; } = true;
 
         private Thread? _thread;
@@ -186,7 +175,6 @@ namespace ExecutorService.Engine
             }
         }
 
-        /// <summary>Instala so os hooks necessarios (o de mouse custa uma chamada gerenciada a CADA movimento do mouse).</summary>
         private void InstalarHooks()
         {
             IntPtr hMod = GetModuleHandle(null);
@@ -227,7 +215,7 @@ namespace ExecutorService.Engine
 
         private void StartDedicado()
         {
-            var pronto = new ManualResetEventSlim(false);   // sem Dispose de proposito: a thread ainda pode sinalizar depois de um timeout
+            var pronto = new ManualResetEventSlim(false);
             Exception? erro = null;
 
             var t = new Thread(() =>
@@ -235,7 +223,7 @@ namespace ExecutorService.Engine
                 try
                 {
                     _threadId = GetCurrentThreadId();
-                    PeekMessage(out _, IntPtr.Zero, 0, 0, 0);   // forca a criacao da fila de mensagens desta thread
+                    PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
                     InstalarHooks();
                 }
                 catch (Exception ex) { erro = ex; }
@@ -285,7 +273,7 @@ namespace ExecutorService.Engine
 
             if (t != null)
             {
-                PostThreadMessage(id, WM_QUIT, UIntPtr.Zero, IntPtr.Zero);   // a propria thread remove os hooks ao sair do loop
+                PostThreadMessage(id, WM_QUIT, UIntPtr.Zero, IntPtr.Zero);
                 if (t != Thread.CurrentThread) t.Join(2000);
             }
         }
@@ -364,7 +352,7 @@ namespace ExecutorService.Engine
                     if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
                     {
                         var kb = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
-                        if (IgnoreInjected && (kb.flags & 0x10) != 0) goto done;   // LLKHF_INJECTED
+                        if (IgnoreInjected && (kb.flags & 0x10) != 0) goto done;
                         var key = (Keys)kb.vkCode;
 
                         bool ctrl = (Control.ModifierKeys & Keys.Control) != 0;
@@ -375,8 +363,6 @@ namespace ExecutorService.Engine
                             key == Keys.LMenu || key == Keys.RMenu ||
                             key == Keys.LShiftKey || key == Keys.RShiftKey)
                             goto done;
-
-
 
                         string keyChar = ResolveKeyChar ? GetKeyChar(kb.vkCode, kb.scanCode) : "";
 
@@ -405,8 +391,6 @@ namespace ExecutorService.Engine
             GetKeyboardState(keyState);
 
             var sb = new System.Text.StringBuilder(4);
-            // flag 0x4 = NAO alterar o estado do teclado. Com 0, o ToUnicode consome as teclas mortas (´ ~ ^ `) e o
-            // usuario perde os acentos do teclado ABNT2 enquanto o hook esta ativo.
             int result = ToUnicode(vkCode, scanCode, keyState, sb, sb.Capacity, 0x4);
 
             if (result == 1)
@@ -441,6 +425,4 @@ namespace ExecutorService.Engine
 
         public void Dispose() => Stop();
     }
-
-
 }

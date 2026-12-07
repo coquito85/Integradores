@@ -24,7 +24,7 @@ namespace OrionAutomator.App
         private ServicoAgendador? _agendador;
         private bool _sujo;
         private System.Threading.Timer? _batimento;
-        private volatile string _ultimoLog = "";                 // ultima linha do log de execucao (vai no batimento)
+        private volatile string _ultimoLog = "";
         private readonly long _inicioApp = Environment.TickCount64;
         private bool _reiniciarAoTerminar;
 
@@ -38,7 +38,7 @@ namespace OrionAutomator.App
         private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
         [DllImport("user32.dll")]
-        private static extern uint GetGuiResources(IntPtr hProcess, uint uiFlags);   // 0 = objetos GDI, 1 = objetos USER
+        private static extern uint GetGuiResources(IntPtr hProcess, uint uiFlags);
 
         private volatile bool _pip;
         private Rectangle _limitesAntesPip;
@@ -59,7 +59,7 @@ namespace OrionAutomator.App
             _ponte = new PonteJs(this);
             _fluxos = new ServicoFluxos(_conta, this);
             _execucao = new ServicoExecucao(_catalogo);
-            _agendador = new ServicoAgendador(() => _execucao.EmExecucao, ExecutarFluxoAgendadoAsync);
+            _agendador = new ServicoAgendador(() => _execucao.EmExecucao, ExecutarFluxoAgendadoAsync, m => Registrar("Agendador: " + m));
 
             AplicarCoresNativas();
 
@@ -85,9 +85,6 @@ namespace OrionAutomator.App
             string dados = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "WebView2");
             Directory.CreateDirectory(dados);
 
-            // O diagnostico.log mostrou "GpuProcessExited / Crashed" repetidas vezes nesta maquina. O WebView2 costuma se
-            // recuperar sozinho, mas a GPU instavel e o suspeito mais forte de queda da interface. A interface e simples
-            // (HTML/CSS), entao renderizar por software nao faz diferenca visivel. Para religar: ORION_WEBVIEW_GPU=1.
             var opcoes = new CoreWebView2EnvironmentOptions();
             if (Environment.GetEnvironmentVariable("ORION_WEBVIEW_GPU") != "1")
                 opcoes.AdditionalBrowserArguments = "--disable-gpu";
@@ -352,7 +349,6 @@ namespace OrionAutomator.App
             BarraTituloNativa.Aplicar(Handle, ui.Escuro, ui.Cor("BarraTitulo"), ui.Cor("TextoBarraTitulo"), ui.Cor("BordaJanela"));
         }
 
-        // Envia a linha para a interface e grava no arquivo de log (logs\execucao-AAAA-MM-DD.log)
         private void EmitirLog(string m)
         {
             _ultimoLog = m;
@@ -365,8 +361,6 @@ namespace OrionAutomator.App
 
         private static readonly object _travaLog = new();
 
-        // Existe enquanto o app esta aberto e e apagada no fechamento normal. Se ela ainda existir na proxima
-        // abertura, a sessao anterior morreu sem passar por FormClosed (crash nativo, kill, "Parar depuracao"...).
         private static readonly string ArquivoSessao =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "sessao.ativa");
 
@@ -402,10 +396,9 @@ namespace OrionAutomator.App
                           $"handles: {p.HandleCount}, GDI: {GetGuiResources(p.Handle, 0)}, USER: {GetGuiResources(p.Handle, 1)}, " +
                           $"threads: {p.Threads.Count}, executando: {_execucao.EmExecucao}, último: {ultimo}");
             }
-            catch (Exception ex) { Registrar("Batimento falhou: " + ex.Message); }   // callback de Timer: nunca pode lancar
+            catch (Exception ex) { Registrar("Batimento falhou: " + ex.Message); }
         }
 
-        /// <summary>Executa na thread da UI e espera terminar. Excecoes voltam para quem chamou.</summary>
         private Task NaUiAsync(Action acao)
         {
             if (!InvokeRequired) { acao(); return Task.CompletedTask; }
@@ -435,8 +428,6 @@ namespace OrionAutomator.App
                         break;
 
                     case CoreWebView2ProcessFailedKind.BrowserProcessExited:
-                        // O controle fica inutilizavel. Reinicia o app, mas nunca no meio de uma execucao e
-                        // nunca em loop (so se ja estava de pe ha mais de 1 minuto).
                         if (Environment.TickCount64 - _inicioApp < 60_000) { Registrar("WebView2 caiu logo na abertura; não reiniciando."); break; }
                         if (_execucao.EmExecucao) { Registrar("WebView2 caiu durante uma execução; reinicia ao terminar."); _reiniciarAoTerminar = true; }
                         else { Registrar("WebView2 caiu; reiniciando o aplicativo."); Application.Restart(); }
@@ -543,7 +534,6 @@ namespace OrionAutomator.App
             {
                 Log($"▶ [Agendador] iniciando \"{nome}\"");
 
-                // O agendador pode chamar daqui de uma thread do pool; janela e motor de execucao pertencem a thread da UI.
                 await NaUiAsync(() =>
                 {
                     estadoAnterior = WindowState;

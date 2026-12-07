@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Automation;
 
-
 namespace OrionAutomator.Engine
 {
     public static class BrowserUrlReader
@@ -66,14 +65,6 @@ namespace OrionAutomator.Engine
         private const uint KEYEVENTF_KEYUP = 0x0002;
         private const byte VK_CONTROL = 0x11;
 
-        // ------------------------------------------------------------------
-        //  ATIVAR JANELA
-        // ------------------------------------------------------------------
-
-        /// <summary>
-        /// Traz a janela para o primeiro plano. Só restaura se estiver MINIMIZADA
-        /// (assim uma janela maximizada continua maximizada).
-        /// </summary>
         public static bool ActivateWindow(IntPtr handle)
         {
             if (handle == IntPtr.Zero) return false;
@@ -85,10 +76,6 @@ namespace OrionAutomator.Engine
             catch { return false; }
         }
 
-        /// <summary>
-        /// SetForegroundWindow costuma ser bloqueado pelo Windows quando o processo chamador não está
-        /// em primeiro plano. Anexar a thread de entrada à da janela atual contorna o bloqueio.
-        /// </summary>
         private static bool ForceForeground(IntPtr h)
         {
             IntPtr fg = GetForegroundWindow();
@@ -104,11 +91,6 @@ namespace OrionAutomator.Engine
 
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
-        /// <summary>
-        /// Enumera as janelas de topo. Uma excecao que escapa de um callback chamado pelo codigo nativo (EnumWindows)
-        /// nao pode ser capturada por ninguem acima e derruba o processo; por isso tudo e engolido aqui.
-        /// (UI Automation lanca ElementNotAvailableException com frequencia quando uma aba muda durante a leitura.)
-        /// </summary>
         private static void EnumerarJanelas(Func<IntPtr, bool> visitar)
         {
             EnumWindows((hwnd, _) =>
@@ -138,18 +120,9 @@ namespace OrionAutomator.Engine
         public record BrowserTabInfo(IntPtr WindowHandle, string ProcessName, int TabIndex, string TabTitle, string? Url);
         public static string GetUrlByHandle(IntPtr handle) => TryReadBrowserWindow(handle)?.Url ?? "";
 
-        // ------------------------------------------------------------------
-        //  SELECIONAR ABA
-        // ------------------------------------------------------------------
-
-        /// <summary>Compatível com o código existente (FocusWindowNode / código gerado).</summary>
         public static bool SelectTab(IntPtr windowHandle, int tabIndex)
             => SelectTab(windowHandle, tabIndex, out _);
 
-        /// <summary>
-        /// Seleciona a aba (0-based) da janela. Roda em thread STA dedicada, confirma via IsSelected
-        /// e usa, nesta ordem: UI Automation, clique físico e atalho Ctrl+N.
-        /// </summary>
         public static bool SelectTab(IntPtr windowHandle, int tabIndex, out string detalhe)
         {
             bool ok = false;
@@ -167,7 +140,7 @@ namespace OrionAutomator.Engine
 
             if (!thread.Join(TimeSpan.FromSeconds(10)))
             {
-                cancelar.Cancel();   // a thread abandonada nao pode mais mexer no mouse/teclado
+                cancelar.Cancel();
                 detalhe = "timeout (10s) ao selecionar a aba.";
                 return false;
             }
@@ -204,8 +177,6 @@ namespace OrionAutomator.Engine
                 return false;
             }
 
-            // A janela precisa estar em primeiro plano para o Chromium aceitar a troca
-            // (só restaura se minimizada; maximizada continua maximizada).
             ActivateWindow(windowHandle);
             Thread.Sleep(150);
 
@@ -232,7 +203,6 @@ namespace OrionAutomator.Engine
             var tab = tabItems[tabIndex];
             string nomeAba = SafeGet(() => tab.Current.Name) ?? "?";
 
-            // 1) Tentativa via UI Automation
             try
             {
                 if (tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object patternObj))
@@ -254,13 +224,12 @@ namespace OrionAutomator.Engine
                     }
                 }
             }
-            catch { /* segue para o fallback */ }
+            catch { }
 
             string motivoClique = "";
 
             if (ct.IsCancellationRequested) { detalhe = "cancelado (timeout)."; return false; }
 
-            // 2) Fallback: clique físico no centro da aba
             try
             {
                 var r = tab.Current.BoundingRectangle;
@@ -298,14 +267,13 @@ namespace OrionAutomator.Engine
 
             if (ct.IsCancellationRequested) { detalhe = "cancelado (timeout)."; return false; }
 
-            // 3) Fallback: atalho nativo do navegador Ctrl+1..Ctrl+8
             if (tabIndex < 8)
             {
                 try
                 {
                     ActivateWindow(windowHandle);
                     Thread.Sleep(100);
-                    SendCtrlKey((byte)(0x31 + tabIndex));   // '1'..'8'
+                    SendCtrlKey((byte)(0x31 + tabIndex));
                     Thread.Sleep(300);
 
                     if (IsTabSelected(tab))
@@ -326,10 +294,6 @@ namespace OrionAutomator.Engine
             detalhe = $"nenhum método selecionou a aba {tabIndex} (abas={tabItems.Count}). Clique: {motivoClique}.";
             return false;
         }
-
-        // ------------------------------------------------------------------
-        //  LEITURA DE JANELAS / ABAS
-        // ------------------------------------------------------------------
 
         public static (string Url, string ProcessName, string WindowTitle)? GetActiveBrowserInfo()
         {
@@ -419,7 +383,7 @@ namespace OrionAutomator.Engine
             EnumerarJanelas(hwnd =>
             {
                 if (!IsWindowVisible(hwnd)) return true;
-                if (GetWindow(hwnd, GW_OWNER) != IntPtr.Zero) return true;   // ignora janelas filhas/popups
+                if (GetWindow(hwnd, GW_OWNER) != IntPtr.Zero) return true;
                 if (GetWindowTextLength(hwnd) == 0) return true;
 
                 GetWindowThreadProcessId(hwnd, out uint pid);
@@ -432,7 +396,6 @@ namespace OrionAutomator.Engine
                 catch { return true; }
                 if (root == null) return true;
 
-                // Janela principal de navegador = tem barra de abas (independe da URL)
                 if (FindTabItems(root).Count == 0) return true;
 
                 string url = FindAddressBarValue(root);
@@ -482,17 +445,12 @@ namespace OrionAutomator.Engine
             return results;
         }
 
-        // ------------------------------------------------------------------
-        //  LOCALIZAÇÃO DAS ABAS DO NAVEGADOR (ignora conteúdo da página)
-        // ------------------------------------------------------------------
-
         private static List<AutomationElement> FindTabItems(AutomationElement root)
         {
             var list = new List<AutomationElement>();
 
             try
             {
-                // 1) Container da barra de abas (ControlType.Tab) fora do conteúdo da página.
                 var tabStripCondition = new PropertyCondition(
                     AutomationElement.ControlTypeProperty, ControlType.Tab);
 
@@ -501,9 +459,9 @@ namespace OrionAutomator.Engine
                 AutomationElement? browserStrip = null;
                 foreach (AutomationElement strip in strips)
                 {
-                    if (IsInsideDocument(strip)) continue;   // ignora tabs da página (ex.: chips do YouTube)
+                    if (IsInsideDocument(strip)) continue;
                     browserStrip = strip;
-                    break;                                   // o primeiro fora do Document é a barra do navegador
+                    break;
                 }
 
                 if (browserStrip != null)
@@ -517,7 +475,6 @@ namespace OrionAutomator.Engine
                     if (list.Count > 0) return list;
                 }
 
-                // 2) Fallback (Firefox etc.): TabItems que não estão dentro de um Document
                 var allTabItems = root.FindAll(TreeScope.Descendants,
                     new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem));
 
@@ -533,7 +490,6 @@ namespace OrionAutomator.Engine
             return list;
         }
 
-        /// <summary>True se o elemento está dentro do conteúdo da página web (ControlType.Document).</summary>
         private static bool IsInsideDocument(AutomationElement element)
         {
             try
@@ -631,7 +587,7 @@ namespace OrionAutomator.Engine
                             return value;
                     }
                 }
-                catch { /* elemento sumiu durante a leitura: tenta o proximo */ }
+                catch { }
             }
 
             return "";
