@@ -24,6 +24,7 @@ namespace OrionAutomator.App
         private readonly ServicoCaptura _captura = new();
         private ServicoAgendador? _agendador;
         private bool _sujo;
+        private System.Threading.Timer? _batimento;
 
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_NOACTIVATE = 0x08000000;
@@ -59,6 +60,11 @@ namespace OrionAutomator.App
 
             LigarEventos();
             Registrar($"Iniciado. Verificação de regras a cada {_conta.IntervaloVerificacaoSegundos} s.");
+            _batimento = new System.Threading.Timer(_ =>
+            {
+                using var processo = Process.GetCurrentProcess();
+                Registrar($"Batimento. Memória: {processo.WorkingSet64 / 1048576} MB, threads: {processo.Threads.Count}");
+            }, null, 5000, 5000);
         }
 
         protected override async void OnLoad(EventArgs e)
@@ -347,6 +353,7 @@ namespace OrionAutomator.App
 
         private static void RegistrarFalhasGlobais()
         {
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => Registrar("Processo encerrando (ProcessExit).");
             AppDomain.CurrentDomain.UnhandledException += (_, ev) => Registrar("Exceção não tratada: " + ev.ExceptionObject);
             TaskScheduler.UnobservedTaskException += (_, ev) => Registrar("Task não observada: " + ev.Exception);
             Application.ThreadException += (_, ev) => Registrar("Exceção na interface: " + ev.Exception);
@@ -370,6 +377,7 @@ namespace OrionAutomator.App
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             Registrar("Janela fechada.");
+            _batimento?.Dispose();
             if (_pip) GuardarLimitesPip();
             TemaManager.TemaAlterado -= OnTemaAlterado;
             AgendamentoStore.Instance.Atualizado -= OnAgendamentoAtualizado;

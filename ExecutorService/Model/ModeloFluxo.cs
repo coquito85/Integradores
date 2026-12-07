@@ -13,6 +13,9 @@ namespace ExecutorService.Model
         public string Nome { get; set; } = "Novo fluxo";
         public List<NoFluxo> Nos { get; } = new();
 
+        /// <summary>Observações da importação de um fluxo no formato antigo (JSON): o que não pôde ser convertido 1 para 1. Vazia para arquivos XML.</summary>
+        public List<string> AvisosImportacao { get; } = new();
+
         public NoFluxo? Buscar(string? id) => id == null ? null : Nos.FirstOrDefault(n => n.Id == id);
 
         public int TotalConexoes => Nos.Sum(n => n.Saidas().Count(s => !string.IsNullOrEmpty(s) && Buscar(s) != null));
@@ -32,9 +35,13 @@ namespace ExecutorService.Model
         {
             string texto = File.ReadAllText(caminho);
             if (texto.TrimStart('\uFEFF', ' ', '\t', '\r', '\n').StartsWith("{"))
-                throw new InvalidDataException(
-                    "Este arquivo está no formato JSON do Studio original. O editor novo grava fluxos em XML; " +
-                    "a conversão dos fluxos antigos ainda não foi implementada.");
+            {
+                // Formato JSON do Studio original: converte (imagens incluídas, em base64) e guarda uma cópia do original,
+                // porque salvar no mesmo caminho troca o arquivo para o formato XML.
+                var legado = ImportadorLegado.Importar(texto, caminho);
+                GuardarCopiaLegado(caminho);
+                return legado;
+            }
 
             var raiz = LerXml(texto) ?? throw new InvalidDataException("Arquivo sem elemento raiz.");
 
@@ -47,6 +54,16 @@ namespace ExecutorService.Model
             foreach (var e in raiz.Elements("No"))
                 modelo.Nos.Add(NoDeXml(e, novoId: false));
             return modelo;
+        }
+
+        private static void GuardarCopiaLegado(string caminho)
+        {
+            try
+            {
+                string copia = caminho + ".legado.json";
+                if (!File.Exists(copia)) File.Copy(caminho, copia);
+            }
+            catch { /* pasta somente leitura etc.: a importação continua sem a cópia */ }
         }
 
         // ── Edicao (menu de contexto) ───────────────────────────────────────

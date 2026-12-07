@@ -68,6 +68,7 @@ namespace OrionAutomator.Servicos
             if (!File.Exists(caminho)) throw new PonteException("Arquivo não encontrado:\n" + caminho);
 
             var modelo = ModeloFluxo.Abrir(caminho);
+            ImagensEmbutidas.Restaurar(modelo);   // recria no disco as imagens que faltarem, a partir dos bytes gravados no .uax
             RecentesStore.Adicionar(caminho);
             return Conversor.Fluxo(modelo, caminho);
         }
@@ -96,6 +97,7 @@ namespace OrionAutomator.Servicos
             }
 
             modelo.Salvar(caminho);
+            ImagensEmbutidas.EmbutirNoArquivo(caminho);   // grava os bytes (base64) de cada imagem dentro do .uax
             RecentesStore.Adicionar(caminho);
             return (caminho, modelo.Nome);
         }

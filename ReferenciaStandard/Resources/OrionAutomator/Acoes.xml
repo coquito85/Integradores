@@ -161,7 +161,7 @@
 						 descricao="Pausa entre uma tecla e outra, em milissegundos. 0 = o mais rápido possível."/>
 			<Propriedade nome="quebraLinha" rotulo="Quebra de linha" tipo="lista" opcoes="Shift+Enter|Enter|Espaço|Ignorar" padrao="Shift+Enter" categoria="2 - Ação"
 						 descricao="Como digitar cada quebra de linha do texto. Shift+Enter: nova linha sem enviar (chats). Enter: tecla Enter (editores, células do Excel). Espaço: troca a quebra por um espaço. Ignorar: remove a quebra."/>
-			<Propriedade nome="interpretar" rotulo="Interpretar variáveis (ex: {{i}})" tipo="bool" padrao="False" categoria="2 - Ação"
+			<Propriedade nome="interpretar" rotulo="Interpretar variáveis (ex: {{i}})" tipo="bool" padrao="True" categoria="2 - Ação"
 						 descricao="Troca {{nome}} dentro do Texto pelo valor da variável. Use chave dupla; variável inexistente vira texto vazio."/>
 			<Propriedade nome="formatarNegrito" rotulo="Negrito com **texto**" tipo="bool" padrao="True" categoria="2 - Ação"
 									 descricao="Trechos entre ** ** são digitados em negrito (envia Ctrl+B antes e depois). Só tem efeito em editores com formatação (Gmail, Word, Docs). Desmarque para digitar os asteriscos literalmente."/>
@@ -263,9 +263,11 @@
 						 descricao="Menor número possível."/>
 			<Propriedade nome="max" rotulo="Valor máximo" tipo="int" padrao="100" min="-999999999" max="999999999" categoria="2 - Ação"
 						 descricao="Maior número possível."/>
-			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="numeroAleatorio" categoria="2 - Ação"
-						 descricao="Nome da variável que recebe o número (sem chaves)."/>
-			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+
+			<Propriedade nome="variavel" rotulo="Variável do resultado" tipo="texto" padrao="numeroAleatorio" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe o número sorteado (sem chaves). Para usar em outro card, escreva {{nome}}; no Digitar texto, deixe 'Interpretar variáveis' marcado."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="4 - Execução"
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 

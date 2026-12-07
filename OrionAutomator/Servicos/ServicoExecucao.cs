@@ -36,6 +36,10 @@ namespace OrionAutomator.Servicos
             if (modelo.Nos.Count == 0) throw new PonteException("O fluxo está vazio.");
             if (inicioId != null && modelo.Buscar(inicioId) == null) throw new PonteException("O nó escolhido para iniciar não existe mais no fluxo.");
 
+            // Recria imagens ausentes neste PC (fluxo vindo de outra máquina / pasta apagada). Cobre também o agendador.
+            var (_, falhas) = ImagensEmbutidas.Restaurar(modelo);
+            foreach (var f in falhas) Log?.Invoke("  ⚠ " + f);
+
             // Dispara e segue: o motor trata o proprio erro/cancelamento e avisa pelos eventos.
             _ = _motor.ExecutarAsync(modelo, _catalogo.Para(modelo, tipo), _catalogo.Registro, _autoIt, inicioId);
         }
