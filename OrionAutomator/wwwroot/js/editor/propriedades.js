@@ -1,4 +1,3 @@
-// Painel direito do editor: propriedades do no selecionado, geradas a partir do catalogo (Acoes.xml).
 import { h } from "../util.js";
 import { icone } from "../icones.js";
 import { chamar, emWebView } from "../bridge.js";
@@ -6,17 +5,13 @@ import { abrirPreviaDados } from "./dados-previa.js";
 import { falhou, toast, menu } from "../ui.js";
 import { valor, definirValor, validar, tituloNo, paresCaptura, MAX_DESCRICAO, lerReferencia, montarReferencia, referenciasDe } from "./modelo.js";
 
-// ── Grupos (acordeao) ───────────────────────────────────────────────────────────
-// "1 - Geral" e "Geral" sao a MESMA secao: compara-se pelo nome sem o prefixo numerico e sem acentos.
 const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const baseDe = (cat) => semAcento(cat.replace(/^\s*\d+\s*-\s*/, "").trim());
 const numeroDe = (cat) => { const m = /^\s*(\d+)\s*-/.exec(cat); return m ? parseInt(m[1], 10) : null; };
-// como no NodePropertyAccordion do WinForms: so "Resolucao" nasce recolhida; categorias sem numero (catalogo novo) nascem abertas
 const ABERTAS = new Set(["geral", "acao/posicao", "saida"]);
-const abertos = new Map();   // base -> aberto? (lembra a escolha ao trocar de no)
+const abertos = new Map();
 const estaAberto = (base, numerada) => abertos.get(base) ?? (!numerada || ABERTAS.has(base));
 
-/** Junta as propriedades por secao (mesclando variantes do nome), ordena e poe a Descricao logo apos o Nome do Card. */
 function agrupar(props) {
     const mapa = new Map();
     props.forEach((p, i) => {
@@ -24,7 +19,7 @@ function agrupar(props) {
         const base = baseDe(cat), num = numeroDe(cat);
         let g = mapa.get(base);
         if (!g) mapa.set(base, g = { base, nome: cat, num, ordem: i, props: [] });
-        else if (g.num == null && num != null) { g.nome = cat; g.num = num; }   // prefere o nome numerado ("1 - Geral")
+        else if (g.num == null && num != null) { g.nome = cat; g.num = num; }
         g.props.push(p);
     });
     const grupos = [...mapa.values()];
@@ -36,11 +31,6 @@ function agrupar(props) {
     return grupos.sort((a, b) => (a.num ?? 1000 + a.ordem) - (b.num ?? 1000 + b.ordem));
 }
 
-// ── Campo de IMAGEM (propriedade "imagem" do tipo arquivo, cards Localizar/Clicar/Aguardar/Sumir imagem) ──
-// Captura: window.chrome.webview.hostObjects.orionCaptura.Capturar() (PonteCapturaImagem) → JSON {caminho,largura,altura}|{cancelado}|{erro}.
-// Previa: https://previa.orion/?p=CAMINHO (PreviaImagemWeb.Ligar no ShellForm; exige previa.orion no img-src da CSP).
-// ── Mascaras de digitacao (propriedade "mascara" do Acoes.xml): "data" = dd/MM/aaaa, "hora" = HH:mm ──
-// Se o texto tem "{" (uso de {{variavel}}) a mascara nao mexe, so a validacao final e adiada para a execucao.
 const MASCARAS = {
     data: {
         dica: "dd/mm/aaaa",
@@ -78,9 +68,8 @@ async function capturarImagem(comPonto = false) {
     const ponte = window.chrome?.webview?.hostObjects?.orionCaptura;
     if (!ponte) {
         if (emWebView) throw new Error("A captura de imagem não está registrada no C# (orionCaptura).");
-        return { caminho: "C:\\Capturas\\template_exemplo.png", largura: 120, altura: 40, ...(comPonto ? { deslocX: -30, deslocY: 2 } : {}) };   // navegador/mock
+        return { caminho: "C:\\Capturas\\template_exemplo.png", largura: 120, altura: 40, ...(comPonto ? { deslocX: -30, deslocY: 2 } : {}) };
     }
-    // comPonto: depois do recorte o usuario clica no ponto de referencia (devolve deslocX/deslocY a partir do centro); Esc = so a imagem
     const r = JSON.parse(await (comPonto ? ponte.CapturarComPonto() : ponte.Capturar()));
     if (r.erro) throw new Error(r.erro);
     return r;
@@ -108,7 +97,6 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
 
     let no = null;
 
-    // "habilitarSe": o campo so fica habilitado se ALGUMA das propriedades bool citadas estiver ligada (ex.: datas x "Limitar por periodo")
     const ligado = (def, nome) => {
         const q = def?.propriedades?.find((x) => x.nome.toLowerCase() === nome);
         return String(valor(no, q?.nome ?? nome, q?.padrao ?? "")).toLowerCase() === "true";
@@ -118,7 +106,7 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
 
     function campo(p, def) {
         const hab = habilitada(p, def);
-        const ro = somenteLeitura() || !hab;
+        const ro = somenteLeitura() || !hab || p.somenteLeitura === true || p.nome.toLowerCase() === "titulo";
         const esmaecer = (el) => { if (!hab) el.style.opacity = "0.55"; return el; };
         const mascara = mascaraDe(p);
         const atual = valor(no, p.nome, p.padrao);
@@ -132,7 +120,6 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
         const descrever = () => { rodape.textContent = p.descricao || p.rotulo; };
         let ctl, extra = null, previa = null;
 
-        // valor DINAMICO: aponta para uma propriedade de outro card (resolvida na execucao)
         const ref = p.tipo === "bool" || p.tipo === "lista" ? null : lerReferencia(atual);
         if (ref) {
             const origem = buscarCard?.(ref.id), n = origem && numeroCard?.(ref.id);
@@ -155,7 +142,7 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
                 type: "checkbox", checked: atual.toLowerCase() === "true", disabled: ro,
                 onchange: (e) => {
                     gravar(e.target.checked ? "True" : "False", null);
-                    if (temDependentes(p, def)) { const topo = corpo.scrollTop; mostrar(no); corpo.scrollTop = topo; }   // reavalia os campos que dependem deste
+                    if (temDependentes(p, def)) { const topo = corpo.scrollTop; mostrar(no); corpo.scrollTop = topo; }
                 }
             });
             return esmaecer(h("div", { class: "prop-campo", onmouseenter: descrever },
@@ -196,11 +183,11 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
                 const btnCapturar = h("button", {
                     class: "btn", disabled: ro, title: "Capturar imagem da tela: arraste o retângulo sobre o que será procurado.", onclick: async () => {
                         try {
-                            const comPonto = !!def?.propriedades?.some((x) => x.nome === "deslocX" && x.tipo === "int");   // Clicar em imagem
+                            const comPonto = !!def?.propriedades?.some((x) => x.nome === "deslocX" && x.tipo === "int");
                             const r = await capturarImagem(comPonto);
                             if (!r || r.cancelado) return;
                             aplicar(r.caminho);
-                            if (comPonto) {   // imagem nova: o deslocamento antigo nao vale mais (Esc = clica no centro)
+                            if (comPonto) {
                                 const dx = r.deslocX ?? 0, dy = r.deslocY ?? 0;
                                 definirValor(no, "deslocX", String(dx)); definirValor(no, "deslocY", String(dy));
                                 aoAlterar(no); mostrar(no);
@@ -219,13 +206,12 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
             variavel: ["nome da variável, sem chaves (ex.: cliente)", "Só o nome, sem {{ }}. Para ler o valor em outros cards, escreva {{nome}} nos campos de texto."],
             textovar: ["nome da variável, sem chaves (ex.: nomeCliente)", "Digite só o nome (sem {{ }}). O valor da variável será digitado no lugar do campo Texto."]
         }[p.nome.toLowerCase()];
-        if (dicaVar && ctl.tagName === "INPUT") {   // o motor ja envolve o nome em {{ }}: digitar so o nome
+        if (dicaVar && ctl.tagName === "INPUT") {
             ctl.placeholder = dicaVar[0];
             ctl.title = dicaVar[1];
         }
         checar(ctl);
 
-        // "Descricao do card": limite de 20 caracteres com contador
         let contador = null;
         if (p.nome.toLowerCase() === "descricao") {
             contador = h("span", { class: "contador" }, `${atual.length}/${MAX_DESCRICAO}`);
@@ -241,7 +227,6 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
                 erro)));
     }
 
-    /** "Capturar posicao": o C# minimiza a janela, espera o clique do usuario e devolve {x,y} (ou {cancelado:true}). */
     async function capturar(par) {
         try {
             const r = await chamar("captura.posicao");
@@ -254,7 +239,6 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
         } catch (e) { falhou(e); }
     }
 
-    /** "Posicao de outro card": clique no card de origem e os valores X/Y dele sao copiados para este. */
     async function usarDeOutro(par) {
         const alvoNo = no;
         try {
@@ -262,7 +246,7 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
             if (!r || no !== alvoNo) return;
             const origem = r.no, pares = paresCaptura(catalogo().buscar(origem.acao));
             const nome = tituloNo(catalogo().buscar(origem.acao), origem);
-            const copiar = (p) => {   // VINCULA (nao copia numeros): na execucao o valor vem do card de origem
+            const copiar = (p) => {
                 if (referenciasDe(origem).some((r) => r.id === alvoNo.id)) return toast(`“${nome}” já usa a posição deste card: o vínculo seria circular.`, "aviso");
                 definirValor(alvoNo, par.x, montarReferencia(origem.id, p.x)); definirValor(alvoNo, par.y, montarReferencia(origem.id, p.y));
                 aoAlterar(alvoNo); mostrar(alvoNo);
@@ -270,7 +254,7 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
             };
             if (!pares.length) return toast(`O card “${nome}” não tem posição (X/Y).`, "aviso");
             if (pares.length === 1) return copiar(pares[0]);
-            menu(r.x, r.y, [   // card de origem com mais de uma posicao (ex.: origem e destino): escolhe qual
+            menu(r.x, r.y, [
                 { cabecalho: `Qual posição de “${nome}”?` },
                 ...pares.map((p) => ({ texto: `${rotuloPar(p)}  (X ${valor(origem, p.x)}, Y ${valor(origem, p.y)})`, aoClicar: () => copiar(p) })),
             ]);
@@ -317,7 +301,6 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
         corpo.append(h("div", { class: "prop-cab-no", style: { "--cor": def.cor } },
             h("span", { class: "ic" }, def.icone), h("div", null, h("b", null, tituloNo(def, no)), h("span", null, def.descricao || def.rotulo))));
 
-        // agrupa por secao (mesclando "Geral" e "1 - Geral"); cada secao expande/recolhe e lembra o estado
         for (const g of agrupar(def.propriedades)) {
             const aberto = estaAberto(g.base, g.num != null);
             const cab = h("button", { class: "prop-grupo-cab", type: "button", "aria-expanded": String(aberto) },
@@ -337,7 +320,6 @@ export function criarPropriedades({ catalogo, aoAlterar, somenteLeitura, escolhe
         rodape.textContent = def.descricao || def.rotulo;
     }
 
-    /** "Propriedades" do menu de contexto: leva o foco ao primeiro campo do painel. */
     function focar() {
         corpo.scrollTop = 0;
         corpo.querySelector("input:not([type=checkbox]):not(:disabled), select:not(:disabled), textarea:not(:disabled)")?.focus();

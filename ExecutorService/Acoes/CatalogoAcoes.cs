@@ -23,6 +23,8 @@ namespace ExecutorService.Acoes
         public string Filtro { get; init; } = "Todos os arquivos (*.*)|*.*";
         public bool Obrigatorio { get; init; }
 
+        public bool SomenteLeitura { get; init; }
+
         public string HabilitarSe { get; init; } = "";
 
         public string Mascara { get; init; } = "";
@@ -300,6 +302,7 @@ namespace ExecutorService.Acoes
                 Descricao = p.Texto("descricao") ?? "",
                 Filtro = p.Texto("filtro") ?? "Todos os arquivos (*.*)|*.*",
                 Obrigatorio = p.Bool("obrigatorio") ?? false,
+                SomenteLeitura = p.Bool("somenteLeitura") ?? false,
                 HabilitarSe = p.Texto("habilitarSe") ?? "",
                 Mascara = (p.Texto("mascara") ?? "").Trim().ToLowerInvariant()
             };

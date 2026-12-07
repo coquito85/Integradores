@@ -801,7 +801,7 @@
 		<Acao nome="imgExiste" grupo="Imagem" rotulo="Imagem existe?" icone="❓" executor="imagem.existe"
 			  resumo="{imagem} → {variavel}"
 			  descricao="Verifica se a imagem está na tela e grava True/False na variável. Nunca dá erro por não achar. Com duas saídas ligadas, funciona como If/Else: a 1ª (✓) segue quando a imagem existe e a 2ª (✗) quando não existe. Com uma saída só, o fluxo segue sempre por ela.">
-			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Imagem Existe?" categoria="1 - Geral"
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Imagem Existe?" somenteLeitura="true" categoria="1 - Geral"
 						 descricao="Título mostrado no cartão do fluxo."/>
 			<Propriedade nome="imagem" rotulo="Imagem a verificar (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
 						 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
