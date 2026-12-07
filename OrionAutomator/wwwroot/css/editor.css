@@ -1088,7 +1088,9 @@
         max-width: 420px;
     }
 
-    .canvas .em-dev b { font-size: 20px; }
+    .canvas .em-dev b {
+        font-size: 20px;
+    }
 
     .canvas .em-dev p {
         margin: 2px 0 8px;
@@ -1117,4 +1119,28 @@
     border-radius: 11px;
     color: var(--aviso);
     border: 1px solid color-mix(in srgb, var(--aviso) 45%, transparent);
+}
+
+
+/* Borda do corpo de um laço (For / While / ForEach): fica atrás dos cards e das ligações e não captura o mouse */
+.lacos {
+    pointer-events: none;
+}
+
+.laco-regiao rect {
+    fill: color-mix(in srgb, var(--cor-laco, var(--primaria)) 9%, transparent);
+    stroke: color-mix(in srgb, var(--cor-laco, var(--primaria)) 60%, transparent);
+    stroke-width: 1.5;
+    stroke-dasharray: 7 4;
+}
+
+.laco-rotulo {
+    font: 600 10.5px 'Segoe UI', sans-serif;
+    letter-spacing: .2px;
+    fill: color-mix(in srgb, var(--cor-laco, var(--primaria)) 85%, var(--texto, #000));
+    paint-order: stroke;
+    stroke: color-mix(in srgb, var(--cor-laco, var(--primaria)) 8%, var(--canvas-fundo, transparent));
+    stroke-width: 3px;
+    stroke-linejoin: round;
+    user-select: none;
 }

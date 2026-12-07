@@ -87,7 +87,7 @@ namespace ExecutorService.Controller
         {
             foreach (var p in def.Propriedades)
             {
-                if (!p.Habilitada(n => no.Texto(n))) continue;   // campo desabilitado nao e validado
+                if (!p.Habilitada(n => no.Texto(n))) continue;
                 string motivo = p.Validar(no.Texto(p.Nome));
                 if (motivo.Length > 0) throw new Exception(motivo);
             }
@@ -99,14 +99,15 @@ namespace ExecutorService.Controller
         {
             var ct = c.Ct;
             var visitados = new HashSet<string>();
+            var avisados = new HashSet<string>();
 
             while (atual != null)
             {
                 ct.ThrowIfCancellationRequested();
                 while (_pausado) await Task.Delay(100, ct);
 
-                if (!visitados.Add(atual.Id))
-                    throw new Exception("Ciclo detectado: um nó foi alcançado duas vezes. Para repetir passos use um card de laço (For, While, ForEach).");
+                if (!visitados.Add(atual.Id) && avisados.Add(atual.Id))
+                    Log?.Invoke($"↺ Retorno a '{c.Catalogo.Buscar(atual.AcaoId)?.Rotulo ?? atual.AcaoId}': o fluxo repete este trecho até um Fim, um card sem saída ou Parar. Para repetir um número definido de vezes, use um laço.");
 
                 var def = c.Catalogo.Buscar(atual.AcaoId)
                     ?? throw new Exception($"Ação '{atual.AcaoId}' não existe no catálogo (Acoes.xml).");
@@ -150,10 +151,8 @@ namespace ExecutorService.Controller
                         if (saidas.Count > 2)
                             c.Ctx.Log("  ⚠ Uma condição usa só 2 saídas (✓ Sim e ✗ Não); as outras são ignoradas.");
 
-                        string a = c.Ctx.Resolver(atual.Texto("valorA"));
-                        string b = c.Ctx.Resolver(atual.Texto("valorB"));
-                        bool verdadeiro = AvaliadorCondicao.Avaliar(a, atual.Texto("operador", "igual a"), b);
-                        c.Ctx.Log($"  ❓ '{a}' {atual.Texto("operador", "igual a")} '{b}' → {(verdadeiro ? "VERDADEIRO (✓ Sim)" : "FALSO (✗ Não)")}");
+                        bool verdadeiro = Condicao.Avaliar(atual, c.Ctx);
+                        c.Ctx.Log($"  ➜ '{atual.Titulo(def)}' → {(verdadeiro ? "VERDADEIRO (✓ Sim)" : "FALSO (✗ Não)")}");
 
                         int indice = verdadeiro ? 0 : 1;
                         destino = indice < saidas.Count ? c.Modelo.Buscar(saidas[indice]) : null;
@@ -215,7 +214,6 @@ namespace ExecutorService.Controller
 
                 Log?.Invoke($"▶ {atual.Titulo(def)}");
 
-                // Data e hora com agenda (janela de datas/horários e/ou repetição por intervalo)
                 if (def.Executor.Equals("variavel.datahora", StringComparison.OrdinalIgnoreCase))
                 {
                     AgendaDataHora agenda;
@@ -308,8 +306,6 @@ namespace ExecutorService.Controller
             }
         }
 
-        // ── Data e hora: agenda ─────────────────────────────────────────────
-        /// <summary>Espera a janela abrir. false = o período já acabou e o card repete (nada a executar); sem "Repetir" isso é erro.</summary>
         private async Task<bool> EsperarJanelaAsync(NoFluxo no, AgendaDataHora ag, Corrida c)
         {
             var agora = DateTime.Now;
@@ -343,7 +339,6 @@ namespace ExecutorService.Controller
             }
         }
 
-        /// <summary>A cada intervalo: atualiza a variável e roda a cadeia ligada depois do card, até a janela fechar. Ao terminar, o fluxo acaba aqui.</summary>
         private async Task<bool> ExecutarRepeticaoAsync(NoFluxo no, DefinicaoAcao def, IExecutorAcao executor, AgendaDataHora ag, Corrida c)
         {
             var ct = c.Ct;
@@ -352,7 +347,7 @@ namespace ExecutorService.Controller
             if (proximo == null) ctx.Log("  ℹ Nenhum card ligado depois deste: só a variável será atualizada a cada intervalo.");
 
             int tick = 0;
-            _lacosAbertos++;   // permite "Próximo loop" / "Sair do loop" dentro da repetição
+            _lacosAbertos++;
             try
             {
                 while (true)
@@ -365,7 +360,7 @@ namespace ExecutorService.Controller
 
                     tick++;
                     ctx.Log($"  🕒 Execução #{tick} em {inicio:dd/MM/yyyy HH:mm:ss}");
-                    await ExecutarNoAsync(no, def, executor, ctx, ct);   // grava a variável (formato, deslocamento)
+                    await ExecutarNoAsync(no, def, executor, ctx, ct);
 
                     try { if (proximo != null && await ExecutarCadeiaAsync(proximo, c)) return true; }
                     catch (ProximoLacoSinal) { ctx.Log("  ⏭ Próximo loop"); }

@@ -9,7 +9,6 @@ namespace ExecutorService.Acoes
 {
     public enum TipoPropriedade { Texto, TextoLongo, Int, Numero, Bool, Lista, Arquivo }
 
-    /// <summary>Uma propriedade editavel de uma acao (vem de &lt;Propriedade&gt; no Acoes.xml).</summary>
     public sealed class DefinicaoPropriedade
     {
         public string Nome { get; init; } = "";
@@ -24,13 +23,10 @@ namespace ExecutorService.Acoes
         public string Filtro { get; init; } = "Todos os arquivos (*.*)|*.*";
         public bool Obrigatorio { get; init; }
 
-        /// <summary>Nomes de propriedades bool separados por "|". A propriedade so fica habilitada se ALGUMA delas estiver ligada. Vazio = sempre habilitada.</summary>
         public string HabilitarSe { get; init; } = "";
 
-        /// <summary>"data" (dd/MM/aaaa) ou "hora" (HH:mm): valida o texto digitado. Vazio = sem validacao de formato.</summary>
         public string Mascara { get; init; } = "";
 
-        /// <summary>Diz se o campo esta habilitado, dado o valor atual das outras propriedades do card.</summary>
         public bool Habilitada(Func<string, string> texto)
         {
             if (HabilitarSe.Length == 0) return true;
@@ -39,14 +35,13 @@ namespace ExecutorService.Acoes
             return false;
         }
 
-        /// <summary>Texto vazio = valido. Caso contrario, o motivo da invalidez (usado pelo painel e pelo executor).</summary>
         public string Validar(string? valor)
         {
             valor ??= "";
             if (Obrigatorio && string.IsNullOrWhiteSpace(valor)) return $"'{Rotulo}' é obrigatório.";
             if (valor.Length == 0) return "";
 
-            if (Mascara.Length > 0 && !valor.Contains("{{"))   // {{variavel}} so e conferida na hora de executar
+            if (Mascara.Length > 0 && !valor.Contains("{{"))
             {
                 string v = valor.Trim();
                 if (Mascara == "data" && !DateTime.TryParseExact(v, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
@@ -78,7 +73,6 @@ namespace ExecutorService.Acoes
         }
     }
 
-    /// <summary>Uma acao do catalogo: tudo o que o icone faz, lido do Acoes.xml.</summary>
     public sealed class DefinicaoAcao
     {
         private static readonly Regex Token = new(@"\{([A-Za-z_]\w*)\}", RegexOptions.Compiled);
@@ -96,10 +90,6 @@ namespace ExecutorService.Acoes
         public DefinicaoPropriedade? Propriedade(string nome) =>
             Propriedades.FirstOrDefault(p => string.Equals(p.Nome, nome, StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>
-        /// Pares de campos (X,Y) que o botao "Capturar posicao" sabe preencher. Descoberto pelo NOME das propriedades,
-        /// entao qualquer acao nova do Acoes.xml que use X/Y, DeX/DeY, ParaX/ParaY ou AteX/AteY ganha o botao sozinha.
-        /// </summary>
         public IReadOnlyList<ParCaptura> ParesCaptura
         {
             get
@@ -115,10 +105,8 @@ namespace ExecutorService.Acoes
             }
         }
 
-        /// <summary>Linha de baixo do cartao: a descricao digitada pelo usuario; se vazia, o resumo automatico do Acoes.xml.</summary>
         public string LinhaDescricao(NoFluxo no) => no.Descricao.Length > 0 ? no.Descricao : FormatarResumo(no);
 
-        /// <summary>Troca {Propriedade} pelo valor. Bool verdadeiro vira "Rotulo+", falso vira vazio (ex.: Ctrl+Enter).</summary>
         public string FormatarResumo(NoFluxo no)
         {
             if (string.IsNullOrEmpty(Resumo)) return "";
@@ -133,10 +121,8 @@ namespace ExecutorService.Acoes
         }
     }
 
-    /// <summary>Par de propriedades que o botao de captura preenche com a posicao clicada na tela.</summary>
     public sealed record ParCaptura(string CampoX, string CampoY, string Rotulo);
 
-    /// <summary>Linha do catalogo: um subtitulo (Grupo) ou uma acao.</summary>
     public sealed class ItemCatalogo
     {
         public string? Grupo { get; init; }
@@ -150,32 +136,18 @@ namespace ExecutorService.Acoes
         public List<ItemCatalogo> Itens { get; } = new();
     }
 
-    /// <summary>
-    /// CENTRALIZADOR do catalogo de acoes. Camadas (a ultima vence, mesclando por "nome"):
-    ///   1) Acoes.xml embutido na DLL ReferenciaStandard;
-    ///   2) Config\Acoes.xml ao lado do .exe (opcional; so precisa conter o que muda).
-    /// Recarregue (Carregar de novo) quando o tema mudar: as cores "@Nome" sao resolvidas na carga.
-    ///
-    /// Cada TIPO de fluxo tem o seu catalogo:
-    ///   "assistida"   → Acoes.xml (RPA: mouse, teclado, janela, imagem, OCR, navegador...);
-    ///   "automacaoTI" → AcoesTI.xml (PowerShell, BAT, Bash, Ansible, Jenkins) + blocos neutros do Acoes.xml
-    ///                   (Fluxo, Variavel, Condicoes, Lacos), sem o que depende de mouse/teclado/tela.
-    /// </summary>
     public sealed class CatalogoAcoes
     {
         public const string NomeArquivo = "Acoes";
         public const string NomeArquivoTI = "AcoesTI";
         public const string TipoAssistida = "assistida", TipoAutomacaoTI = "automacaoTI";
 
-        /// <summary>So "automacaoTI". O nome antigo "naoAssistida" era RPA sem usuario na frente: o catalogo dele e deduzido pelas acoes (ServicoCatalogo.Para).</summary>
         public static bool EhAutomacaoTI(string? tipo) =>
             string.Equals(tipo, TipoAutomacaoTI, StringComparison.OrdinalIgnoreCase);
 
-        // categorias do Acoes.xml que fazem sentido sem interface grafica
         private static readonly HashSet<string> CategoriasNeutras = new(StringComparer.OrdinalIgnoreCase)
-            { "Fluxo", "Variável", "Condições", "Laços de Repetição" };
+            { "Fluxo", "Variável", "Variáveis", "Condições", "Laços de Repetição" };
 
-        // acoes dessas categorias que precisam de uma pessoa ou de uma tela
         private static readonly HashSet<string> ExecutoresSomenteRpa = new(StringComparer.OrdinalIgnoreCase)
             { "fluxo.pausaManual", "variavel.posicao" };
 
@@ -202,11 +174,9 @@ namespace ExecutorService.Acoes
             }
             else
             {
-                // 1) categorias proprias da Automacao de TI (aparecem primeiro)
                 Mesclar(dados, FilesRepository.LerEmbutido(NomeArquivoTI), "AcoesTI.xml embutido", erros);
                 Mesclar(dados, FilesRepository.LerExterno(NomeArquivoTI), "Config\\AcoesTI.xml", erros);
 
-                // 2) blocos neutros reaproveitados do Acoes.xml
                 var neutro = new Entid_AcoesDados();
                 Mesclar(neutro, FilesRepository.LerEmbutido(NomeArquivo), "Acoes.xml embutido", erros);
                 Mesclar(neutro, FilesRepository.LerExterno(NomeArquivo), "Config\\Acoes.xml", erros);
@@ -247,7 +217,6 @@ namespace ExecutorService.Acoes
             return cat;
         }
 
-        // ── Conversao XML → definicao ───────────────────────────────────────
         private static DefinicaoAcao Converter(Entid_AcaoDados a, CategoriaAcao cat, UiConfig ui)
         {
             var def = new DefinicaoAcao
@@ -262,7 +231,6 @@ namespace ExecutorService.Acoes
                 Categoria = cat.Nome
             };
 
-            // propriedades comuns a toda acao (sobrescreviveis no XML com o mesmo nome)
             def.Propriedades.Add(new DefinicaoPropriedade
             {
                 Nome = "titulo",
@@ -337,12 +305,10 @@ namespace ExecutorService.Acoes
             };
         }
 
-        // ── Mesclagem de camadas ────────────────────────────────────────────
         private static void Mesclar(Entid_AcoesDados destino, string? xml, string origem, List<string> erros)
         {
             if (string.IsNullOrWhiteSpace(xml))
             {
-                // o embutido e obrigatorio; o externo e opcional (LerExterno devolve null se o arquivo nao existe)
                 if (origem.Contains("embutido")) erros.Add($"{origem}: não encontrado ({FilesRepository.UltimoErro})");
                 return;
             }
@@ -354,7 +320,6 @@ namespace ExecutorService.Acoes
             MesclarDados(destino, novo);
         }
 
-        /// <summary>Junta as categorias de 'novo' em 'destino' (mesma regra de mesclagem por nome).</summary>
         private static void MesclarDados(Entid_AcoesDados destino, Entid_AcoesDados novo)
         {
             foreach (var c in novo.Categorias)
@@ -377,7 +342,7 @@ namespace ExecutorService.Acoes
                     if (ja == null) { existente.Itens.Add(item); continue; }
 
                     ja.Mesclar(item);
-                    foreach (var p in item.Propriedades)   // propriedade existente e substituida; nova e acrescentada
+                    foreach (var p in item.Propriedades)
                     {
                         int idx = ja.Propriedades.FindIndex(x => string.Equals(x.Nome, p.Nome, StringComparison.OrdinalIgnoreCase));
                         if (idx >= 0) ja.Propriedades[idx].Mesclar(p); else ja.Propriedades.Add(p);

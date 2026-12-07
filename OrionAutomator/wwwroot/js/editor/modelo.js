@@ -28,16 +28,22 @@ export function novoNo(def, x, y) {
 // (o antigo "naoAssistida" foi renomeado: arquivos .uax antigos sao migrados em normalizar())
 // Arquivos antigos (.uax sem "tipo") sao tratados como assistidos: e o que eles ja faziam.
 export const TIPOS_FLUXO = [
-    { id: "assistida", rotulo: "Assistida (RPA)", curto: "Assistida", icone: "usuario",
-      descricao: "O usuário acompanha a execução. O Orion assume o mouse e o teclado e o fluxo pode ser interrompido a qualquer momento." },
+    {
+        id: "assistida", rotulo: "Assistida (RPA)", curto: "Assistida", icone: "usuario",
+        descricao: "O usuário acompanha a execução. O Orion assume o mouse e o teclado e o fluxo pode ser interrompido a qualquer momento."
+    },
     // Tipo novo, em construcao (emDesenvolvimento): o editor mostra uma tela "em desenvolvimento" no lugar do canvas/catalogo.
     // Quando for definido, remova emDesenvolvimento e crie o catalogo proprio.
-    { id: "inteligente", rotulo: "Automação inteligente", curto: "Inteligente", icone: "faiscas", emBreve: true, emDesenvolvimento: true,
-      descricao: "Combina a automação tradicional com recursos inteligentes para lidar com variações e decisões durante a execução." },
+    {
+        id: "inteligente", rotulo: "Automação inteligente", curto: "Inteligente", icone: "faiscas", emBreve: true, emDesenvolvimento: true,
+        descricao: "Combina a automação tradicional com recursos inteligentes para lidar com variações e decisões durante a execução."
+    },
     // Habilitada novamente.
     // Arquivos .uax que ja sao desse tipo continuam abrindo normalmente.
-    { id: "automacaoTI", rotulo: "Automação de TI", curto: "Automação de TI", icone: "engrenagem",
-      descricao: "Executa scripts e ferramentas de infraestrutura sem interface: PowerShell, BAT e serviços do Windows. Indicado para rotinas agendadas em segundo plano." },
+    {
+        id: "automacaoTI", rotulo: "Automação de TI", curto: "Automação de TI", icone: "engrenagem",
+        descricao: "Executa scripts e ferramentas de infraestrutura sem interface: PowerShell, BAT e serviços do Windows. Indicado para rotinas agendadas em segundo plano."
+    },
 ];
 export const TECNOLOGIAS_TI = ["PowerShell", "BAT"];
 // Compatibilidade: nome antigo do tipo
@@ -183,6 +189,50 @@ export function organizarVertical(f, cat) {
     ordem.forEach((n, i) => { n.x = 40; n.y = 40 + i * (ALTURA + ESPACO); });
 }
 
+/** Nos do CORPO de um laço: alcançaveis pela 1ª saida (↻), sem passar pelo proprio laço e sem o que vem DEPOIS (2ª saida).
+ *  Seguro com ciclos (cada no e visitado uma vez). */
+export function corpoDoLaco(f, laco) {
+    const alcancar = (ini) => {
+        const vistos = new Set(), pilha = ini ? [ini] : [];
+        while (pilha.length) {
+            const n = pilha.pop();
+            if (n === laco || vistos.has(n.id)) continue;
+            vistos.add(n.id);
+            pilha.push(...destinos(f, n));
+        }
+        return vistos;
+    };
+    const corpo = alcancar(buscar(f, laco.proximos[0]));
+    const depois = alcancar(buscar(f, laco.proximos[1]));
+    return f.nos.filter((n) => corpo.has(n.id) && !depois.has(n.id));
+}
+
+/** Quantas voltas o laço faz, quando da para saber so olhando o card (For com numeros; ForEach com lista escrita no card). null = so em execucao. */
+export function voltasDoLaco(cat, no) {
+    const ex = executor(cat, no);
+    const num = (nome) => { const v = valor(no, nome).trim(); return /^[+-]?\d+(\.\d+)?$/.test(v) ? parseFloat(v) : null; };
+    if (ex === "laco.for") {
+        const de = num("de"), ate = num("ate"), passo = num("passo");
+        if (de == null || ate == null || passo == null || passo === 0) return null;
+        return (passo > 0 ? ate >= de : ate <= de) ? Math.floor((ate - de) / passo) + 1 : 0;
+    }
+    if (ex === "laco.foreach") {
+        if (valor(no, "listaVar").trim()) return null;
+        const lista = valor(no, "lista");
+        if (!lista.trim() || /\{\{/.test(lista)) return null;
+        const sep = valor(no, "separador");
+        const unesc = (t) => t.replace(/\\n/g, "\n").replace(/\\t/g, "\t");
+        const partes = lista.split(
+            sep === "Ponto e vírgula" ? ";" : sep === "Quebra de linha" ? /\r?\n/ : sep === "Barra vertical" ? "|" :
+                sep === "Tabulação" ? "\t" : sep === "Espaço" ? " " : sep === "Personalizado" ? (unesc(valor(no, "separadorTexto")) || ",") : ",");
+        const bool = (n) => valor(no, n, "True").toLowerCase() === "true";
+        let itens = bool("aparar") ? partes.map((t) => t.trim()) : partes;
+        if (bool("ignorarVazios")) itens = itens.filter((t) => t.length);
+        return itens.length;
+    }
+    return null;
+}
+
 /** Regras de ligacao manual (arrastar da porta de saida ate outro no). */
 /** "substituindo": id do destino que esta sendo trocado (mover para outro card) — nao conta como uma saida a mais. */
 export function podeConectar(f, de, para, cat, substituindo = null) {
@@ -194,15 +244,11 @@ export function podeConectar(f, de, para, cat, substituindo = null) {
         return { ok: false, motivo: "Um laço tem só 2 saídas: ↻ repete (1ª) e ➜ depois (2ª). Exclua uma conexão antes de ligar outra." };
     if (ehCondicao(cat, de) && de.proximos.length >= 2 && !substituindo)
         return { ok: false, motivo: "Uma condição tem só 2 saídas: ✓ Sim (1ª) e ✗ Não (2ª). Exclua uma conexão antes de ligar outra." };
-    // ciclo: seguindo a partir de "para" nao pode chegar em "de" (o motor nao suporta lacos)
-    const vistos = new Set(), pilha = [para];
-    while (pilha.length) {
-        const n = pilha.pop();
-        if (n === de) return { ok: false, motivo: "Essa ligação criaria um laço (ainda não suportado)." };
-        if (vistos.has(n.id)) continue;
-        vistos.add(n.id);
-        pilha.push(...destinos(f, n));
-    }
+    // Pode ligar a QUALQUER card (inclusive um que ja tem conexoes ou que fica antes na sequencia: o fluxo volta e repete).
+    // Unica excecao: de dentro do corpo de um laco de volta ao proprio laco. O corpo ja repete sozinho a cada volta; ligar de
+    // volta faria o laco ser aberto de novo dentro de si mesmo.
+    if (ehLaco(cat, para) && corpoDoLaco(f, para).some((n) => n === de))
+        return { ok: false, motivo: "Não ligue o corpo de volta ao próprio laço: o corpo (↻) já se repete sozinho a cada volta. Para sair antes, use 'Sair do loop'." };
     return { ok: true };
 }
 

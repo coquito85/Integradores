@@ -64,6 +64,7 @@ namespace ExecutorService.Executores
             .Registrar(new FluxoBasicoExecutor())
             .Registrar(new LacoExecutor())
             .Registrar(new VariavelExecutor())
+            .Registrar(new ListaExecutor())
             .Registrar(new DataHoraExecutor())
             .Registrar(new VisaoExecutor())
             .Registrar(new NavegadorExecutor())

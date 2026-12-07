@@ -3,7 +3,7 @@ import { limitar } from "../util.js";
 import {
     LARGURA as W, ALTURA as H, GRADE, buscar, novoNo, conectarAoFim, excluir, organizarVertical,
     podeConectar, conectar, religarDestino, removerConexao, moverOrdem, destinos, numerarNos, tituloNo, resumoNo, descricaoNo, referenciasDe, remapearReferencias, ehInicio, ehFim, ehIgnorado, temPausa,
-    alternarIgnorado, alternarPausa, ehLaco, ehCondicao, ramoDe
+    alternarIgnorado, alternarPausa, ehLaco, ehCondicao, ramoDe, corpoDoLaco, voltasDoLaco
 } from "./modelo.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -84,11 +84,12 @@ export class Canvas {
             svg("clipPath", { id: "clip-no" }, svg("rect", { width: W, height: H, rx: 7 })));
         this.fina = svg("rect", { width: "100%", height: "100%", fill: "url(#g-fina)" });
         this.forte = svg("rect", { width: "100%", height: "100%", fill: "url(#g-forte)" });
+        this.gLacos = svg("g", { class: "lacos" });   // bordas dos corpos de laço: atrás de tudo
         this.gArestas = svg("g");
         this.gNos = svg("g");
         this.gOrdem = svg("g");   // bolinhas de ordem das conexoes: acima dos cartoes
         this.temp = svg("path", { class: "aresta-temp", d: "" });
-        this.mundo = svg("g", {}, this.gArestas, this.gNos, this.gOrdem, this.temp);
+        this.mundo = svg("g", {}, this.gLacos, this.gArestas, this.gNos, this.gOrdem, this.temp);
         this.svg.append(this.defs, this.fina, this.forte, this.mundo);
 
         host.tabIndex = 0;
@@ -469,7 +470,7 @@ export class Canvas {
     // ── Desenho ───────────────────────────────────────────────────────────────────
     render() {
         const f = this.o.fluxo(), cat = this.o.catalogo();
-        this.gNos.replaceChildren(); this.gArestas.replaceChildren(); this.gOrdem.replaceChildren();
+        this.gNos.replaceChildren(); this.gArestas.replaceChildren(); this.gOrdem.replaceChildren(); this.gLacos.replaceChildren();
         if (!f) return;
         if (this.sel && !buscar(f, this.sel)) this.sel = null;
         for (const id of [...this.multi]) if (!buscar(f, id)) this.multi.delete(id);
@@ -482,6 +483,7 @@ export class Canvas {
         const velho = this.gNos.querySelector(`.no[data-id="${no.id}"]`);
         if (!velho) return;
         velho.replaceWith(this.#desenharNo(no, this.o.catalogo()));
+        this.#desenharLacos();   // "×N repetições" depende das propriedades do laço
     }
 
     #desenharNo(no, cat) {
@@ -583,10 +585,46 @@ export class Canvas {
         };
     }
 
+    /** Borda tracejada em volta de cada laço + os cards do corpo (↻), com "corpo do laço" e "×N repetições". Segue os cards ao arrastar. */
+    #desenharLacos() {
+        const f = this.o.fluxo(), cat = this.o.catalogo();
+        this.gLacos.replaceChildren();
+        if (!f) return;
+        const lacos = f.nos.filter((n) => ehLaco(cat, n)).map((l) => ({ l, corpo: corpoDoLaco(f, l) })).filter((x) => x.corpo.length);
+        // laços dentro de laços: o de fora fica mais folgado para a borda do de dentro caber (e é desenhado primeiro, por baixo)
+        const altura = new Map();
+        const nivel = (x, visitando = new Set()) => {
+            if (altura.has(x.l.id)) return altura.get(x.l.id);
+            if (visitando.has(x.l.id)) return 0;
+            visitando.add(x.l.id);
+            const h = 1 + Math.max(0, ...lacos.filter((y) => y !== x && x.corpo.includes(y.l)).map((y) => nivel(y, visitando)));
+            visitando.delete(x.l.id);
+            altura.set(x.l.id, h);
+            return h;
+        };
+        lacos.sort((a, b) => nivel(b) - nivel(a));
+        for (const x of lacos) {
+            const def = cat.buscar(x.l.acao), cor = def?.cor ?? "var(--primaria)";
+            const nos = [x.l, ...x.corpo], pad = 18 + 12 * (nivel(x) - 1), topo = 20;
+            const x0 = Math.min(...nos.map((n) => n.x)) - pad, y0 = Math.min(...nos.map((n) => n.y)) - pad - topo;
+            const x1 = Math.max(...nos.map((n) => n.x + W)) + pad, y1 = Math.max(...nos.map((n) => n.y + H)) + pad;
+            const voltas = voltasDoLaco(cat, x.l);
+            const g = svg("g", { class: "laco-regiao", style: `--cor-laco:${cor}`, "data-laco": x.l.id },
+                svg("rect", { x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 10 }),
+                svg("text", { class: "laco-rotulo", x: x0 + 10, y: y0 + 14 }, "↻ corpo do laço"));
+            if (voltas != null) {
+                const t = `×${voltas} ${voltas === 1 ? "repetição" : "repetições"}`;
+                g.append(svg("text", { class: "laco-rotulo", x: x1 - 10, y: y0 + 14, "text-anchor": "end" }, t));
+            }
+            this.gLacos.append(g);
+        }
+    }
+
     /** Uma curva por saida. Com 2+ saidas cada uma ganha cor e a bolinha com a ordem de execucao (1, 2, 3…). */
     #desenharArestas() {
         const f = this.o.fluxo(), cat = this.o.catalogo(), selos = [];
         this.gArestas.replaceChildren(); this.gOrdem.replaceChildren();
+        this.#desenharLacos();
         for (const de of f.nos) {
             const ramo = ramoDe(cat, de);   // laço (↻ corpo / ➜ depois) ou condição (✓ Sim / ✗ Não): o selo aparece mesmo com uma só ligação
             const varias = !!ramo || de.proximos.length > 1;
