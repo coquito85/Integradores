@@ -24,6 +24,9 @@ namespace OrionAutomator.App
         private ServicoAgendador? _agendador;
         private bool _sujo;
         private System.Threading.Timer? _batimento;
+        private volatile string _ultimoLog = "";                 // ultima linha do log de execucao (vai no batimento)
+        private readonly long _inicioApp = Environment.TickCount64;
+        private bool _reiniciarAoTerminar;
 
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_NOACTIVATE = 0x08000000;
@@ -33,6 +36,9 @@ namespace OrionAutomator.App
 
         [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
         private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetGuiResources(IntPtr hProcess, uint uiFlags);   // 0 = objetos GDI, 1 = objetos USER
 
         private volatile bool _pip;
         private Rectangle _limitesAntesPip;
@@ -59,11 +65,7 @@ namespace OrionAutomator.App
 
             LigarEventos();
             Registrar($"Iniciado. Verificação de regras a cada {_conta.IntervaloVerificacaoSegundos} s.");
-            _batimento = new System.Threading.Timer(_ =>
-            {
-                using var processo = Process.GetCurrentProcess();
-                Registrar($"Batimento. Memória: {processo.WorkingSet64 / 1048576} MB, threads: {processo.Threads.Count}");
-            }, null, 5000, 5000);
+            _batimento = new System.Threading.Timer(_ => Batimento(), null, 5000, 15000);
         }
 
         protected override async void OnLoad(EventArgs e)
@@ -83,7 +85,14 @@ namespace OrionAutomator.App
             string dados = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "WebView2");
             Directory.CreateDirectory(dados);
 
-            var ambiente = await CoreWebView2Environment.CreateAsync(null, dados);
+            // O diagnostico.log mostrou "GpuProcessExited / Crashed" repetidas vezes nesta maquina. O WebView2 costuma se
+            // recuperar sozinho, mas a GPU instavel e o suspeito mais forte de queda da interface. A interface e simples
+            // (HTML/CSS), entao renderizar por software nao faz diferenca visivel. Para religar: ORION_WEBVIEW_GPU=1.
+            var opcoes = new CoreWebView2EnvironmentOptions();
+            if (Environment.GetEnvironmentVariable("ORION_WEBVIEW_GPU") != "1")
+                opcoes.AdditionalBrowserArguments = "--disable-gpu";
+
+            var ambiente = await CoreWebView2Environment.CreateAsync(null, dados, opcoes);
             await _web.EnsureCoreWebView2Async(ambiente);
             var core = _web.CoreWebView2;
 
@@ -114,7 +123,11 @@ namespace OrionAutomator.App
             core.NewWindowRequested += (_, ev) => { ev.Handled = true; AbrirExterno(ev.Uri); };
             core.PermissionRequested += (_, ev) => ev.State = CoreWebView2PermissionState.Deny;
             core.WindowCloseRequested += (_, _) => { Registrar("A interface (JavaScript) pediu para fechar a janela."); Close(); };
-            core.ProcessFailed += (_, ev) => Registrar($"WebView2 falhou: tipo={ev.ProcessFailedKind}, motivo={ev.Reason}, código={ev.ExitCode}");
+            core.ProcessFailed += (_, ev) =>
+            {
+                Registrar($"WebView2 falhou: tipo={ev.ProcessFailedKind}, motivo={ev.Reason}, código={ev.ExitCode}");
+                TratarFalhaWebView(ev.ProcessFailedKind);
+            };
 
             _ponte.Conectar(core);
             Canais.Registrar(new ContextoCanais
@@ -179,10 +192,23 @@ namespace OrionAutomator.App
             AgendamentoStore.Instance.Atualizado += OnAgendamentoAtualizado;
 
             _tmrRegras.Interval = _conta.IntervaloVerificacaoSegundos * 1000;
-            _tmrRegras.Tick += (_, _) => { RegistrarRegras(); _ponte.Emitir("regras.alteradas", _conta.Estado()); };
+            _tmrRegras.Tick += (_, _) =>
+            {
+                try { RegistrarRegras(); _ponte.Emitir("regras.alteradas", _conta.Estado()); }
+                catch (Exception ex) { Registrar("Tick das regras falhou: " + ex); }
+            };
             _tmrRegras.Start();
 
             _execucao.Log += EmitirLog;
+            _execucao.Diagnostico += m => Registrar("Execução: " + m);
+            _execucao.EstadoMudou += () =>
+            {
+                if (_reiniciarAoTerminar && !_execucao.EmExecucao && !IsDisposed)
+                {
+                    _reiniciarAoTerminar = false;
+                    BeginInvoke(new Action(() => { Registrar("Reiniciando o aplicativo (WebView2 havia caído)."); Application.Restart(); }));
+                }
+            };
             _execucao.NoAlterado += n => _ponte.Emitir("execucao.no", new { id = n.Id, estado = n.Estado.ToString().ToLowerInvariant() });
             _execucao.EstadoMudou += () => _ponte.Emitir("execucao.estado", new { emExecucao = _execucao.EmExecucao, pausado = _execucao.Pausado });
             _execucao.EstadoMudou += () => { if (_pip && !_execucao.EmExecucao) ModoPip(false); };
@@ -329,11 +355,20 @@ namespace OrionAutomator.App
         // Envia a linha para a interface e grava no arquivo de log (logs\execucao-AAAA-MM-DD.log)
         private void EmitirLog(string m)
         {
-            ArquivoLogExecucao.Gravar(m);
-            _ponte.Emitir("execucao.log", new { mensagem = m, hora = DateTime.Now.ToString("HH:mm:ss") });
+            _ultimoLog = m;
+            try { ArquivoLogExecucao.Gravar(m); }
+            catch (Exception ex) { Registrar("ArquivoLogExecucao falhou: " + ex.Message); }
+
+            try { _ponte.Emitir("execucao.log", new { mensagem = m, hora = DateTime.Now.ToString("HH:mm:ss") }); }
+            catch (Exception ex) { Registrar("Emitir(execucao.log) falhou: " + ex.Message); }
         }
 
         private static readonly object _travaLog = new();
+
+        // Existe enquanto o app esta aberto e e apagada no fechamento normal. Se ela ainda existir na proxima
+        // abertura, a sessao anterior morreu sem passar por FormClosed (crash nativo, kill, "Parar depuracao"...).
+        private static readonly string ArquivoSessao =
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "sessao.ativa");
 
         private static readonly string ArquivoLog =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "diagnostico.log");
@@ -345,10 +380,70 @@ namespace OrionAutomator.App
                 lock (_travaLog)
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(ArquivoLog)!);
+
+                    var info = new FileInfo(ArquivoLog);
+                    if (info.Exists && info.Length > 5_000_000) File.Move(ArquivoLog, ArquivoLog + ".old", true);
+
                     File.AppendAllText(ArquivoLog, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {mensagem}{Environment.NewLine}");
                 }
             }
             catch { }
+        }
+
+        private void Batimento()
+        {
+            try
+            {
+                using var p = Process.GetCurrentProcess();
+                string ultimo = _ultimoLog.Replace('\r', ' ').Replace('\n', ' ');
+                if (ultimo.Length > 100) ultimo = ultimo[..100];
+
+                Registrar($"Batimento. Privada: {p.PrivateMemorySize64 >> 20} MB, GC: {GC.GetTotalMemory(false) >> 20} MB, " +
+                          $"handles: {p.HandleCount}, GDI: {GetGuiResources(p.Handle, 0)}, USER: {GetGuiResources(p.Handle, 1)}, " +
+                          $"threads: {p.Threads.Count}, executando: {_execucao.EmExecucao}, último: {ultimo}");
+            }
+            catch (Exception ex) { Registrar("Batimento falhou: " + ex.Message); }   // callback de Timer: nunca pode lancar
+        }
+
+        /// <summary>Executa na thread da UI e espera terminar. Excecoes voltam para quem chamou.</summary>
+        private Task NaUiAsync(Action acao)
+        {
+            if (!InvokeRequired) { acao(); return Task.CompletedTask; }
+
+            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            BeginInvoke(new Action(() =>
+            {
+                try { acao(); tcs.SetResult(); }
+                catch (Exception ex) { tcs.SetException(ex); }
+            }));
+            return tcs.Task;
+        }
+
+        private void TratarFalhaWebView(CoreWebView2ProcessFailedKind tipo)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke(new Action(() => TratarFalhaWebView(tipo))); return; }
+
+            try
+            {
+                switch (tipo)
+                {
+                    case CoreWebView2ProcessFailedKind.RenderProcessExited:
+                    case CoreWebView2ProcessFailedKind.RenderProcessUnresponsive:
+                        Registrar("Recarregando a interface após falha do renderizador.");
+                        _web.CoreWebView2?.Reload();
+                        break;
+
+                    case CoreWebView2ProcessFailedKind.BrowserProcessExited:
+                        // O controle fica inutilizavel. Reinicia o app, mas nunca no meio de uma execucao e
+                        // nunca em loop (so se ja estava de pe ha mais de 1 minuto).
+                        if (Environment.TickCount64 - _inicioApp < 60_000) { Registrar("WebView2 caiu logo na abertura; não reiniciando."); break; }
+                        if (_execucao.EmExecucao) { Registrar("WebView2 caiu durante uma execução; reinicia ao terminar."); _reiniciarAoTerminar = true; }
+                        else { Registrar("WebView2 caiu; reiniciando o aplicativo."); Application.Restart(); }
+                        break;
+                }
+            }
+            catch (Exception ex) { Registrar("TratarFalhaWebView: " + ex); }
         }
 
         private void RegistrarRegras()
@@ -359,6 +454,15 @@ namespace OrionAutomator.App
 
         private static void RegistrarFalhasGlobais()
         {
+            try
+            {
+                if (File.Exists(ArquivoSessao))
+                    Registrar("⚠ A sessão anterior NÃO terminou normalmente (crash, processo encerrado à força ou depurador parado).");
+                Directory.CreateDirectory(Path.GetDirectoryName(ArquivoSessao)!);
+                File.WriteAllText(ArquivoSessao, DateTime.Now.ToString("o"));
+            }
+            catch { }
+
             AppDomain.CurrentDomain.ProcessExit += (_, _) => Registrar("Processo encerrando (ProcessExit).");
             AppDomain.CurrentDomain.UnhandledException += (_, ev) => Registrar("Exceção não tratada: " + ev.ExceptionObject);
             TaskScheduler.UnobservedTaskException += (_, ev) => Registrar("Task não observada: " + ev.Exception);
@@ -383,6 +487,7 @@ namespace OrionAutomator.App
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             Registrar("Janela fechada.");
+            try { File.Delete(ArquivoSessao); } catch { }
             _batimento?.Dispose();
             if (_pip) GuardarLimitesPip();
             TemaManager.TemaAlterado -= OnTemaAlterado;
@@ -432,19 +537,24 @@ namespace OrionAutomator.App
             _execucao.NoAlterado += OnNo;
             _execucao.Log += OnLog;
 
-            var estadoAnterior = WindowState;
+            var estadoAnterior = FormWindowState.Normal;
             bool minimizou = false;
             try
             {
                 Log($"▶ [Agendador] iniciando \"{nome}\"");
 
-                if (MinimizarDuranteAgendada && !_pip && WindowState != FormWindowState.Minimized)
+                // O agendador pode chamar daqui de uma thread do pool; janela e motor de execucao pertencem a thread da UI.
+                await NaUiAsync(() =>
                 {
-                    WindowState = FormWindowState.Minimized;
-                    minimizou = true;
-                }
+                    estadoAnterior = WindowState;
+                    if (MinimizarDuranteAgendada && !_pip && WindowState != FormWindowState.Minimized)
+                    {
+                        WindowState = FormWindowState.Minimized;
+                        minimizou = true;
+                    }
 
-                _execucao.Iniciar(modelo);
+                    _execucao.Iniciar(modelo);
+                });
 
                 var sw = Stopwatch.StartNew();
                 while (!terminou.Task.IsCompleted)
@@ -469,7 +579,11 @@ namespace OrionAutomator.App
                 _execucao.EstadoMudou -= OnEstado;
                 _execucao.NoAlterado -= OnNo;
                 _execucao.Log -= OnLog;
-                if (minimizou && !IsDisposed) { WindowState = estadoAnterior; Activate(); }
+                if (minimizou && !IsDisposed)
+                {
+                    try { await NaUiAsync(() => { WindowState = estadoAnterior; Activate(); }); }
+                    catch (Exception ex) { Registrar("Restaurar janela após agendada: " + ex.Message); }
+                }
             }
         }
     }

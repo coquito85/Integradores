@@ -104,6 +104,30 @@ namespace OrionAutomator.Engine
 
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
+        /// <summary>
+        /// Enumera as janelas de topo. Uma excecao que escapa de um callback chamado pelo codigo nativo (EnumWindows)
+        /// nao pode ser capturada por ninguem acima e derruba o processo; por isso tudo e engolido aqui.
+        /// (UI Automation lanca ElementNotAvailableException com frequencia quando uma aba muda durante a leitura.)
+        /// </summary>
+        private static void EnumerarJanelas(Func<IntPtr, bool> visitar)
+        {
+            EnumWindows((hwnd, _) =>
+            {
+                try { return visitar(hwnd); }
+                catch { return true; }
+            }, IntPtr.Zero);
+        }
+
+        private static string? NomeProcesso(uint pid)
+        {
+            try
+            {
+                using var p = Process.GetProcessById((int)pid);
+                return p.ProcessName.ToLowerInvariant();
+            }
+            catch { return null; }
+        }
+
         private static readonly string[] KnownBrowserProcesses =
         {
             "chrome", "msedge", "brave", "firefox", "opera", "vivaldi", "iexplore"
@@ -130,10 +154,11 @@ namespace OrionAutomator.Engine
         {
             bool ok = false;
             string info = "";
+            var cancelar = new CancellationTokenSource();
 
             var thread = new Thread(() =>
             {
-                try { ok = SelectTabCore(windowHandle, tabIndex, out info); }
+                try { ok = SelectTabCore(windowHandle, tabIndex, out info, cancelar.Token); }
                 catch (Exception ex) { ok = false; info = $"exceção: {ex.Message}"; }
             });
             thread.SetApartmentState(ApartmentState.STA);
@@ -142,6 +167,7 @@ namespace OrionAutomator.Engine
 
             if (!thread.Join(TimeSpan.FromSeconds(10)))
             {
+                cancelar.Cancel();   // a thread abandonada nao pode mais mexer no mouse/teclado
                 detalhe = "timeout (10s) ao selecionar a aba.";
                 return false;
             }
@@ -170,7 +196,7 @@ namespace OrionAutomator.Engine
             keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
         }
 
-        private static bool SelectTabCore(IntPtr windowHandle, int tabIndex, out string detalhe)
+        private static bool SelectTabCore(IntPtr windowHandle, int tabIndex, out string detalhe, CancellationToken ct)
         {
             if (windowHandle == IntPtr.Zero)
             {
@@ -232,6 +258,8 @@ namespace OrionAutomator.Engine
 
             string motivoClique = "";
 
+            if (ct.IsCancellationRequested) { detalhe = "cancelado (timeout)."; return false; }
+
             // 2) Fallback: clique físico no centro da aba
             try
             {
@@ -267,6 +295,8 @@ namespace OrionAutomator.Engine
             {
                 motivoClique = $"clique físico falhou: {ex.Message}";
             }
+
+            if (ct.IsCancellationRequested) { detalhe = "cancelado (timeout)."; return false; }
 
             // 3) Fallback: atalho nativo do navegador Ctrl+1..Ctrl+8
             if (tabIndex < 8)
@@ -320,13 +350,8 @@ namespace OrionAutomator.Engine
 
             GetWindowThreadProcessId(hwnd, out uint pid);
 
-            Process proc;
-            try { proc = Process.GetProcessById((int)pid); }
-            catch { return results; }
-
-            string processName = proc.ProcessName.ToLowerInvariant();
-
-            if (!KnownBrowserProcesses.Contains(processName))
+            string? processName = NomeProcesso(pid);
+            if (processName == null || !KnownBrowserProcesses.Contains(processName))
                 return results;
 
             AutomationElement? root;
@@ -371,7 +396,7 @@ namespace OrionAutomator.Engine
             var results = new List<BrowserWindowInfo>();
             var seenHandles = new HashSet<IntPtr>();
 
-            EnumWindows((hwnd, _) =>
+            EnumerarJanelas(hwnd =>
             {
                 if (!IsWindowVisible(hwnd)) return true;
                 if (GetWindowTextLength(hwnd) == 0) return true;
@@ -382,7 +407,7 @@ namespace OrionAutomator.Engine
                     results.Add(info);
 
                 return true;
-            }, IntPtr.Zero);
+            });
 
             return results;
         }
@@ -391,7 +416,7 @@ namespace OrionAutomator.Engine
         {
             var results = new List<BrowserWindowInfo>();
 
-            EnumWindows((hwnd, _) =>
+            EnumerarJanelas(hwnd =>
             {
                 if (!IsWindowVisible(hwnd)) return true;
                 if (GetWindow(hwnd, GW_OWNER) != IntPtr.Zero) return true;   // ignora janelas filhas/popups
@@ -399,12 +424,8 @@ namespace OrionAutomator.Engine
 
                 GetWindowThreadProcessId(hwnd, out uint pid);
 
-                Process proc;
-                try { proc = Process.GetProcessById((int)pid); }
-                catch { return true; }
-
-                string procName = proc.ProcessName.ToLowerInvariant();
-                if (!KnownBrowserProcesses.Contains(procName)) return true;
+                string? procName = NomeProcesso(pid);
+                if (procName == null || !KnownBrowserProcesses.Contains(procName)) return true;
 
                 AutomationElement? root;
                 try { root = AutomationElement.FromHandle(hwnd); }
@@ -421,7 +442,7 @@ namespace OrionAutomator.Engine
 
                 results.Add(new BrowserWindowInfo((url ?? "").Trim(), procName, sb.ToString(), hwnd));
                 return true;
-            }, IntPtr.Zero);
+            });
 
             return results.OrderBy(w => w.Handle.ToInt64()).ToList();
         }
@@ -556,12 +577,8 @@ namespace OrionAutomator.Engine
         {
             GetWindowThreadProcessId(hwnd, out uint pid);
 
-            Process proc;
-            try { proc = Process.GetProcessById((int)pid); }
-            catch { return null; }
-
-            string procName = proc.ProcessName.ToLowerInvariant();
-            if (!KnownBrowserProcesses.Contains(procName))
+            string? procName = NomeProcesso(pid);
+            if (procName == null || !KnownBrowserProcesses.Contains(procName))
                 return null;
 
             AutomationElement? root;
@@ -605,12 +622,16 @@ namespace OrionAutomator.Engine
 
                 if (!looksLikeAddressBar) continue;
 
-                if (el.TryGetCurrentPattern(ValuePattern.Pattern, out object patternObj))
+                try
                 {
-                    var value = ((ValuePattern)patternObj).Current.Value;
-                    if (!string.IsNullOrWhiteSpace(value))
-                        return value;
+                    if (el.TryGetCurrentPattern(ValuePattern.Pattern, out object patternObj))
+                    {
+                        var value = ((ValuePattern)patternObj).Current.Value;
+                        if (!string.IsNullOrWhiteSpace(value))
+                            return value;
+                    }
                 }
+                catch { /* elemento sumiu durante a leitura: tenta o proximo */ }
             }
 
             return "";

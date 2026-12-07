@@ -1,173 +1,61 @@
+using ExecutorService.Acoes;
+using ExecutorService.Controller;
 using ExecutorService.Model;
 using OrionAutomator.Ponte;
-using System.Globalization;
-using System.IO;
+
 
 namespace OrionAutomator.Servicos
 {
-    public sealed class ServicoFluxos
+
+    public sealed class ServicoExecucao : IDisposable
     {
-        private const string FiltroFluxos = "Fluxos (*.uax;*.json)|*.uax;*.json|Todos (*.*)|*.*";
-        private const string FiltroSalvar = "Fluxo Orion (*.uax)|*.uax";
+        private readonly FluxoController _motor = new();
+        private readonly AutoItController _autoIt = new();
+        private readonly ServicoCatalogo _catalogo;
 
-        private static readonly string[] IntencoesAbrir = { "AbrirRecente", "AbrirNoEditor", "AbrirArquivo", "Pip" };
-        private readonly ServicoConta _conta;
-        private readonly IWin32Window _dono;
+        public event Action<string>? Log;
+        public event Action<NoFluxo>? NoAlterado;
+        public event Action? EstadoMudou;
+        public event Action<string>? Diagnostico;
 
-        public ServicoFluxos(ServicoConta conta, IWin32Window dono) { _conta = conta; _dono = dono; }
-
-        public List<RecenteDto> Recentes()
+        public ServicoExecucao(ServicoCatalogo catalogo)
         {
-            var agendas = AgendamentoStore.Instance.Snapshot();
-
-            // mais recentemente usado primeiro (aberto, salvo ou executado pelo agendador)
-            return RecentesStore.Ler()
-                .OrderByDescending(p => UsoRecenteStore.Obter(p))
-                .ThenBy(p => p, StringComparer.OrdinalIgnoreCase)
-                .Select(p => new RecenteDto(
-                    p,
-                    Path.GetFileNameWithoutExtension(p),
-                    Path.GetDirectoryName(p) ?? "",
-                    File.Exists(p),
-                    Conversor.Agenda(agendas.TryGetValue(p, out var s) ? s : null)))
-                .ToList();
+            _catalogo = catalogo;
+            _motor.Log += m => Log?.Invoke(m);
+            _motor.NoAlterado += n => NoAlterado?.Invoke(n);
+            _motor.EstadoMudou += () => EstadoMudou?.Invoke();
+            _motor.Diagnostico += m => Diagnostico?.Invoke(m);
         }
 
-        public void Remover(string caminho)
+        public bool EmExecucao => _motor.EmExecucao;
+        public bool Pausado => _motor.Pausado;
+
+        /// <param name="inicioId">Null = desde o "Início". Informado = "Executar a partir daqui".</param>
+        /// <param name="tipo">Tipo do fluxo ("assistida" / "automacaoTI"). Null (ex.: agendador) = deduzido pelas acoes do fluxo.</param>
+        public void Iniciar(ModeloFluxo modelo, string? inicioId = null, string? tipo = null)
         {
-            _conta.Exigir("Remover");
-            var lista = RecentesStore.Ler();
-            lista.RemoveAll(p => string.Equals(p, caminho, StringComparison.OrdinalIgnoreCase));
-            RecentesStore.Gravar(lista);
-            UsoRecenteStore.Esquecer(caminho);
+            if (_motor.EmExecucao) throw new PonteException("Já existe uma execução em andamento.");
+            if (modelo.Nos.Count == 0) throw new PonteException("O fluxo está vazio.");
+            if (inicioId != null && modelo.Buscar(inicioId) == null) throw new PonteException("O nó escolhido para iniciar não existe mais no fluxo.");
+
+            // Recria imagens ausentes neste PC (fluxo vindo de outra máquina / pasta apagada). Cobre também o agendador.
+            var (_, falhas) = ImagensEmbutidas.Restaurar(modelo);
+            foreach (var f in falhas) Log?.Invoke("  ⚠ " + f);
+
+            // Dispara e segue: o motor trata o proprio erro/cancelamento e avisa pelos eventos.
+            var tarefa = _motor.ExecutarAsync(modelo, _catalogo.Para(modelo, tipo), _catalogo.Registro, _autoIt, inicioId);
+            _ = tarefa.ContinueWith(t => Diagnostico?.Invoke("ExecutarAsync terminou com falha: " + t.Exception),
+                                    TaskContinuationOptions.OnlyOnFaulted);
         }
 
-        public string? EscolherFluxo()
+        public void Pausar() => _motor.Pausar();
+        public void Retomar() => _motor.Retomar();
+        public void Parar() => _motor.Parar();
+
+        public void Dispose()
         {
-            _conta.Exigir("AbrirArquivo");
-            using var dlg = new OpenFileDialog { Title = "Abrir fluxo", Filter = FiltroFluxos };
-            return dlg.ShowDialog(_dono) == DialogResult.OK ? dlg.FileName : null;
-        }
-
-        public string? EscolherArquivo(string? titulo, string? filtro)
-        {
-            using var dlg = new OpenFileDialog
-            {
-                Title = string.IsNullOrWhiteSpace(titulo) ? "Escolher arquivo" : titulo,
-                Filter = FiltroValido(filtro) ? filtro! : "Todos os arquivos (*.*)|*.*"
-            };
-            return dlg.ShowDialog(_dono) == DialogResult.OK ? dlg.FileName : null;
-        }
-
-        private static bool FiltroValido(string? f) =>
-            !string.IsNullOrWhiteSpace(f) && f.Split('|').Length % 2 == 0;
-
-        public FluxoDto Abrir(string caminho, string intencao)
-        {
-            if (!IntencoesAbrir.Contains(intencao)) throw new PonteException("Ação de abertura inválida.");
-            _conta.Exigir(intencao);
-
-            if (!File.Exists(caminho)) throw new PonteException("Arquivo não encontrado:\n" + caminho);
-
-            var modelo = ModeloFluxo.Abrir(caminho);
-            ImagensEmbutidas.Restaurar(modelo);   // recria no disco as imagens que faltarem, a partir dos bytes gravados no .uax
-            RecentesStore.Adicionar(caminho);
-            UsoRecenteStore.Marcar(caminho);
-            return Conversor.Fluxo(modelo, caminho);
-        }
-
-        public (string Caminho, string Nome)? Salvar(SalvarReq req)
-        {
-            var modelo = Conversor.Modelo(req.Fluxo);
-            string? caminho = req.SalvarComo ? null : req.Caminho;
-
-            if (string.IsNullOrWhiteSpace(caminho))
-            {
-                using var dlg = new SaveFileDialog
-                {
-                    Title = "Salvar fluxo",
-                    Filter = FiltroSalvar,
-                    DefaultExt = "uax",
-                    AddExtension = true,
-                    OverwritePrompt = true,
-                    FileName = SanearNome(modelo.Nome)
-                };
-                if (!string.IsNullOrWhiteSpace(req.Caminho) && Path.GetDirectoryName(req.Caminho) is { Length: > 0 } pasta && Directory.Exists(pasta))
-                    dlg.InitialDirectory = pasta;
-
-                if (dlg.ShowDialog(_dono) != DialogResult.OK) return null;
-                caminho = dlg.FileName;
-            }
-
-            modelo.Salvar(caminho);
-            ImagensEmbutidas.EmbutirNoArquivo(caminho);   // grava os bytes (base64) de cada imagem dentro do .uax
-            RecentesStore.Adicionar(caminho);
-            UsoRecenteStore.Marcar(caminho);
-            return (caminho, modelo.Nome);
-        }
-
-        private static string SanearNome(string nome)
-        {
-            foreach (char c in Path.GetInvalidFileNameChars()) nome = nome.Replace(c, '_');
-            return string.IsNullOrWhiteSpace(nome) ? "Novo fluxo" : nome;
-        }
-
-        private static DateTime PadraoInicio()
-        {
-            var d = DateTime.Now.AddMinutes(5);
-            return new DateTime(d.Year, d.Month, d.Day, d.Hour, d.Minute, 0);
-        }
-
-        public object AgendaObter(string caminho)
-        {
-            var s = AgendamentoStore.Instance.Obter(caminho);
-            var padrao = PadraoInicio();
-
-            var ini = s?.DataExecucao ?? padrao;
-            var fim = ini.Date + (s?.DataFim ?? ini.AddMinutes(10)).TimeOfDay;
-
-            return new
-            {
-                ordem = s?.Ordem ?? AgendamentoStore.Instance.ProximaOrdem(),
-                data = ini.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                horaIni = ini.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
-                horaFim = fim.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
-                agendado = s?.Agendado ?? false,
-                historico = Conversor.Agenda(s)
-            };
-        }
-
-        public void AgendaSalvar(AgendaReq req)
-        {
-            _conta.Exigir("Agendar");
-            if (string.IsNullOrWhiteSpace(req.Caminho)) throw new PonteException("Selecione um fluxo para agendar.");
-
-            var inv = CultureInfo.InvariantCulture;
-            string[] formatosHora = { "HH:mm:ss", "HH:mm" };
-
-            if (!DateTime.TryParseExact(req.Data, "yyyy-MM-dd", inv, DateTimeStyles.None, out var data))
-                throw new PonteException("Data inválida.");
-            if (!DateTime.TryParseExact(req.HoraIni, formatosHora, inv, DateTimeStyles.None, out var hi))
-                throw new PonteException("Hora inicial inválida. Use hh:mm:ss.");
-            if (!DateTime.TryParseExact(req.HoraFim, formatosHora, inv, DateTimeStyles.None, out var hf))
-                throw new PonteException("Hora final inválida. Use hh:mm:ss.");
-
-            var ini = data.Date + hi.TimeOfDay;
-            var fim = data.Date + hf.TimeOfDay;
-
-            if (fim <= ini) throw new PonteException("A hora final deve ser maior que a hora inicial.");
-            if (req.Agendado && ini < DateTime.Now)
-                throw new PonteException("O horário inicial já passou. Escolha um horário futuro.");
-
-            var existente = AgendamentoStore.Instance.Obter(req.Caminho);
-            var sched = existente?.Clone() ?? new ModeloSchedule { FilePath = req.Caminho };
-            sched.Ordem = existente?.Ordem ?? AgendamentoStore.Instance.ProximaOrdem();
-            sched.DataExecucao = ini;
-            sched.DataFim = fim;
-            sched.Agendado = req.Agendado;
-
-            var (ok, msgErro) = AgendamentoStore.Instance.Salvar(sched);
-            if (!ok) throw new PonteException(string.IsNullOrWhiteSpace(msgErro) ? "Não foi possível salvar o agendamento." : msgErro);
+            _motor.Parar();
+            _autoIt.Dispose();
         }
     }
 }

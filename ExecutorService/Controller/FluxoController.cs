@@ -19,10 +19,12 @@ namespace ExecutorService.Controller
         public event Action<NoFluxo>? NoAlterado;
         public event Action<string>? Log;
         public event Action? EstadoMudou;
+        /// <summary>Detalhes tecnicos (stack trace) para o diagnostico.log; nao vai para a tela do usuario.</summary>
+        public event Action<string>? Diagnostico;
 
         public void Pausar() { if (EmExecucao && !_pausado) { _pausado = true; Log?.Invoke("⏸ Execução pausada."); EstadoMudou?.Invoke(); } }
         public void Retomar() { if (EmExecucao && _pausado) { _pausado = false; Log?.Invoke("▶ Execução retomada."); EstadoMudou?.Invoke(); } }
-        public void Parar() { if (EmExecucao) { _cts?.Cancel(); _pausado = false; } }
+        public void Parar() { if (EmExecucao) { try { _cts?.Cancel(); } catch (Exception ex) { Diagnostico?.Invoke("Parar: " + ex); } _pausado = false; } }
 
         public async Task ExecutarAsync(ModeloFluxo modelo, CatalogoAcoes catalogo, RegistroExecutores registro, AutoItController autoIt, string? inicioId = null)
         {
@@ -31,19 +33,35 @@ namespace ExecutorService.Controller
             _pausado = false;
             _cts = new CancellationTokenSource();
             var ct = _cts.Token;
-            var ctx = new ContextoExecucao(autoIt, m => Log?.Invoke(m));
 
-            Action pausarOuRetomar = () => { if (_pausado) Retomar(); else Pausar(); };
-            GlobalHook.StopRequested += Parar;
-            GlobalHook.PauseRequested += pausarOuRetomar;
-            GlobalHook.Install();
+            Action pausarOuRetomar = () => { try { if (_pausado) Retomar(); else Pausar(); } catch (Exception ex) { Diagnostico?.Invoke("pausarOuRetomar: " + ex); } };
+            Action parar = () => { try { Parar(); } catch (Exception ex) { Diagnostico?.Invoke("parar: " + ex); } };
+            bool hookInstalado = false;
 
-            foreach (var n in modelo.Nos) { n.Estado = EstadoNo.Normal; NoAlterado?.Invoke(n); }
-            EstadoMudou?.Invoke();
-            Log?.Invoke("▶ Executando fluxo...");
-
+            // Tudo que pode falhar fica DENTRO do try: o chamador descarta a Task (fire-and-forget), entao uma
+            // excecao fora daqui sumiria e deixaria EmExecucao = true para sempre.
             try
             {
+                var ctx = new ContextoExecucao(autoIt, m => Log?.Invoke(m));
+
+                GlobalHook.StopRequested += parar;
+                GlobalHook.PauseRequested += pausarOuRetomar;
+                try
+                {
+                    GlobalHook.Install();
+                    hookInstalado = true;
+                }
+                catch (Exception ex)
+                {
+                    // Sem os atalhos globais o fluxo ainda roda; so nao da para parar/pausar pelo teclado.
+                    Log?.Invoke("  ⚠ Atalhos globais (F6 pausa, F7/Esc para) indisponíveis: " + ex.Message);
+                    Diagnostico?.Invoke("GlobalHook.Install falhou: " + ex);
+                }
+
+                foreach (var n in modelo.Nos) { n.Estado = EstadoNo.Normal; NoAlterado?.Invoke(n); }
+                EstadoMudou?.Invoke();
+                Log?.Invoke("▶ Executando fluxo...");
+
                 NoFluxo? atual;
                 if (inicioId != null)
                 {
@@ -62,16 +80,25 @@ namespace ExecutorService.Controller
             }
             catch (OperationCanceledException) { Log?.Invoke("⛔ Execução interrompida pelo usuário."); }
             catch (ObjectDisposedException) { Log?.Invoke("⛔ Execução encerrada."); }
-            catch (Exception ex) { Log?.Invoke($"❌ Erro: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                Diagnostico?.Invoke("Erro na execução: " + ex);
+                Log?.Invoke($"❌ Erro: {ex.Message}");
+            }
             finally
             {
-                GlobalHook.StopRequested -= Parar;
-                GlobalHook.PauseRequested -= pausarOuRetomar;
-                GlobalHook.Uninstall();
+                try
+                {
+                    GlobalHook.StopRequested -= parar;
+                    GlobalHook.PauseRequested -= pausarOuRetomar;
+                    if (hookInstalado) GlobalHook.Uninstall();
+                }
+                catch (Exception ex) { Diagnostico?.Invoke("Falha ao remover o hook: " + ex); }
+
                 EmExecucao = false;
                 _pausado = false;
                 _cts = null;
-                EstadoMudou?.Invoke();
+                try { EstadoMudou?.Invoke(); } catch (Exception ex) { Diagnostico?.Invoke("EstadoMudou: " + ex); }
             }
         }
 
@@ -122,10 +149,14 @@ namespace ExecutorService.Controller
             var ct = c.Ct;
             var visitados = new HashSet<string>();
             var avisados = new HashSet<string>();
+            int passos = 0;
 
             while (atual != null)
             {
                 ct.ThrowIfCancellationRequested();
+                // Cede a thread de vez em quando: sem isso, um fluxo que so tem passos sincronos (ou que volta a um no
+                // anterior) roda sem parar na thread da UI, congela a janela e inunda o WebView2 de mensagens.
+                if ((++passos & 31) == 0) await Task.Yield();
                 while (_pausado) await Task.Delay(100, ct);
 
                 if (!visitados.Add(atual.Id) && avisados.Add(atual.Id))
@@ -312,6 +343,7 @@ namespace ExecutorService.Controller
                             throw new Exception($"O laço '{titulo}' atingiu o limite de {max} repetições (propriedade \"Máximo de repetições\"; 0 = sem limite).");
 
                         n++;
+                        if ((n & 31) == 0) await Task.Yield();
                         foreach (var (nome, valor) in volta.Atribuicoes) ctx.Variaveis[nome] = valor;
                         ctx.Log($"  🔁 {volta.Log}");
 
@@ -435,6 +467,7 @@ namespace ExecutorService.Controller
                 catch (ObjectDisposedException) { throw new OperationCanceledException(ct); }
                 catch (Exception ex)
                 {
+                    Diagnostico?.Invoke($"Falha em '{def.Rotulo}' (tentativa {t}/{tentativas}): {ex}");
                     Log?.Invoke($"  ❌ {def.Rotulo}: {ex.Message}" + (t < tentativas ? $"  (tentativa {t}/{tentativas})" : ""));
                     if (t < tentativas) await Task.Delay(500, ct);
                 }
