@@ -2,7 +2,6 @@
 using ExecutorService.Model;
 using ExecutorService.Tema;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
 using OrionAutomator.Ponte;
 using OrionAutomator.Servicos;
 using ReferenciaFactory.Collections;
@@ -183,7 +182,7 @@ namespace OrionAutomator.App
             _tmrRegras.Tick += (_, _) => { RegistrarRegras(); _ponte.Emitir("regras.alteradas", _conta.Estado()); };
             _tmrRegras.Start();
 
-            _execucao.Log += m => _ponte.Emitir("execucao.log", new { mensagem = m, hora = DateTime.Now.ToString("HH:mm:ss") });
+            _execucao.Log += EmitirLog;
             _execucao.NoAlterado += n => _ponte.Emitir("execucao.no", new { id = n.Id, estado = n.Estado.ToString().ToLowerInvariant() });
             _execucao.EstadoMudou += () => _ponte.Emitir("execucao.estado", new { emExecucao = _execucao.EmExecucao, pausado = _execucao.Pausado });
             _execucao.EstadoMudou += () => { if (_pip && !_execucao.EmExecucao) ModoPip(false); };
@@ -327,6 +326,13 @@ namespace OrionAutomator.App
             BarraTituloNativa.Aplicar(Handle, ui.Escuro, ui.Cor("BarraTitulo"), ui.Cor("TextoBarraTitulo"), ui.Cor("BordaJanela"));
         }
 
+        // Envia a linha para a interface e grava no arquivo de log (logs\execucao-AAAA-MM-DD.log)
+        private void EmitirLog(string m)
+        {
+            ArquivoLogExecucao.Gravar(m);
+            _ponte.Emitir("execucao.log", new { mensagem = m, hora = DateTime.Now.ToString("HH:mm:ss") });
+        }
+
         private static readonly object _travaLog = new();
 
         private static readonly string ArquivoLog =
@@ -392,7 +398,8 @@ namespace OrionAutomator.App
         private async Task<(IsStatusExecute, string?)> ExecutarFluxoAgendadoAsync(string caminho)
         {
             string nome = Path.GetFileNameWithoutExtension(caminho);
-            void Log(string m) => _ponte.Emitir("execucao.log", new { mensagem = m, hora = DateTime.Now.ToString("HH:mm:ss") });
+            UsoRecenteStore.Marcar(caminho);
+            void Log(string m) => EmitirLog(m);
 
             ModeloFluxo modelo;
             try { modelo = ModeloFluxo.Abrir(caminho); }

@@ -20,8 +20,9 @@ namespace OrionAutomator.Servicos
         {
             var agendas = AgendamentoStore.Instance.Snapshot();
 
+            // mais recentemente usado primeiro (aberto, salvo ou executado pelo agendador)
             return RecentesStore.Ler()
-                .OrderBy(p => agendas.TryGetValue(p, out var s) ? s.Ordem : int.MaxValue)
+                .OrderByDescending(p => UsoRecenteStore.Obter(p))
                 .ThenBy(p => p, StringComparer.OrdinalIgnoreCase)
                 .Select(p => new RecenteDto(
                     p,
@@ -38,6 +39,7 @@ namespace OrionAutomator.Servicos
             var lista = RecentesStore.Ler();
             lista.RemoveAll(p => string.Equals(p, caminho, StringComparison.OrdinalIgnoreCase));
             RecentesStore.Gravar(lista);
+            UsoRecenteStore.Esquecer(caminho);
         }
 
         public string? EscolherFluxo()
@@ -70,6 +72,7 @@ namespace OrionAutomator.Servicos
             var modelo = ModeloFluxo.Abrir(caminho);
             ImagensEmbutidas.Restaurar(modelo);   // recria no disco as imagens que faltarem, a partir dos bytes gravados no .uax
             RecentesStore.Adicionar(caminho);
+            UsoRecenteStore.Marcar(caminho);
             return Conversor.Fluxo(modelo, caminho);
         }
 
@@ -99,6 +102,7 @@ namespace OrionAutomator.Servicos
             modelo.Salvar(caminho);
             ImagensEmbutidas.EmbutirNoArquivo(caminho);   // grava os bytes (base64) de cada imagem dentro do .uax
             RecentesStore.Adicionar(caminho);
+            UsoRecenteStore.Marcar(caminho);
             return (caminho, modelo.Nome);
         }
 

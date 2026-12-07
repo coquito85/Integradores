@@ -569,19 +569,37 @@ export class Canvas {
         this.dica.hidden = true;
     }
 
-    #caminho(a, b) {   // da porta de baixo de "a" ate a porta de cima de "b"
+    /**
+     * Pontos de controle da curva (porta de baixo de "a" → porta de cima de "b").
+     * - Ligação "para frente" (b abaixo de a): S suave; a folga vertical é limitada, então não estica em distâncias grandes.
+     * - Ligação "para trás" (b acima de a, ex.: card colado/copiado acima): a curva sai de lado numa volta compacta,
+     *   em vez de descer e subir uma distância proporcional à altura (que gerava o "laço" gigante).
+     */
+    #controles(a, b) {
         const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y - 8;
-        const dy = Math.max(30, Math.abs(y2 - y1) / 2);
-        return `M${x1} ${y1}C${x1} ${y1 + dy} ${x2} ${y2 - dy} ${x2} ${y2}`;
+        const dist = y2 - y1;
+        if (dist >= 30) {
+            const dy = Math.min(120, Math.max(30, dist / 2));
+            return { x1, y1, c1x: x1, c1y: y1 + dy, c2x: x2, c2y: y2 - dy, x2, y2 };
+        }
+        const dy = Math.min(70, 36 + Math.abs(dist) * 0.1);
+        const dx = x2 - x1, lado = dx >= 0 ? 1 : -1;
+        const bx = Math.min(110, 50 + Math.abs(dx) * 0.25) * lado;
+        const mesmaColuna = Math.abs(dx) < W;
+        return { x1, y1, c1x: x1 + bx, c1y: y1 + dy, c2x: mesmaColuna ? x2 + bx : x2 - bx, c2y: y2 - dy, x2, y2 };
+    }
+
+    #caminho(a, b) {   // da porta de baixo de "a" ate a porta de cima de "b"
+        const p = this.#controles(a, b);
+        return `M${p.x1} ${p.y1}C${p.c1x} ${p.c1y} ${p.c2x} ${p.c2y} ${p.x2} ${p.y2}`;
     }
 
     /** Ponto da curva (t de 0 a 1) da porta de baixo de "a" ate a de cima de "b" (para a bolinha de ordem). */
     #pontoNaCurva(a, b, t) {
-        const x1 = a.x + W / 2, y1 = a.y + H, x2 = b.x + W / 2, y2 = b.y - 8;
-        const dy = Math.max(30, Math.abs(y2 - y1) / 2), c1 = y1 + dy, c2 = y2 - dy, u = 1 - t;
+        const p = this.#controles(a, b), u = 1 - t;
         return {
-            x: u ** 3 * x1 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x2,
-            y: u ** 3 * y1 + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t ** 3 * y2
+            x: u ** 3 * p.x1 + 3 * u * u * t * p.c1x + 3 * u * t * t * p.c2x + t ** 3 * p.x2,
+            y: u ** 3 * p.y1 + 3 * u * u * t * p.c1y + 3 * u * t * t * p.c2y + t ** 3 * p.y2
         };
     }
 
