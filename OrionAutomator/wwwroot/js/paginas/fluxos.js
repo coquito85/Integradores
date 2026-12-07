@@ -111,6 +111,11 @@ export default {
                 meta2 = h("div", { class: `meta ${u.erro ? "erro" : ""}` }, u.texto);
             } else meta1 = h("div", { class: "meta fraco" }, "Sem agendamento");
 
+            const metaUso = f.existe && f.ultimoUso
+                ? h("div", { class: "meta fraco", title: f.usoRegistrado ? "Último uso registrado pelo Orion" : "Data de modificação do arquivo (ainda não foi aberto pelo Orion)" },
+                    `${f.usoRegistrado ? "Usado em" : "Modificado em"} ${fmtDataHora(f.ultimoUso, false)}`)
+                : null;
+
             return h("div", {
                 class: `fluxo-card ${f.existe ? "" : "ausente"}`, role: "option", tabindex: 0, "aria-selected": sel ? "true" : "false",
                 onclick: () => selecionar(f.caminho),
@@ -128,7 +133,7 @@ export default {
                         h("div", { class: "nome", title: f.nome }, f.nome),
                         h("span", { class: `selo tipo ${tipoDe(f).id}`, title: tipoDe(f).descricao }, icone(tipoDe(f).icone, 12), tipoDe(f).curto)),
                     h("div", { class: "pasta", title: f.pasta }, h("bdi", null, f.pasta)),
-                    meta1, meta2));
+                    metaUso, meta1, meta2));
         }
 
         function selecionar(caminho) {

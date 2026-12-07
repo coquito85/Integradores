@@ -3,11 +3,6 @@ using System.Text.Json;
 
 namespace OrionAutomator.Servicos
 {
-    /// <summary>
-    /// Guarda quando cada fluxo foi usado pela última vez (aberto, salvo ou executado pelo agendador),
-    /// para a lista "Recentes" mostrar primeiro o mais recente.
-    /// Arquivo: %LocalAppData%\OrionAutomator\ultimo-uso.json
-    /// </summary>
     public static class UsoRecenteStore
     {
         private static readonly object _trava = new();
@@ -15,6 +10,12 @@ namespace OrionAutomator.Servicos
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "ultimo-uso.json");
 
         private static Dictionary<string, DateTime>? _cache;
+
+        private static string Chave(string caminho)
+        {
+            try { return Path.GetFullPath(caminho.Trim()); }
+            catch { return caminho.Trim(); }
+        }
 
         private static Dictionary<string, DateTime> Carregar()
         {
@@ -24,7 +25,16 @@ namespace OrionAutomator.Servicos
                 if (File.Exists(Arquivo))
                 {
                     var d = JsonSerializer.Deserialize<Dictionary<string, DateTime>>(File.ReadAllText(Arquivo));
-                    if (d != null) return _cache = new Dictionary<string, DateTime>(d, StringComparer.OrdinalIgnoreCase);
+                    if (d != null)
+                    {
+                        var normalizado = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var (k, v) in d)
+                        {
+                            string c = Chave(k);
+                            if (!normalizado.TryGetValue(c, out var atual) || v > atual) normalizado[c] = v;
+                        }
+                        return _cache = normalizado;
+                    }
                 }
             }
             catch { }
@@ -36,7 +46,9 @@ namespace OrionAutomator.Servicos
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!);
-                File.WriteAllText(Arquivo, JsonSerializer.Serialize(_cache));
+                string temporario = Arquivo + ".tmp";
+                File.WriteAllText(temporario, JsonSerializer.Serialize(_cache));
+                File.Move(temporario, Arquivo, true);
             }
             catch { }
         }
@@ -44,23 +56,28 @@ namespace OrionAutomator.Servicos
         public static void Marcar(string caminho)
         {
             if (string.IsNullOrWhiteSpace(caminho)) return;
-            lock (_trava) { Carregar()[caminho] = DateTime.Now; Gravar(); }
+            lock (_trava) { Carregar()[Chave(caminho)] = DateTime.Now; Gravar(); }
         }
 
         public static void Esquecer(string caminho)
         {
-            lock (_trava) { if (Carregar().Remove(caminho)) Gravar(); }
+            if (string.IsNullOrWhiteSpace(caminho)) return;
+            lock (_trava) { if (Carregar().Remove(Chave(caminho))) Gravar(); }
         }
 
-        /// <summary>Último uso; se nunca foi registrado, usa a data de modificação do arquivo.</summary>
-        public static DateTime Obter(string caminho)
+        public static (DateTime Quando, bool Registrado) ObterDetalhe(string caminho)
         {
+            if (string.IsNullOrWhiteSpace(caminho)) return (DateTime.MinValue, false);
+
             lock (_trava)
             {
-                if (Carregar().TryGetValue(caminho, out var d)) return d;
+                if (Carregar().TryGetValue(Chave(caminho), out var d)) return (d, true);
             }
-            try { return File.Exists(caminho) ? File.GetLastWriteTime(caminho) : DateTime.MinValue; }
-            catch { return DateTime.MinValue; }
+
+            try { return (File.Exists(caminho) ? File.GetLastWriteTime(caminho) : DateTime.MinValue, false); }
+            catch { return (DateTime.MinValue, false); }
         }
+
+        public static DateTime Obter(string caminho) => ObterDetalhe(caminho).Quando;
     }
 }

@@ -16,20 +16,22 @@ namespace OrionAutomator.Servicos
 
         public ServicoFluxos(ServicoConta conta, IWin32Window dono) { _conta = conta; _dono = dono; }
 
-        public List<RecenteDto> Recentes()
+        public List<RecenteUsoDto> Recentes()
         {
             var agendas = AgendamentoStore.Instance.Snapshot();
 
-            // mais recentemente usado primeiro (aberto, salvo ou executado pelo agendador)
             return RecentesStore.Ler()
-                .OrderByDescending(p => UsoRecenteStore.Obter(p))
-                .ThenBy(p => p, StringComparer.OrdinalIgnoreCase)
-                .Select(p => new RecenteDto(
-                    p,
-                    Path.GetFileNameWithoutExtension(p),
-                    Path.GetDirectoryName(p) ?? "",
-                    File.Exists(p),
-                    Conversor.Agenda(agendas.TryGetValue(p, out var s) ? s : null)))
+                .Select(p => (Caminho: p, Uso: UsoRecenteStore.ObterDetalhe(p)))
+                .OrderByDescending(x => x.Uso.Quando)
+                .ThenBy(x => x.Caminho, StringComparer.OrdinalIgnoreCase)
+                .Select(x => new RecenteUsoDto(
+                    x.Caminho,
+                    Path.GetFileNameWithoutExtension(x.Caminho),
+                    Path.GetDirectoryName(x.Caminho) ?? "",
+                    File.Exists(x.Caminho),
+                    Conversor.Agenda(agendas.TryGetValue(x.Caminho, out var s) ? s : null),
+                    x.Uso.Quando == DateTime.MinValue ? null : Conversor.Iso(x.Uso.Quando),
+                    x.Uso.Registrado))
                 .ToList();
         }
 
@@ -70,7 +72,7 @@ namespace OrionAutomator.Servicos
             if (!File.Exists(caminho)) throw new PonteException("Arquivo não encontrado:\n" + caminho);
 
             var modelo = ModeloFluxo.Abrir(caminho);
-            ImagensEmbutidas.Restaurar(modelo);   // recria no disco as imagens que faltarem, a partir dos bytes gravados no .uax
+            ImagensEmbutidas.Restaurar(modelo);
             RecentesStore.Adicionar(caminho);
             UsoRecenteStore.Marcar(caminho);
             return Conversor.Fluxo(modelo, caminho);
@@ -100,7 +102,7 @@ namespace OrionAutomator.Servicos
             }
 
             modelo.Salvar(caminho);
-            ImagensEmbutidas.EmbutirNoArquivo(caminho);   // grava os bytes (base64) de cada imagem dentro do .uax
+            ImagensEmbutidas.EmbutirNoArquivo(caminho);
             RecentesStore.Adicionar(caminho);
             UsoRecenteStore.Marcar(caminho);
             return (caminho, modelo.Nome);
@@ -170,4 +172,6 @@ namespace OrionAutomator.Servicos
             if (!ok) throw new PonteException(string.IsNullOrWhiteSpace(msgErro) ? "Não foi possível salvar o agendamento." : msgErro);
         }
     }
+
+    public sealed record RecenteUsoDto(string Caminho, string Nome, string Pasta, bool Existe, AgendaDto? Agenda, string? UltimoUso, bool UsoRegistrado);
 }
