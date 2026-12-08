@@ -8,6 +8,8 @@ namespace OrionAutomator
         [STAThread]
         static void Main()
         {
+            
+            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
             ApplicationConfiguration.Initialize();
 
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

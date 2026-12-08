@@ -18,7 +18,13 @@ namespace ExecutorService.Acoes
 
         public EstadoNo Estado { get; set; }
 
-        public const string ChaveIgnorado = "_ignorado", ChavePausa = "_pausa";
+        public const string ChaveIgnorado = "_ignorado", ChavePausa = "_pausa", ChaveNumero = "_numero";
+
+        /// <summary>
+        /// Número único do card (o selo do canvas). O editor envia em "_numero" ao executar; 0 = não informado
+        /// (fluxo aberto direto de arquivo/agendamento: o motor calcula com NumeracaoFluxo).
+        /// </summary>
+        public int NumeroCard => Int(ChaveNumero);
 
         public bool Ignorado
         {

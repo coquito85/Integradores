@@ -143,7 +143,7 @@ namespace OrionAutomator.App
             core.AddHostObjectToScript("orionCaptura", new PonteCapturaImagem(this));
             PreviaImagemWeb.Ligar(core);
             core.AddHostObjectToScript("orionJanela", new PonteJanela(ModoPip, AplicarCoresDaInterface));
-
+            core.AddHostObjectToScript("orionLogs", new PonteLogs());
             core.Navigate(Hospedagem.UrlInicial);
             _agendador?.Iniciar();
         }
@@ -359,30 +359,11 @@ namespace OrionAutomator.App
             catch (Exception ex) { Registrar("Emitir(execucao.log) falhou: " + ex.Message); }
         }
 
-        private static readonly object _travaLog = new();
-
         private static readonly string ArquivoSessao =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "sessao.ativa");
 
-        private static readonly string ArquivoLog =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "diagnostico.log");
-
-        private static void Registrar(string mensagem)
-        {
-            try
-            {
-                lock (_travaLog)
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(ArquivoLog)!);
-
-                    var info = new FileInfo(ArquivoLog);
-                    if (info.Exists && info.Length > 5_000_000) File.Move(ArquivoLog, ArquivoLog + ".old", true);
-
-                    File.AppendAllText(ArquivoLog, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {mensagem}{Environment.NewLine}");
-                }
-            }
-            catch { }
-        }
+        // Diagnóstico interno: logs\diagnostico\diagnostico-AAAA-MM-DD.log, ao lado do executável (ver ArquivoLogExecucao)
+        private static void Registrar(string mensagem) => ArquivoLogExecucao.GravarDiagnostico(mensagem);
 
         private void Batimento()
         {

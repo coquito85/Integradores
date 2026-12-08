@@ -178,18 +178,33 @@ export function cadeia(f, cat, desde = null) {
     return out;
 }
 
-/** Numero de cada no = profundidade a partir do Inicio (espelho de FlowCanvas.UpdateNodeOrder: irmaos recebem o mesmo numero).
- *  Nos soltos (fora do fluxo) nao entram no mapa: ficam sem numero. */
+/** Numero UNICO de cada card (o identificador que aparece no selo do canvas, no codigo C# e no registro de execucao).
+ *  Segue a ordem de execucao do motor (busca em profundidade a partir do Inicio: 1ª saida inteira antes da 2ª), entao nenhum numero repete.
+ *  Cards soltos (fora do fluxo) tambem recebem numero, depois dos que executam; ficam listados em mapa.soltos.
+ *  ATENCAO: o motor C# repete este algoritmo (ExecutorService.Acoes.NumeracaoFluxo): mexeu aqui, mexa la. */
 export function numerarNos(f, cat) {
     const m = new Map(), ini = inicioDe(f, cat);
-    if (!ini) return m;
-    const fila = [[ini, 1]];
-    while (fila.length) {
-        const [n, ordem] = fila.shift();
-        if (m.has(n.id)) continue;
-        m.set(n.id, ordem);
-        for (const d of destinos(f, n)) if (!m.has(d.id)) fila.push([d, ordem + 1]);
-    }
+    let seq = 0;
+    const percorrer = (raiz) => {
+        const pilha = [raiz];
+        while (pilha.length) {
+            const n = pilha.pop();
+            if (m.has(n.id)) continue;
+            m.set(n.id, ++seq);
+            const d = destinos(f, n);
+            for (let i = d.length - 1; i >= 0; i--) if (!m.has(d[i].id)) pilha.push(d[i]);   // empilha ao contrario: a 1ª saida sai primeiro
+        }
+    };
+    if (ini) percorrer(ini);
+
+    const executa = new Set(m.keys());
+    const soltos = f.nos.filter((n) => !m.has(n.id));
+    const alvos = new Set(soltos.flatMap((n) => n.proximos));
+    const porPosicao = (a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id);
+    // primeiro as "cabecas" de cada grupo solto (ninguem liga nelas), de cima para baixo; depois o que sobrar (ciclos entre soltos)
+    for (const n of soltos.filter((x) => !alvos.has(x.id)).sort(porPosicao)) percorrer(n);
+    for (const n of soltos.filter((x) => !m.has(x.id)).sort(porPosicao)) percorrer(n);
+    m.soltos = new Set([...m.keys()].filter((id) => !executa.has(id)));
     return m;
 }
 

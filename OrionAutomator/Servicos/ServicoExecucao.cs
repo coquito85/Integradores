@@ -21,7 +21,11 @@ namespace OrionAutomator.Servicos
             _catalogo = catalogo;
             _motor.Log += m => Log?.Invoke(m);
             _motor.NoAlterado += n => NoAlterado?.Invoke(n);
-            _motor.EstadoMudou += () => EstadoMudou?.Invoke();
+            _motor.EstadoMudou += () =>
+            {
+                if (!_motor.EmExecucao) ArquivoLogExecucao.EncerrarExecucao();   // fim da execução: fecha o arquivo dela
+                EstadoMudou?.Invoke();
+            };
             _motor.Diagnostico += m => Diagnostico?.Invoke(m);
         }
 
@@ -34,6 +38,7 @@ namespace OrionAutomator.Servicos
             if (modelo.Nos.Count == 0) throw new PonteException("O fluxo está vazio.");
             if (inicioId != null && modelo.Buscar(inicioId) == null) throw new PonteException("O nó escolhido para iniciar não existe mais no fluxo.");
 
+            ArquivoLogExecucao.NovaExecucao(modelo.Nome);   // logs\execucao\AAAA-MM-DD\HH-mm-ss_NomeDoFluxo.log
             var (_, falhas) = ImagensEmbutidas.Restaurar(modelo);
             foreach (var f in falhas) Log?.Invoke("  ⚠ " + f);
 

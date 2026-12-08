@@ -1,5 +1,5 @@
 // Pagina "Minha conta": licenca/versao (RegrasService) e aparencia (temas do UiConfig).
-import { chamar } from "../bridge.js";
+import { chamar, emWebView } from "../bridge.js";
 import { app, onApp, emitApp } from "../estado.js";
 import { h, trocar } from "../util.js";
 import { icone } from "../icones.js";
@@ -11,6 +11,35 @@ const fmtValidade = (iso) => {
     const [a, m, d] = iso.split("-");
     return `${d}/${m}/${a}`;
 };
+
+const hostLogs = () => window.chrome?.webview?.hostObjects?.orionLogs ?? null;
+
+async function infoLogs() {
+    const p = hostLogs();
+    if (!p) {
+        if (emWebView) throw new Error("A pasta de logs não está registrada no C# (orionLogs).");
+        return { pasta: "C:\\OrionAutomator\\logs", execucao: "C:\\OrionAutomator\\logs\\execucao", diagnostico: "C:\\OrionAutomator\\logs\\diagnostico", ultimo: null, ultimoExiste: false };
+    }
+    const r = JSON.parse(await p.Info());
+    if (r.erro) throw new Error(r.erro);
+    return r;
+}
+
+async function abrirLog(alvo) {
+    const p = hostLogs();
+    if (!p) { toast("Disponível apenas no aplicativo.", "aviso", 2500); return; }
+    const r = JSON.parse(await p.Abrir(alvo));
+    if (r.erro) throw new Error(r.erro);
+}
+
+async function copiarTexto(texto) {
+    try { await navigator.clipboard.writeText(texto); }
+    catch {
+        const t = h("textarea", { style: { position: "fixed", opacity: "0" } }, texto);
+        document.body.append(t); t.select(); document.execCommand("copy"); t.remove();
+    }
+    toast("Endereço copiado.", "ok", 1800);
+}
 
 export default {
     id: "conta",
@@ -39,7 +68,7 @@ export default {
             const estat = (valor, rotulo, nota, cls = "", menor = false) =>
                 h("div", { class: `card estat ${cls}` }, h("div", { class: `valor ${menor ? "menor" : ""}` }, valor), h("div", { class: "rotulo" }, rotulo), nota ? h("div", { class: "nota" }, nota) : null);
 
-            const abas = [["licenca", "Licença", "escudo"], ["app", "Aplicativo", "info"], ["aparencia", "Aparência", "paleta"]];
+            const abas = [["licenca", "Licença", "escudo"], ["app", "Aplicativo", "info"], ["logs", "Logs", "pasta"], ["aparencia", "Aparência", "paleta"]];
 
             trocar(corpo,
                 h("div", { class: "estatisticas" },
@@ -49,7 +78,7 @@ export default {
                     estat(r.licencaValida ? "Ativa" : "Inválida", "Situação", "", r.licencaValida ? "" : "perigo", true)),
                 h("div", { class: "abas", role: "tablist" }, abas.map(([id, rot, ic]) =>
                     h("button", { class: "aba", role: "tab", "aria-selected": aba === id ? "true" : "false", onclick: () => { aba = id; desenhar(); } }, icone(ic, 16), rot))),
-                aba === "licenca" ? abaLicenca(r) : aba === "app" ? abaApp(r) : abaAparencia());
+                aba === "licenca" ? abaLicenca(r) : aba === "app" ? abaApp(r) : aba === "logs" ? abaLogs() : abaAparencia());
         }
 
         function abaLicenca(r) {
@@ -79,6 +108,38 @@ export default {
                     item("Produto", "Orion Automator"), item("Versão", r.versaoAtual),
                     item("Interface", "WebView2 (HTML/CSS/JS)"), item("Formato de fluxo", ".uax (XML)")),
                 h("div", { class: "mensagens" }, h("div", { class: "mensagem" }, "A interface fica em wwwroot\\ ao lado do executável. Para ajustar o visual sem recompilar, edite esses arquivos ou aponte a variável de ambiente ORION_WWWROOT para a pasta do código-fonte.")));
+        }
+
+        function abaLogs() {
+            const lista = h("div", { class: "log-lista" }, h("div", { class: "cor-dica" }, "Carregando…"));
+            const cartao = h("div", { class: "card card-pad" },
+                h("div", { class: "titulo-secao" }, icone("pasta", 14), "Pasta de logs"),
+                h("div", { class: "cor-dica" }, "Cada execução gera um arquivo com o mesmo texto do painel \"Registro de execução\". Os arquivos ficam guardados por 30 dias."),
+                lista);
+
+            const linha = (rotulo, dica, caminho, alvo, habilitado = true) =>
+                h("div", { class: "log-linha" },
+                    h("div", { class: "log-info" },
+                        h("div", { class: "log-rotulo" }, rotulo, dica ? h("small", null, dica) : null),
+                        h("code", { class: "log-caminho", title: caminho ?? "" }, caminho ?? "—")),
+                    h("div", { class: "log-acoes" },
+                        h("button", { class: "btn pequeno fantasma", title: "Copiar endereço", "aria-label": `Copiar endereço: ${rotulo}`, disabled: !caminho, onclick: () => copiarTexto(caminho) }, icone("copiar", 16)),
+                        h("button", { class: "btn pequeno", disabled: !habilitado, onclick: () => abrirLog(alvo).catch(falhou) }, icone("pasta", 16), "Abrir")));
+
+            (async () => {
+                try {
+                    const i = await infoLogs();
+                    trocar(lista,
+                        linha("Pasta principal", null, i.pasta, "raiz"),
+                        linha("Execuções", "um arquivo por execução, separado por dia", i.execucao, "execucao"),
+                        linha("Diagnóstico", "falhas internas e batimento do aplicativo", i.diagnostico, "diagnostico"),
+                        linha("Última execução", i.ultimoExiste ? null : "ainda não há log de execução", i.ultimoExiste ? i.ultimo : null, "ultimo", i.ultimoExiste));
+                } catch (e) {
+                    trocar(lista, h("div", { class: "mensagem perigo" }, e.message ?? String(e)));
+                }
+            })();
+
+            return cartao;
         }
 
         function abaAparencia() {

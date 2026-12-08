@@ -54,6 +54,11 @@ static string R(string texto) =>
     }
     return itens;
 }` },
+    Aleatorio: { dentro: true, linhas: raw`static int Aleatorio(int min, int max)
+{
+    if (min > max) (min, max) = (max, min);
+    return Random.Shared.Next(min, max + 1);   // sorteia de min a max, incluindo os dois extremos
+}` },
     Pausar: { dentro: true, linhas: raw`static void Pausar(string motivo)
 {
     Log("⏸ " + motivo);
@@ -124,6 +129,101 @@ static Task Acao(string executor, Dictionary<string, string> propriedades) =>
         mouse_event(ESQ_SOBE, 0, 0, 0, UIntPtr.Zero);
     }
 }` },
+    Imagem: { dentro: false, usings: ["System.Drawing", "System.Drawing.Imaging", "System.IO", "System.Threading", "System.Windows.Forms"], linhas: raw`// Procura uma imagem na tela (ou dentro de um arquivo de "origem"). Precisa dos pacotes NuGet OpenCvSharp4 e
+// OpenCvSharp4.runtime.win e de <UseWindowsForms>true</UseWindowsForms>. "confianca" (1-100) é a correlação normalizada mínima.
+// Tenta de novo a cada 100 ms até o tempo limite acabar (0 = uma tentativa só). Devolve o CENTRO da imagem encontrada.
+static class Imagem
+{
+    public static bool Procurar(string arquivo, int confianca, int timeoutMs, string origem, out int x, out int y)
+    {
+        x = y = 0;
+        if (!File.Exists(arquivo)) throw new FileNotFoundException("Imagem não encontrada: " + arquivo);
+        using var modelo = OpenCvSharp.Cv2.ImRead(arquivo, OpenCvSharp.ImreadModes.Color);
+        if (modelo.Empty()) throw new InvalidOperationException("Não foi possível abrir a imagem: " + arquivo);
+
+        double minimo = Math.Clamp(confianca, 1, 100) / 100.0;
+        var limite = DateTime.UtcNow.AddMilliseconds(Math.Max(0, timeoutMs));
+        do
+        {
+            int dx = 0, dy = 0;
+            using var cena = string.IsNullOrWhiteSpace(origem)
+                ? Capturar(out dx, out dy)
+                : OpenCvSharp.Cv2.ImRead(origem, OpenCvSharp.ImreadModes.Color);
+
+            if (cena.Width >= modelo.Width && cena.Height >= modelo.Height)
+            {
+                using var resultado = new OpenCvSharp.Mat();
+                OpenCvSharp.Cv2.MatchTemplate(cena, modelo, resultado, OpenCvSharp.TemplateMatchModes.CCoeffNormed);
+                OpenCvSharp.Cv2.MinMaxLoc(resultado, out double _, out double melhor, out OpenCvSharp.Point _, out OpenCvSharp.Point local);
+                if (melhor >= minimo)
+                {
+                    x = dx + local.X + modelo.Width / 2;
+                    y = dy + local.Y + modelo.Height / 2;
+                    return true;
+                }
+            }
+            Thread.Sleep(100);
+        } while (DateTime.UtcNow < limite);
+        return false;
+    }
+
+    static OpenCvSharp.Mat Capturar(out int dx, out int dy)
+    {
+        var tela = SystemInformation.VirtualScreen;   // todos os monitores
+        dx = tela.Left; dy = tela.Top;
+        using var bmp = new Bitmap(tela.Width, tela.Height);
+        using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(tela.Left, tela.Top, 0, 0, bmp.Size);
+        using var ms = new MemoryStream();
+        bmp.Save(ms, ImageFormat.Png);
+        return OpenCvSharp.Cv2.ImDecode(ms.ToArray(), OpenCvSharp.ImreadModes.Color);
+    }
+}` },
+    Navegador: { dentro: false, usings: ["System.Diagnostics", "System.Runtime.InteropServices", "System.Threading", "System.Windows.Forms"], linhas: raw`// Traz a janela de um navegador para a frente e escolhe a aba com Ctrl+1 … Ctrl+8 (Ctrl+9 = última aba).
+// O motor do Orion escolhe a aba por UI Automation; aqui, abas além da 8ª só são alcançadas pela última (Ctrl+9).
+static class Navegador
+{
+    delegate bool EnumProc(IntPtr h, IntPtr p);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr p);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+
+    static string Processo(string navegador) => navegador.Trim().ToLowerInvariant() switch
+    {
+        "edge" or "microsoft edge" => "msedge",
+        "google chrome" => "chrome",
+        var nome => nome
+    };
+
+    // janela: 1 = a primeira da lista (de cima para baixo); aba: 1 = primeira aba, 0 = não mexe nas abas.
+    public static bool Selecionar(string navegador, int janela, int aba)
+    {
+        string processo = Processo(navegador);
+        var janelas = new List<IntPtr>();
+        EnumWindows((h, _) =>
+        {
+            if (!IsWindowVisible(h) || GetWindowTextLength(h) == 0) return true;
+            GetWindowThreadProcessId(h, out uint pid);
+            try
+            {
+                if (Process.GetProcessById((int)pid).ProcessName.Equals(processo, StringComparison.OrdinalIgnoreCase)) janelas.Add(h);
+            }
+            catch { /* processo já terminou */ }
+            return true;
+        }, IntPtr.Zero);
+
+        if (janela < 1 || janela > janelas.Count) return false;
+        var hwnd = janelas[janela - 1];
+        if (IsIconic(hwnd)) ShowWindow(hwnd, 9);   // SW_RESTORE
+        SetForegroundWindow(hwnd);
+        Thread.Sleep(300);
+        if (aba >= 1) SendKeys.SendWait("^" + (aba > 8 ? 9 : aba));
+        return true;
+    }
+}` },
     Teclado: { dentro: false, usings: ["System.Threading", "System.Windows.Forms"], linhas: raw`// Usa System.Windows.Forms.SendKeys (o projeto precisa de <UseWindowsForms>true</UseWindowsForms>).
 static class Teclado
 {
@@ -141,7 +241,7 @@ static class Teclado
     public static void Enviar(string teclas) => SendKeys.SendWait(teclas);
 }` },
 };
-const ORDEM_AJUDAS = ["Vars", "R", "Int", "Avaliar", "Dividir", "Pausar", "Tentar", "Acao", "Mouse", "Teclado"];
+const ORDEM_AJUDAS = ["Vars", "R", "Int", "Avaliar", "Dividir", "Aleatorio", "Pausar", "Tentar", "Acao", "Mouse", "Teclado", "Imagem", "Navegador"];
 
 // ── Teclas especiais → formato do SendKeys ──────────────────────────────────────────────────────────────────
 const TECLAS = {
@@ -166,13 +266,18 @@ class Gerador {
         this.f = fluxo; this.cat = cat;
         this.out = []; this.ind = 2;
         this.n = 0; this.lacos = 0; this.pilha = [];   // pilha: laços abertos (o "Sair do loop" marca o da ponta)
-        this.usa = new Set();
+        this.usa = new Set(); this.im = 0;   // im: contador para nomes únicos das variáveis locais dos cards de imagem
         this.alcancados = new Set();
         this.num = numerarNos(fluxo, cat);
     }
 
     l(t = "") { this.out.push(t ? "    ".repeat(this.ind) + t : ""); }
     usar(...nomes) { for (const n of nomes) { this.usa.add(n); for (const d of AJUDAS[n]?.deps ?? []) this.usa.add(d); } }
+
+    // ── Identificação do card (o mesmo número do selo no canvas e do registro de execução) ──
+    rot(no, titulo) { const n = this.num.get(no.id); return n ? `#${n} ${com(titulo)}` : com(titulo); }
+    entrar(no, titulo) { this.l(`No(${lit(this.rot(no, titulo))});`); }   // marca o card em execução + registra "▶ #n Título"
+    nomeVar(no, prop) { return valor(no, prop).trim().replace(/^\{\{\s*|\s*\}\}$/g, "").trim(); }
 
     // ── Valores ──
     bruto(no, nome) {   // {no:id.Prop} (valor vindo de outro card) vira o valor configurado nesse card
@@ -208,19 +313,18 @@ class Gerador {
             const titulo = tituloNo(def, no);
 
             if (vistos.has(no.id)) {
-                this.l(`// ⚠ '${com(titulo)}' já foi alcançado nesta sequência (ciclo): o motor interrompe aqui.`);
-                this.l('throw new Exception("Ciclo detectado: um nó foi alcançado duas vezes. Para repetir passos use um card de laço (For, While, ForEach).");');
+                this.l(`// ⚠ '${this.rot(no, titulo)}' já foi alcançado nesta sequência (ciclo): o motor interrompe aqui.`);
+                this.l(`throw new Exception(${lit(`Ciclo detectado: o card ${this.rot(no, titulo)} foi alcançado duas vezes. Para repetir passos use um card de laço (For, While, ForEach).`)});`);
                 return;
             }
             vistos.add(no.id); this.alcancados.add(no.id);
 
             this.l();
-            const numero = this.num.get(no.id);
             const desc = descricaoNo(no);
-            this.l(`// ${numero ? numero + ". " : ""}${com(titulo)}${desc ? " — " + com(desc) : ""}`);
+            this.l(`// ${this.rot(no, titulo)}${desc ? " — " + com(desc) : ""}`);
 
             if (!def) {
-                this.l(`throw new Exception(${lit(`Ação '${no.acao}' não existe no catálogo.`)});`);
+                this.l(`throw new Exception(${lit(`Card ${this.rot(no, titulo)}: ação '${no.acao}' não existe no catálogo.`)});`);
                 return;
             }
             if (ehIgnorado(no)) { this.l("// ⊘ card ignorado (não executa)"); no = this.seguinte(no); continue; }
@@ -238,9 +342,9 @@ class Gerador {
             if (exec === "laco.proximo" || exec === "laco.sair") {
                 const sempre = valor(no, "operador", "sempre").trim().toLowerCase() === "sempre";
                 const verbo = exec === "laco.sair" ? "break" : "continue";
-                this.l(`Log(${lit("▶ " + titulo)});`);
+                this.entrar(no, titulo);
                 if (this.lacos === 0) {
-                    this.l(`throw new Exception(${lit(`'${titulo}' só funciona dentro de um laço: ligue-o ao corpo (↻) de um For, While ou ForEach.`)});`);
+                    this.l(`throw new Exception(${lit(`'${this.rot(no, titulo)}' só funciona dentro de um laço: ligue-o ao corpo (↻) de um For, While ou ForEach.`)});`);
                     return;
                 }
                 const marca = exec === "laco.sair" && this.pilha.at(-1)?.erro ? `interrompido${this.pilha.at(-1).k} = true; ` : "";   // laço com a porta ✗ ligada
@@ -250,6 +354,7 @@ class Gerador {
             }
 
             this.acaoComum(no, def, exec, titulo);
+            if (exec === "imagem.existe" && no.proximos.length > 1) { this.ramosImagem(no, titulo, vistos); return; }   // o motor escolhe a saída pelo resultado
             no = this.seguinte(no);
         }
     }
@@ -258,7 +363,7 @@ class Gerador {
     acaoComum(no, def, exec, titulo) {
         const cmds = this.comandos(no, def, exec);
         const pol = valor(no, "emErro", "Parar").trim().toLowerCase();
-        this.l(`Log(${lit("▶ " + titulo)});`);
+        this.entrar(no, titulo);
 
         if (/retry|tentar|repetir/.test(pol)) {
             this.usar("Tentar");
@@ -269,7 +374,7 @@ class Gerador {
             this.l("{"); this.ind++; cmds.forEach((c) => this.l(c)); this.ind--; this.l("}");
             this.l("catch (Exception ex) when (ex is not OperationCanceledException)");
             this.l("{"); this.ind++;
-            this.l(`Log(${lit("  ❌ " + def.rotulo + ": ")} + ex.Message);`);
+            this.l(`Log(${lit("  ❌ " + this.rot(no, titulo) + ": ")} + ex.Message);`);
             this.l('Log("  ⊘ Erro ignorado (Em caso de erro = Continuar).");');
             this.ind--; this.l("}");
         } else {
@@ -300,6 +405,23 @@ class Gerador {
                 const nomeCombo = [ctrl && "Ctrl", shift && "Shift", alt && "Alt", tecla.trim()].filter(Boolean).join("+");
                 return [`Teclado.Enviar(${lit(envio)});   // ${com(nomeCombo)}`];
             }
+            case "variavel.definir": {
+                this.usar("Vars");
+                return [`Vars[${lit(this.nomeVar(no, "variavel"))}] = ${this.expr(no, "valor")};`];
+            }
+            case "variavel.aleatorio": {
+                this.usar("Vars", "Aleatorio");
+                return [`Vars[${lit(this.nomeVar(no, "variavel"))}] = Aleatorio(${this.inteiro(no, "min", "0")}, ${this.inteiro(no, "max", "100")}).ToString();   // de min a max, inclusive`];
+            }
+            case "imagem.clicar": case "imagem.existe": return this.comandosImagem(no, exec);
+            case "navegador.janela": {
+                this.usar("Navegador");
+                const nav = this.expr(no, "navegador"), jan = this.inteiro(no, "indiceJanela", "1"), aba = this.inteiro(no, "indiceAba", "0");
+                const l = [`if (!Navegador.Selecionar(${nav}, ${jan}, ${aba}))`];
+                if (this.bool(no, "erroSeNaoEncontrar")) l.push(`    throw new Exception(${lit(`Janela do navegador não encontrada (${com(valor(no, "navegador"))}, janela ${com(valor(no, "indiceJanela", "1"))}).`)});`);
+                else l.push('    Log("  ⊘ Janela não encontrada: o fluxo segue (Erro se não encontrar = desligado).");');
+                return l;
+            }
             case "fluxo.aguardar":
                 return [`await Task.Delay(${this.inteiro(no, "tempoMs", "1000")});`];
             case "fluxo.pausaManual":
@@ -307,6 +429,37 @@ class Gerador {
                 return [`Pausar(${lit("Aguardando ação manual: " + valor(no, "mensagem", "Execute a ação manualmente e clique em Retomar."))});`];
             default: return this.generica(no, def, exec);
         }
+    }
+
+    /** Clicar em Imagem / Imagem Existe?: procura na tela (ou na imagem de origem) e age sobre o resultado. */
+    comandosImagem(no, exec) {
+        this.usar("Imagem", "Vars");
+        const k = ++this.im, achou = `achou${k}`, px = `x${k}`, py = `y${k}`;
+        const origemVar = this.nomeVar(no, "origemVar");
+        if (origemVar) this.usar("R");
+        const origem = origemVar ? `R(${lit("{{" + origemVar + "}}")})` : '""';
+        const busca = `Imagem.Procurar(${this.expr(no, "imagem")}, ${this.inteiro(no, "confianca", "80")}, ${this.inteiro(no, "timeoutMs", "0")}, ${origem}, out int ${px}, out int ${py})`;
+        const l = [`bool ${achou} = ${busca};`];
+        const guarda = (prop, valorTrue, valorFalse) => { const n = this.nomeVar(no, prop); if (n) l.push(`Vars[${lit(n)}] = ${achou} ? ${valorTrue} : ${valorFalse};`); };
+
+        if (exec === "imagem.existe") {
+            guarda("variavel", '"True"', '"False"');
+            guarda("posicaoVar", `$"{${px}},{${py}}"`, '""');   // posição = "x,y" do centro da imagem
+            return l;
+        }
+        const soma = (v) => (v === "0" ? "" : ` + ${v}`);
+        const dx = soma(this.inteiro(no, "deslocX", "0")), dy = soma(this.inteiro(no, "deslocY", "0"));
+        const acao = valor(no, "acao", "Clicar").toLowerCase();
+        const vel = this.inteiro(no, "velocidade", "0");
+        this.usar("Mouse");
+        if (/mover/.test(acao)) l.push(`if (${achou}) Mouse.Mover(${px}${dx}, ${py}${dy}, ${vel});`);
+        else {
+            const cliques = /duplo/.test(acao) ? "2" : this.inteiro(no, "cliques", "1");
+            l.push(`if (${achou}) Mouse.Clique(${px}${dx}, ${py}${dy}, ${lit(valor(no, "botao", "Esquerdo"))}, ${cliques}, ${vel});`);
+        }
+        guarda("encontradoVar", '"True"', '"False"');
+        if (this.bool(no, "erroSeNaoEncontrar")) l.push(`if (!${achou}) throw new Exception(${lit("Imagem não encontrada na tela: " + valor(no, "imagem"))});`);
+        return l;
     }
 
     /** Ação ainda sem tradução: chamada genérica com todas as propriedades configuradas. */
@@ -322,11 +475,28 @@ class Gerador {
         return linhas;
     }
 
+    // ── Imagem Existe?: 1ª saída = existe, 2ª = não existe (igual ao motor: EscolherSaidaPorResultado) ──
+    ramosImagem(no, titulo, vistos) {
+        this.usar("Vars");
+        const nome = this.nomeVar(no, "variavel") || "imagemExiste";
+        const [sim, nao] = [buscar(this.f, no.proximos[0]), buscar(this.f, no.proximos[1])];
+        this.l(`if (Vars.TryGetValue(${lit(nome)}, out var existe${this.im}) && existe${this.im} == "True")`);
+        this.l("{"); this.ind++;
+        this.l(`Log(${lit(`  ➜ ${this.rot(no, titulo)} → EXISTE (1ª saída)`)});`);
+        if (sim) this.cadeia(sim, new Set(vistos)); else this.l("// ✓ Existe sem ligação: o fluxo termina aqui");
+        this.ind--; this.l("}");
+        this.l("else");
+        this.l("{"); this.ind++;
+        this.l(`Log(${lit(`  ➜ ${this.rot(no, titulo)} → NÃO EXISTE (2ª saída)`)});`);
+        if (nao) this.cadeia(nao, new Set(vistos)); else this.l("// ✗ Não existe sem ligação: o fluxo termina aqui");
+        this.ind--; this.l("}");
+    }
+
     // ── If / Else If ──
     condicaoIf(no, def, titulo, vistos, ehElse) {
         const [sim, nao] = [buscar(this.f, no.ramos?.sim), buscar(this.f, no.ramos?.nao)];
-        if (!ehElse) this.l(`Log(${lit("▶ " + titulo)});`);
-        if (!sim && !ehElse) this.l("// ⚠ a condição não tem a porta ✓ (Sim) ligada: o motor recusa o fluxo.");
+        if (!ehElse) this.entrar(no, titulo);
+        if (!sim && !ehElse) this.l(`// ⚠ '${this.rot(no, titulo)}': a condição não tem a porta ✓ (Sim) ligada: o motor recusa o fluxo.`);
         this.l(`${ehElse ? "else if" : "if"} (${this.condicao(no)})`);
         this.ramo(sim, vistos, "✓ Sim sem ligação: o fluxo termina aqui");
 
@@ -357,7 +527,7 @@ class Gerador {
         const limite = (n) => { if (max !== "0") this.l(`if (${n} >= ${max}) throw new Exception(${lit(`O laço '${titulo}' atingiu o limite de repetições (propriedade "Máximo de repetições"; 0 = sem limite).`)});`); };
         const fim = (n) => this.l(`Log(${lit(`  ✔ Laço '${titulo}' terminou após `)} + ${n} + " repetição(ões).");`);
 
-        this.l(`Log(${lit("▶ " + titulo)});`);
+        this.entrar(no, titulo);
         if (!corpo) { this.l(`throw new Exception(${lit(`O laço '${titulo}' não tem corpo: ligue a porta ↻ ao que deve se repetir.`)});`); return false; }
 
         this.lacos++;
@@ -438,7 +608,7 @@ class Gerador {
         const soltos = f.nos.filter((n) => !this.alcancados.has(n.id));
         if (soltos.length) {
             this.l();
-            this.l(`// Cards soltos (fora do fluxo, não executam): ${soltos.map((n) => com(tituloNo(this.cat.buscar(n.acao), n))).join(", ")}`);
+            this.l(`// Cards soltos (fora do fluxo, não executam): ${soltos.map((n) => this.rot(n, tituloNo(this.cat.buscar(n.acao), n))).join(", ")}`);
         }
         const corpo = this.out;
         // Dentro do corpo só aparece o que o fluxo usou; ajudas que dependem de outras já foram marcadas em usar().
@@ -453,11 +623,12 @@ class Gerador {
         for (const u of ordenados) L.push(`using ${u};`);
         L.push("", "namespace OrionFlow;", "", "internal static class Programa", "{");
         L.push("    static async Task Main()", "    {", '        Log("▶ Executando fluxo...");', "        try", "        {", "            await Executar();", '            Log("✓ Execução concluída com sucesso.");', "        }",
-            '        catch (Exception ex) { Log($"❌ Erro: {ex.Message}"); }', "    }", "");
+            '        catch (Exception ex) { Log($"❌ Erro no card {(_no.Length > 0 ? _no : "(antes do primeiro card)")}: {ex.Message}"); }', "    }", "");
         L.push("    static async Task Executar()", "    {");
         const corpoSemVazioInicial = corpo[0] === "" ? corpo.slice(1) : corpo;
         L.push(...corpoSemVazioInicial);
         L.push("    }", "", "    // ── Utilitários ──────────────────────────────────────────", "", '    static void Log(string mensagem) => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {mensagem}");');
+        L.push("", "    // Card em execução: o número (#n) é o mesmo do selo no canvas, então um erro aponta exatamente qual card falhou.", '    static string _no = "";', "    static void No(string rotulo)", "    {", "        _no = rotulo;", '        Log("▶ " + rotulo);', "    }");
         for (const n of usadas.filter((x) => AJUDAS[x].dentro)) { L.push(""); for (const ln of AJUDAS[n].linhas.split("\n")) L.push(ln ? "    " + ln : ""); }
         L.push("}");
         for (const n of usadas.filter((x) => !AJUDAS[x].dentro)) { L.push(""); L.push(...AJUDAS[n].linhas.split("\n")); }

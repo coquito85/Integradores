@@ -1,7 +1,7 @@
 // Desfazer / refazer por aba. Guarda "fotos" (JSON) do fluxo.
 // Como o editor chama aoAlterar() DEPOIS de cada mudanca, guardamos sempre a foto do estado atual
 // ("atual"); quando algo muda, a foto anterior vai para a pilha de desfazer.
-// Coloque em: wwwroot/js/editor/historico.js
+// Coloque em: wwwroot/js/editor/desfazer.js
 
 const LIMITE = 100;          // maximo de passos guardados por aba
 const JANELA_MS = 800;       // mudancas seguidas com a mesma "chave" viram um unico passo (ex.: digitar texto)

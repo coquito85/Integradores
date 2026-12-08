@@ -530,7 +530,7 @@ export class Canvas {
             svg("text", { class: "resumo", x: 58, y: desc ? 40 : 47 }, ajustar((ign ? "⊘ ignorado · " : "") + resumoNo(def, no, (r) => `↪${this.numeros.get(r.id) ?? "?"}.${r.prop}`), "11px 'Segoe UI', sans-serif", W - 58 - 12)));
         if (desc) g.append(svg("text", { class: "descricao-no", x: 58, y: 55, style: `fill:color-mix(in srgb, ${cor} 75%, var(--texto))` },
             ajustar(desc, "italic 10.5px 'Segoe UI', sans-serif", W - 58 - 12)));
-        g.append(...this.#badge(this.numeros.get(no.id)));
+        g.append(...this.#badge(this.numeros.get(no.id), this.numeros.soltos?.has(no.id)));
         if (pausa) g.append(svg("circle", { class: "marca-pausa", cx: W - 14, cy: 32, r: 5 }, svg("title", {}, "Ponto de pausa (F9)")));
         if (!inicio) g.append(svg("circle", { class: "porta", cx: W / 2, cy: 0, r: 5 }), svg("circle", { class: "porta-area entrada-hit", "data-porta": "entrada", cx: W / 2, cy: 0, r: 11 }));
         const chaves = fim ? null : chavesDe(cat, no);
@@ -547,14 +547,14 @@ export class Canvas {
     }
 
     /** Selo com o numero do cartao (canto superior direito), como DrawOrderBadge do WinForms. */
-    #badge(n) {
+    #badge(n, solto = false) {
         if (!n) return [];
         const txt = String(n), bw = txt.length === 1 ? 16 : txt.length === 2 ? 20 : 26, bh = 14;
         const x = W - bw - 4, y = 4;
-        return [svg("g", { class: "badge-ordem" },
+        return [svg("g", { class: solto ? "badge-ordem solto" : "badge-ordem" },
             svg("rect", { x, y, width: bw, height: bh, rx: 2 }),
             svg("text", { x: x + bw / 2, y: y + bh / 2, "text-anchor": "middle", "dominant-baseline": "central" }, txt),
-            svg("title", {}, `Ordem de execução: ${n}`))];
+            svg("title", {}, solto ? `Card nº ${n} (solto: fora do fluxo, não executa)` : `Card nº ${n} (ordem de execução; é o número que aparece no registro)`))];
     }
 
     /** Recalcula os numeros e atualiza so os selos (ligacao criada/removida muda a sequencia). */
@@ -566,7 +566,7 @@ export class Canvas {
         this.gNos.querySelectorAll(".no").forEach((g) => {
             g.querySelector(".badge-ordem")?.remove();
             const marca = g.querySelector(".marca-pausa");
-            const selo = this.#badge(this.numeros.get(g.dataset.id));
+            const selo = this.#badge(this.numeros.get(g.dataset.id), this.numeros.soltos?.has(g.dataset.id));
             if (marca) marca.before(...selo); else g.append(...selo);
         });
     }

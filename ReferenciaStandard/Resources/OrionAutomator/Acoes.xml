@@ -587,19 +587,19 @@
 
 		<Acao nome="foreach" grupo="Laços" rotulo="ForEach  (lista)" icone="∀" executor="laco.foreach"
 			  resumo="Para cada {itemVar} em {listaVar}{lista}"
-			  descricao="Repete o corpo uma vez para cada item de uma lista (texto separado por vírgula, linha, etc.).">
+			  descricao="Repete o corpo uma vez para cada item de uma lista (texto separado por vírgula, linha, etc.) ou para cada linha de uma tabela do Extrair CSV/Excel/JSON/XML/PDF.">
 			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Laço ForEach" categoria="1 - Geral"
 						 descricao="Título mostrado no cartão do fluxo."/>
 			<Propriedade nome="listaVar" rotulo="Lista de origem (variável)" tipo="texto" categoria="1 - Geral"
-						 descricao="Nome de uma variável que contém a lista. Se preenchida, substitui o campo Lista."/>
+						 descricao="Nome de uma variável que contém a lista ou o nome de uma tabela (ex.: dados). Com tabela, percorre linha a linha. Se preenchida, substitui o campo Lista."/>
 			<Propriedade nome="lista" rotulo="Lista" tipo="textoLongo" categoria="2 - Ação"
-						 descricao="Itens separados pelo separador escolhido. Aceita {{variável}}. Ex.: Ana, Bruno, Carla"/>
+						 descricao="Itens separados pelo separador escolhido. Aceita {{variável}}. Ex.: Ana, Bruno, Carla. Para percorrer uma tabela use só {{dados}}: o separador é ignorado."/>
 			<Propriedade nome="separador" rotulo="Separador" tipo="lista" padrao="Vírgula" opcoes="Vírgula|Ponto e vírgula|Quebra de linha|Barra vertical|Tabulação|Espaço|Personalizado" categoria="2 - Ação"
 						 descricao="Como os itens estão separados dentro do texto."/>
 			<Propriedade nome="separadorTexto" rotulo="Separador personalizado" tipo="texto" categoria="2 - Ação"
 						 descricao="Usado só quando o Separador for Personalizado. \n = quebra de linha, \t = tabulação."/>
 			<Propriedade nome="itemVar" rotulo="Variável do item" tipo="texto" padrao="item" obrigatorio="true" categoria="2 - Ação"
-						 descricao="Recebe o item da volta atual. Use {{item}} nos outros cards."/>
+						 descricao="Recebe o item da volta atual. Use {{item}} nos outros cards. Com tabela: {{item.Campo}} (valor da coluna), {{item.linha}} (linha no arquivo, para o Gravar no CSV) e {{item.indice}}."/>
 			<Propriedade nome="indiceVar" rotulo="Variável da posição" tipo="texto" padrao="indice" categoria="2 - Ação"
 						 descricao="Opcional. Recebe a posição do item (1, 2, 3...). Vazio = não grava."/>
 			<Propriedade nome="aparar" rotulo="Remover espaços das pontas" tipo="bool" padrao="True" categoria="2 - Ação"
@@ -1150,7 +1150,7 @@
 			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair CSV" categoria="1 - Geral"
 						 descricao="Título mostrado no cartão do fluxo."/>
 			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
-						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i) e {{nome.total}}."/>
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i), {{nome.total}} e {{nome.linhas}}. No ForEach, Lista = {{nome}} percorre linha a linha."/>
 			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos CSV/TXT (*.csv;*.txt)|*.csv;*.txt|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
 						 descricao="Caminho do arquivo CSV. Aceita {{variável}} e %TEMP%."/>
 			<Propriedade nome="separador" rotulo="Separador" tipo="lista" padrao="Auto" opcoes="Auto|;|,|Tab" categoria="2 - Origem"
@@ -1183,7 +1183,7 @@
 			<Propriedade nome="modo" rotulo="Onde gravar" tipo="lista" padrao="Linha pelo número" opcoes="Linha pelo número|Linha pela chave|Última linha|Nova linha no final" categoria="3 - Linha"
 						 descricao="Linha pelo número: usa o campo 'Número da linha'. Linha pela chave: acha a linha onde a coluna chave tem o valor chave (mais seguro se o Extrair CSV usou filtros). Última linha: última linha de dados. Nova linha no final: acrescenta uma linha."/>
 			<Propriedade nome="linha" rotulo="Número da linha" tipo="texto" padrao="1" categoria="3 - Linha"
-						 descricao="Só em 'Linha pelo número'. 1 = primeira linha de dados (depois do cabeçalho), igual ao i de {{dados[i].Campo}} quando o Extrair CSV não usa filtros, duplicadas nem limite. Aceita {{variável}}, por exemplo {{i}} dentro de um laço."/>
+						 descricao="Só em 'Linha pelo número'. 1 = primeira linha de dados (depois do cabeçalho). Dentro de um ForEach sobre a tabela, use {{item.linha}}: aponta a linha certa no arquivo mesmo com filtros, duplicadas ou limite."/>
 			<Propriedade nome="colunaChave" rotulo="Coluna chave" tipo="texto" categoria="3 - Linha"
 						 descricao="Só em 'Linha pela chave'. Nome da coluna usada para achar a linha. Ex.: Email."/>
 			<Propriedade nome="valorChave" rotulo="Valor chave" tipo="texto" categoria="3 - Linha"
@@ -1191,7 +1191,7 @@
 			<Propriedade nome="todasCorrespondentes" rotulo="Gravar em todas as linhas encontradas" tipo="bool" padrao="False" categoria="3 - Linha"
 						 descricao="Só em 'Linha pela chave'. Desmarcado: grava só na primeira linha encontrada."/>
 			<Propriedade nome="valores" rotulo="Valores a gravar" tipo="textoLongo" obrigatorio="true" categoria="4 - Valores"
-						 descricao="Um por linha: Coluna|valor. Ex.: Resposta|Enviado em {{data}}. O valor aceita {{variável}}. Em 'Nova linha no final', as colunas não citadas ficam vazias."/>
+						 descricao="Um por linha: Coluna|valor. Ex.: situacao|Sim ou Resposta|Enviado em {{data}}. O valor aceita {{variável}}. Em 'Nova linha no final', as colunas não citadas ficam vazias."/>
 			<Propriedade nome="criarColunas" rotulo="Criar coluna se não existir" tipo="bool" padrao="True" categoria="4 - Valores"
 						 descricao="Marcado: uma coluna nova é acrescentada ao cabeçalho. Desmarcado: coluna inexistente gera erro."/>
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"

@@ -574,6 +574,10 @@
     stroke-width: 1;
 }
 
+.no .badge-ordem.solto {
+    opacity: .55;
+}
+
 .no .badge-ordem text {
     fill: #fff;
     font-size: 10px;

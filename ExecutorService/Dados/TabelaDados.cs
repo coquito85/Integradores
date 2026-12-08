@@ -70,6 +70,22 @@ namespace ExecutorService.Dados
     {
         public List<string> Colunas { get; } = new();
         public List<string[]> Linhas { get; } = new();
+        public List<int> Origem { get; } = new();
+
+        public int LinhaOrigem(int indice) => indice < Origem.Count ? Origem[indice] : indice + 1;
+
+        private TabelaDados Vazia()
+        {
+            var nova = new TabelaDados();
+            nova.Colunas.AddRange(Colunas);
+            return nova;
+        }
+
+        private void Adicionar(string[] linha, int origem)
+        {
+            Linhas.Add(linha);
+            Origem.Add(origem);
+        }
 
         public int Indice(string coluna) => Colunas.FindIndex(c => string.Equals(c, coluna?.Trim(), StringComparison.OrdinalIgnoreCase));
 
@@ -91,7 +107,11 @@ namespace ExecutorService.Dados
             }
             var nova = new TabelaDados();
             nova.Colunas.AddRange(idx.Select(i => Colunas[i]));
-            foreach (var l in Linhas) nova.Linhas.Add(idx.Select(i => i < l.Length ? l[i] : "").ToArray());
+            for (int n = 0; n < Linhas.Count; n++)
+            {
+                var l = Linhas[n];
+                nova.Adicionar(idx.Select(i => i < l.Length ? l[i] : "").ToArray(), LinhaOrigem(n));
+            }
             return nova;
         }
 
@@ -105,28 +125,29 @@ namespace ExecutorService.Dados
             }).ToList();
             if (regras.Count == 0) return this;
 
-            var nova = new TabelaDados();
-            nova.Colunas.AddRange(Colunas);
-            foreach (var l in Linhas)
-                if (regras.All(r => r.c.Testar(r.i < l.Length ? l[r.i] : "", r.valor))) nova.Linhas.Add(l);
+            var nova = Vazia();
+            for (int n = 0; n < Linhas.Count; n++)
+            {
+                var l = Linhas[n];
+                if (regras.All(r => r.c.Testar(r.i < l.Length ? l[r.i] : "", r.valor))) nova.Adicionar(l, LinhaOrigem(n));
+            }
             return nova;
         }
 
         public TabelaDados SemDuplicadas()
         {
             var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var nova = new TabelaDados();
-            nova.Colunas.AddRange(Colunas);
-            foreach (var l in Linhas) if (vistos.Add(string.Join("\u001F", l))) nova.Linhas.Add(l);
+            var nova = Vazia();
+            for (int n = 0; n < Linhas.Count; n++)
+                if (vistos.Add(string.Join("\u001F", Linhas[n]))) nova.Adicionar(Linhas[n], LinhaOrigem(n));
             return nova;
         }
 
         public TabelaDados Limitar(int max)
         {
             if (max <= 0 || Linhas.Count <= max) return this;
-            var nova = new TabelaDados();
-            nova.Colunas.AddRange(Colunas);
-            nova.Linhas.AddRange(Linhas.Take(max));
+            var nova = Vazia();
+            for (int n = 0; n < max; n++) nova.Adicionar(Linhas[n], LinhaOrigem(n));
             return nova;
         }
     }

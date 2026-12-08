@@ -113,7 +113,8 @@ namespace ExecutorService.Acoes
                 return r.Nota >= confianca ? Ajusta(r.Centro, r.Escala) : null;
             }
 
-            int offX = regiao?.X ?? 0, offY = regiao?.Y ?? 0;
+            var areaBusca = AreaDaCaptura(regiao);   // sem região = TODOS os monitores (a origem pode ser negativa)
+            int offX = areaBusca.X, offY = areaBusca.Y;
 
             var limite = timeoutMs > 0 ? DateTime.UtcNow.AddMilliseconds(timeoutMs) : DateTime.UtcNow;
             double melhorRapida = 0;
@@ -179,7 +180,8 @@ namespace ExecutorService.Acoes
             using Mat src = estatica ? Cv2.ImRead(origemEstatica!, ImreadModes.Color) : CapturarMat(regiao);
             if (src.Empty()) throw new Exception("Imagem vazia ou inválida para o OCR.");
 
-            int baseX = estatica ? 0 : regiao?.X ?? 0, baseY = estatica ? 0 : regiao?.Y ?? 0;
+            var areaLeitura = AreaDaCaptura(regiao);
+            int baseX = estatica ? 0 : areaLeitura.X, baseY = estatica ? 0 : areaLeitura.Y;
             var achados = new List<TextoOcr>();
 
             void Rodar(Mat parte, int offX, int offY, double escala)
@@ -288,9 +290,13 @@ namespace ExecutorService.Acoes
             return Path.GetFullPath(destino);
         }
 
+        /// <summary>Região informada ou, sem ela, a área virtual com todos os monitores (X/Y podem ser negativos se houver monitor à esquerda/acima do principal).</summary>
+        private static System.Drawing.Rectangle AreaDaCaptura(System.Drawing.Rectangle? regiao) =>
+            regiao is { Width: > 0, Height: > 0 } r ? r : System.Windows.Forms.SystemInformation.VirtualScreen;
+
         private static System.Drawing.Bitmap CapturarBitmap(System.Drawing.Rectangle? regiao)
         {
-            var area = regiao is { Width: > 0, Height: > 0 } r ? r : System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
+            var area = AreaDaCaptura(regiao);
             var bmp = new System.Drawing.Bitmap(area.Width, area.Height);
             using var g = System.Drawing.Graphics.FromImage(bmp);
             g.CopyFromScreen(area.Location, System.Drawing.Point.Empty, area.Size);

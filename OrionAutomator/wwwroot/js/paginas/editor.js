@@ -8,10 +8,10 @@ import { toast, falhou, confirmar, menu, escolherTipoFluxo } from "../ui.js";
 import { Canvas, temAreaTransf } from "../editor/canvas.js";
 import { criarCatalogo } from "../editor/catalogo.js";
 import { criarPropriedades } from "../editor/propriedades.js";
-import { Historico } from "../editor/historico.js";
+import { Historico } from "../editor/desfazer.js";
 import { gerarCodigo, tokenizarLinha } from "../editor/codigo.js";
 import { armarPip, desarmarPip } from "../pip.js";
-import { TIPOS_FLUXO, tipoDe, novoFluxo, normalizar, serializar, totalConexoes, problemas, tituloNo, ehInicio, ehIgnorado, temPausa, ramoPara, RAMOS } from "../editor/modelo.js";
+import { TIPOS_FLUXO, tipoDe, novoFluxo, normalizar, serializar, numerarNos, totalConexoes, problemas, tituloNo, ehInicio, ehIgnorado, temPausa, ramoPara, RAMOS } from "../editor/modelo.js";
 
 const pref = (k, p) => { try { return Number(localStorage.getItem("orion." + k)) || p; } catch { return p; } };
 const gravarPref = (k, v) => { try { localStorage.setItem("orion." + k, String(Math.round(v))); } catch { /* sem storage */ } };
@@ -474,7 +474,7 @@ export default {
             const lista = problemas(fluxo, cat(), desde);
             if (lista.length) {
                 log(`❌ O fluxo tem ${lista.length} problema(s) e não foi executado:`, "erro");
-                for (const p of lista) log(`   • ${p.titulo}: ${p.mensagem}`, "erro");
+                for (const p of lista) log(`   • ${p.no && canvas.numeros.get(p.no.id) ? `#${canvas.numeros.get(p.no.id)} ` : ""}${p.titulo}: ${p.mensagem}`, "erro");   // "#n" = número do selo do card
                 if (lista[0].no) { canvas.selecionar(lista[0].no.id); canvas.mostrarNo(lista[0].no); }
                 toast("Corrija as propriedades destacadas antes de executar.", "aviso");
                 return false;
@@ -483,7 +483,10 @@ export default {
             canvas.limparEstados();
             log(`Tipo: ${tipoDe(fluxo).rotulo}`, "");
             abaExec = ativa;
-            try { await chamar("execucao.iniciar", { fluxo: serializar(fluxo), inicioId }); return true; }
+            // O motor usa o MESMO número do selo nos registros ("▶ #14 Tecla Especial", "❌ Erro (card #14 ...)"); vai só na execução, nunca no arquivo salvo.
+            const dto = serializar(fluxo), numeros = numerarNos(fluxo, cat());
+            for (const n of dto.nos) { const num = numeros.get(n.id); if (num) n.valores._numero = String(num); }
+            try { await chamar("execucao.iniciar", { fluxo: dto, inicioId }); return true; }
             catch (e) { falhou(e); return false; }
         }
 

@@ -1,6 +1,8 @@
-﻿using ExecutorService.Executores;
+﻿using ExecutorService.Dados;
+using ExecutorService.Executores;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace ExecutorService.Acoes
 {
@@ -177,6 +179,13 @@ namespace ExecutorService.Acoes
             string indiceVar = no.Texto("indiceVar").Trim();
             if (indiceVar.Length > 0) indiceVar = TextoUtil.NomeVariavel(indiceVar, "Para cada: variável do índice");
 
+            var tabela = TabelaDaOrigem(no, ctx, out string nomeTabela);
+            if (tabela != null)
+            {
+                foreach (var volta in PorLinha(tabela, nomeTabela, itemVar, indiceVar, ctx)) yield return volta;
+                yield break;
+            }
+
             string origemVar = no.Texto("listaVar").Trim(), bruto;
             if (origemVar.Length > 0)
             {
@@ -200,6 +209,67 @@ namespace ExecutorService.Acoes
                 var atrib = new List<(string, string)> { (itemVar, itens[i]) };
                 if (indiceVar.Length > 0) atrib.Add((indiceVar, (i + 1).ToString(Inv)));
                 yield return new Volta(atrib, $"ForEach {itemVar}=\"{itens[i]}\"  ({i + 1}/{itens.Count})");
+            }
+        }
+
+        private static readonly Regex SoVariavel = new(@"^\{\{\s*([^{}\[\]]+?)\s*\}\}$", RegexOptions.Compiled);
+
+        private static TabelaDados? TabelaDaOrigem(NoFluxo no, ContextoExecucao ctx, out string nome)
+        {
+            nome = no.Texto("listaVar").Trim();
+            if (nome.Length > 0) nome = TextoUtil.NomeVariavel(nome, "Para cada: lista de origem (variável)");
+            else
+            {
+                var m = SoVariavel.Match(no.Texto("lista").Trim());
+                if (!m.Success) return null;
+                nome = m.Groups[1].Value.Trim();
+            }
+
+            var t = BuscarTabela(ctx, nome);
+            if (t != null) return t;
+
+            foreach (var sufixo in new[] { ".indices", ".linhas" })
+                if (nome.EndsWith(sufixo, StringComparison.OrdinalIgnoreCase))
+                {
+                    string baseNome = nome[..^sufixo.Length];
+                    t = BuscarTabela(ctx, baseNome);
+                    if (t != null) { nome = baseNome; return t; }
+                }
+            return null;
+        }
+
+        private static TabelaDados? BuscarTabela(ContextoExecucao ctx, string nome)
+        {
+            if (ctx.Tabelas.TryGetValue(nome, out var t)) return t;
+            foreach (var kv in ctx.Tabelas)
+                if (string.Equals(kv.Key, nome, StringComparison.OrdinalIgnoreCase)) return kv.Value;
+            return null;
+        }
+
+        private static IEnumerable<Volta> PorLinha(TabelaDados t, string nomeTabela, string itemVar, string indiceVar, ContextoExecucao ctx)
+        {
+            foreach (var k in ctx.Variaveis.Keys.Where(k => k.StartsWith(itemVar + ".", StringComparison.OrdinalIgnoreCase)).ToList())
+                ctx.Variaveis.Remove(k);
+
+            var colunas = t.Colunas.ToArray();
+            var linhas = t.Linhas.ToArray();
+            int total = linhas.Length;
+            if (total == 0) ctx.Log($"  ⚠ Para cada: a tabela '{nomeTabela}' não tem linhas, nenhuma repetição.");
+
+            for (int i = 0; i < total; i++)
+            {
+                string linha = t.LinhaOrigem(i).ToString(Inv);
+                var atrib = new List<(string, string)>
+                {
+                    (itemVar, linha),
+                    (itemVar + ".linha", linha),
+                    (itemVar + ".indice", (i + 1).ToString(Inv))
+                };
+                for (int c = 0; c < colunas.Length; c++)
+                    atrib.Add((itemVar + "." + colunas[c], (c < linhas[i].Length ? linhas[i][c] : "").Replace("\r", " ").Replace("\n", " ")));
+                if (indiceVar.Length > 0) atrib.Add((indiceVar, (i + 1).ToString(Inv)));
+
+                yield return new Volta(atrib, $"ForEach {itemVar} = linha {linha} de {nomeTabela}  ({i + 1}/{total})");
             }
         }
     }

@@ -135,8 +135,50 @@ namespace OrionAutomator.Servicos
         }
     }
 
+    /// <summary>
+    /// Base das camadas em tela cheia (todos os monitores). Com monitores de escalas diferentes (PerMonitorV2) o Windows manda
+    /// WM_DPICHANGED assim que a janela abre e o WinForms REDIMENSIONA o formulário: ele deixa de cobrir a tela virtual, o arrasto
+    /// sai da janela e a captura "fecha"/não termina. Aqui o aviso é ignorado, a área é reaplicada em pixels físicos
+    /// e o mouse é lido de Cursor.Position (tela), sem depender da escala do formulário.
+    /// </summary>
+    internal abstract class SeletorTelaCheia : Form
+    {
+        private const int WM_DPICHANGED = 0x02E0;
+        private const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
+        private static readonly IntPtr HWND_TOPMOST = new(-1);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+        /// <summary>Tela virtual (todos os monitores) em pixels físicos; (0,0) da foto = Area.Location.</summary>
+        protected Rectangle Area { get; }
+
+        protected SeletorTelaCheia(Rectangle area)
+        {
+            Area = area;
+            AutoScaleMode = AutoScaleMode.None;
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            Bounds = area;
+            TopMost = true;
+            ShowInTaskbar = false;
+        }
+
+        /// <summary>Posição do mouse em coordenadas da foto.</summary>
+        protected System.Drawing.Point MouseNaFoto() => new(Cursor.Position.X - Area.X, Cursor.Position.Y - Area.Y);
+
+        private void Cobrir() => SetWindowPos(Handle, HWND_TOPMOST, Area.X, Area.Y, Area.Width, Area.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Cobrir(); }
+        protected override void OnShown(EventArgs e) { Cobrir(); base.OnShown(e); }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == WM_DPICHANGED) { m.Result = IntPtr.Zero; Cobrir(); return; }   // não deixa o WinForms encolher/ampliar a camada
+            base.WndProc(ref m);
+        }
+    }
+
     /// <summary>Tela cheia congelada: o usuário arrasta o retângulo da imagem. Esc ou botão direito cancela.</summary>
-    internal sealed class SeletorRegiaoForm : Form
+    internal sealed class SeletorRegiaoForm : SeletorTelaCheia
     {
         private static readonly Color Destaque = Color.FromArgb(29, 158, 117);   // verde do tema
         private readonly Bitmap _foto;
@@ -146,15 +188,9 @@ namespace OrionAutomator.Servicos
         /// <summary>Retângulo escolhido, em coordenadas da foto (0,0 = canto da tela virtual).</summary>
         public Rectangle Selecao { get; private set; }
 
-        public SeletorRegiaoForm(Bitmap foto, Rectangle area)
+        public SeletorRegiaoForm(Bitmap foto, Rectangle area) : base(area)
         {
             _foto = foto;
-            AutoScaleMode = AutoScaleMode.None;
-            FormBorderStyle = FormBorderStyle.None;
-            StartPosition = FormStartPosition.Manual;
-            Bounds = area;
-            TopMost = true;
-            ShowInTaskbar = false;
             DoubleBuffered = true;
             KeyPreview = true;
             Cursor = Cursors.Cross;
@@ -206,20 +242,20 @@ namespace OrionAutomator.Servicos
         {
             if (e.Button == MouseButtons.Right) { DialogResult = DialogResult.Cancel; return; }
             if (e.Button != MouseButtons.Left) return;
-            _arrastando = true; _ini = _fim = e.Location; Invalidate();
+            _arrastando = true; _ini = _fim = MouseNaFoto(); Invalidate();
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             if (!_arrastando) return;
-            _fim = e.Location; Invalidate();
+            _fim = MouseNaFoto(); Invalidate();
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
             if (!_arrastando || e.Button != MouseButtons.Left) return;
             _arrastando = false;
-            _fim = e.Location;
+            _fim = MouseNaFoto();
             var r = Rectangle.Intersect(Retangulo(), new Rectangle(0, 0, _foto.Width, _foto.Height));
             if (r.Width < 8 || r.Height < 8) { Invalidate(); return; }   // clique solto/arrasto minúsculo: tenta de novo
             Selecao = r;
@@ -237,7 +273,7 @@ namespace OrionAutomator.Servicos
     /// 2ª camada da captura (cards que clicam): a tela continua congelada, o recorte fica destacado e o usuário clica no ponto
     /// de referência (pode ser dentro ou ao lado da imagem). Esc ou botão direito = sem ponto, só a imagem capturada.
     /// </summary>
-    internal sealed class SeletorPontoForm : Form
+    internal sealed class SeletorPontoForm : SeletorTelaCheia
     {
         private static readonly Color Destaque = Color.FromArgb(29, 158, 117);
         private static readonly Color Alvo = Color.FromArgb(235, 40, 40);
@@ -248,15 +284,9 @@ namespace OrionAutomator.Servicos
         /// <summary>Ponto clicado, em coordenadas da foto (mesma base de Selecao).</summary>
         public System.Drawing.Point Ponto { get; private set; }
 
-        public SeletorPontoForm(Bitmap foto, Rectangle area, Rectangle recorte)
+        public SeletorPontoForm(Bitmap foto, Rectangle area, Rectangle recorte) : base(area)
         {
             _foto = foto; _recorte = recorte;
-            AutoScaleMode = AutoScaleMode.None;
-            FormBorderStyle = FormBorderStyle.None;
-            StartPosition = FormStartPosition.Manual;
-            Bounds = area;
-            TopMost = true;
-            ShowInTaskbar = false;
             DoubleBuffered = true;
             KeyPreview = true;
             Cursor = Cursors.Cross;
@@ -303,13 +333,13 @@ namespace OrionAutomator.Servicos
             g.DrawString(rotulo, fonte, Brushes.White, caixa.X + 12, caixa.Y + 6);
         }
 
-        protected override void OnMouseMove(MouseEventArgs e) { _mouse = e.Location; Invalidate(); }
+        protected override void OnMouseMove(MouseEventArgs e) { _mouse = MouseNaFoto(); Invalidate(); }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Right) { DialogResult = DialogResult.Cancel; return; }
             if (e.Button != MouseButtons.Left) return;
-            Ponto = e.Location;
+            Ponto = MouseNaFoto();
             DialogResult = DialogResult.OK;
         }
 

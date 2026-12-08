@@ -10,8 +10,15 @@ namespace ExecutorService.Controller
         private CancellationTokenSource? _cts;
         private volatile bool _pausado;
         private int _lacosAbertos;
+        private string _noAtual = "";   // "#14 Tecla Especial": último card iniciado (aparece no log quando algo dá erro)
 
-        private sealed record Corrida(ModeloFluxo Modelo, CatalogoAcoes Catalogo, RegistroExecutores Registro, ContextoExecucao Ctx, string? InicioId, CancellationToken Ct);
+        private sealed record Corrida(ModeloFluxo Modelo, CatalogoAcoes Catalogo, RegistroExecutores Registro, ContextoExecucao Ctx, string? InicioId, CancellationToken Ct, IReadOnlyDictionary<string, int> Numeros);
+
+        /// <summary>Identificação do card nos logs: "#14 Tecla Especial" (o número é o mesmo do selo no canvas).</summary>
+        private static string Rot(NoFluxo no, DefinicaoAcao? def, Corrida c) => Rot(no, def, c.Numeros);
+
+        private static string Rot(NoFluxo no, DefinicaoAcao? def, IReadOnlyDictionary<string, int> numeros) =>
+            numeros.TryGetValue(no.Id, out int n) && n > 0 ? $"#{n} {no.Titulo(def)}" : no.Titulo(def);
 
         public bool EmExecucao { get; private set; }
         public bool Pausado => _pausado;
@@ -58,11 +65,13 @@ namespace ExecutorService.Controller
                 EstadoMudou?.Invoke();
                 Log?.Invoke("▶ Executando fluxo...");
 
+                var numeros = NumeracaoFluxo.Calcular(modelo, catalogo);
+
                 NoFluxo? atual;
                 if (inicioId != null)
                 {
                     atual = modelo.Buscar(inicioId) ?? throw new Exception("O nó escolhido para iniciar não existe mais no fluxo.");
-                    Log?.Invoke($"▶ A partir de '{atual.Titulo(catalogo.Buscar(atual.AcaoId))}'");
+                    Log?.Invoke($"▶ A partir de '{Rot(atual, catalogo.Buscar(atual.AcaoId), numeros)}'");
                 }
                 else
                 {
@@ -71,7 +80,8 @@ namespace ExecutorService.Controller
                 }
 
                 _lacosAbertos = 0;
-                await ExecutarCadeiaAsync(atual, new Corrida(modelo, catalogo, registro, ctx, inicioId, ct));
+                _noAtual = "";
+                await ExecutarCadeiaAsync(atual, new Corrida(modelo, catalogo, registro, ctx, inicioId, ct, numeros));
                 Log?.Invoke("✓ Execução concluída com sucesso.");
             }
             catch (OperationCanceledException) { Log?.Invoke("⛔ Execução interrompida pelo usuário."); }
@@ -79,7 +89,8 @@ namespace ExecutorService.Controller
             catch (Exception ex)
             {
                 Diagnostico?.Invoke("Erro na execução: " + ex);
-                Log?.Invoke($"❌ Erro: {ex.Message}");
+                string onde = _noAtual.Length > 0 && !ex.Message.Contains(_noAtual) ? $" (card {_noAtual})" : "";
+                Log?.Invoke($"❌ Erro{onde}: {ex.Message}");
             }
             finally
             {
@@ -120,7 +131,7 @@ namespace ExecutorService.Controller
             if (saidas.Count > 2)
                 c.Ctx.Log("  ⚠ Este card usa só 2 saídas (✓ Existe e ✗ Não existe); as outras são ignoradas.");
 
-            c.Ctx.Log($"  ➜ '{no.Titulo(c.Catalogo.Buscar(no.AcaoId))}' → {(existe ? "EXISTE (1ª saída)" : "NÃO EXISTE (2ª saída)")}");
+            c.Ctx.Log($"  ➜ '{Rot(no, c.Catalogo.Buscar(no.AcaoId), c)}' → {(existe ? "EXISTE (1ª saída)" : "NÃO EXISTE (2ª saída)")}");
 
             var destino = c.Modelo.Buscar(saidas[existe ? 0 : 1]);
             if (destino == null)
@@ -154,14 +165,17 @@ namespace ExecutorService.Controller
                 while (_pausado) await Task.Delay(100, ct);
 
                 if (!visitados.Add(atual.Id) && avisados.Add(atual.Id))
-                    Log?.Invoke($"↺ Retorno a '{c.Catalogo.Buscar(atual.AcaoId)?.Rotulo ?? atual.AcaoId}': o fluxo repete este trecho até um Fim, um card sem saída ou Parar. Para repetir um número definido de vezes, use um laço.");
+                    Log?.Invoke($"↺ Retorno ao card '{Rot(atual, c.Catalogo.Buscar(atual.AcaoId), c)}': o fluxo repete este trecho até um Fim, um card sem saída ou Parar. Para repetir um número definido de vezes, use um laço.");
 
                 var def = c.Catalogo.Buscar(atual.AcaoId)
-                    ?? throw new Exception($"Ação '{atual.AcaoId}' não existe no catálogo (Acoes.xml).");
+                    ?? throw new Exception($"Card #{(c.Numeros.TryGetValue(atual.Id, out int nDef) ? nDef : 0)}: ação '{atual.AcaoId}' não existe no catálogo (Acoes.xml).");
+
+                string rotulo = Rot(atual, def, c);
+                _noAtual = rotulo;
 
                 if (atual.Ignorado)
                 {
-                    Log?.Invoke($"⊘ {atual.Titulo(def)} (ignorado)");
+                    Log?.Invoke($"⊘ {rotulo} (ignorado)");
                     atual = ProximoDe(atual, def, c.Modelo);
                     continue;
                 }
@@ -169,14 +183,14 @@ namespace ExecutorService.Controller
                 if (atual.PontoPausa && atual.Id != c.InicioId)
                 {
                     _pausado = true;
-                    Log?.Invoke($"⏸ Ponto de pausa em '{atual.Titulo(def)}'. Use Retomar para continuar.");
+                    Log?.Invoke($"⏸ Ponto de pausa em '{rotulo}'. Use Retomar para continuar.");
                     EstadoMudou?.Invoke();
                     while (_pausado) await Task.Delay(100, ct);
                 }
 
                 if (Laco.EhRepeticao(def.Executor))
                 {
-                    Log?.Invoke($"▶ {atual.Titulo(def)}");
+                    Log?.Invoke($"▶ {rotulo}");
                     if (await ExecutarLacoAsync(atual, def, c)) return true;
                     atual = ProximoDe(atual, def, c.Modelo);
                     continue;
@@ -184,7 +198,7 @@ namespace ExecutorService.Controller
 
                 if (Condicao.EhCondicao(def.Executor))
                 {
-                    Log?.Invoke($"▶ {atual.Titulo(def)}");
+                    Log?.Invoke($"▶ {rotulo}");
                     Marcar(atual, EstadoNo.Executando);
                     NoFluxo? destino;
                     try
@@ -192,14 +206,14 @@ namespace ExecutorService.Controller
                         ValidarPropriedades(atual, def);
 
                         var saidas = atual.Saidas();
-                        c.Ctx.Log($"  🔎 Saídas de '{atual.Titulo(def)}': {saidas.Count} → [{string.Join(", ", saidas)}]");
+                        c.Ctx.Log($"  🔎 Saídas de '{rotulo}': {saidas.Count} → [{string.Join(", ", saidas)}]");
                         if (saidas.Count == 0)
-                            throw new Exception($"A condição '{atual.Titulo(def)}' não tem saída: ligue a 1ª saída (✓ Sim).");
+                            throw new Exception($"A condição '{rotulo}' não tem saída: ligue a 1ª saída (✓ Sim).");
                         if (saidas.Count > 2)
                             c.Ctx.Log("  ⚠ Uma condição usa só 2 saídas (✓ Sim e ✗ Não); as outras são ignoradas.");
 
                         bool verdadeiro = Condicao.Avaliar(atual, c.Ctx);
-                        c.Ctx.Log($"  ➜ '{atual.Titulo(def)}' → {(verdadeiro ? "VERDADEIRO (✓ Sim)" : "FALSO (✗ Não)")}");
+                        c.Ctx.Log($"  ➜ '{rotulo}' → {(verdadeiro ? "VERDADEIRO (✓ Sim)" : "FALSO (✗ Não)")}");
 
                         int indice = verdadeiro ? 0 : 1;
                         destino = indice < saidas.Count ? c.Modelo.Buscar(saidas[indice]) : null;
@@ -218,13 +232,13 @@ namespace ExecutorService.Controller
 
                 if (Laco.EhSinal(def.Executor))
                 {
-                    Log?.Invoke($"▶ {atual.Titulo(def)}");
+                    Log?.Invoke($"▶ {rotulo}");
                     Marcar(atual, EstadoNo.Executando);
                     try
                     {
                         ValidarPropriedades(atual, def);
                         if (_lacosAbertos == 0)
-                            throw new Exception($"'{atual.Titulo(def)}' só funciona dentro de um laço: ligue-o ao corpo (↻) de um For, While ou ForEach.");
+                            throw new Exception($"'{rotulo}' só funciona dentro de um laço: ligue-o ao corpo (↻) de um For, While ou ForEach.");
 
                         bool dispara = AvaliadorCondicao.Avaliar(c.Ctx.Resolver(atual.Texto("valorA")), atual.Texto("operador", "sempre"), c.Ctx.Resolver(atual.Texto("valorB")));
                         Marcar(atual, EstadoNo.Sucesso);
@@ -244,7 +258,7 @@ namespace ExecutorService.Controller
 
                 if (def.Executor.Equals("fluxo.pausaManual", StringComparison.OrdinalIgnoreCase))
                 {
-                    Log?.Invoke($"▶ {atual.Titulo(def)}");
+                    Log?.Invoke($"▶ {rotulo}");
                     Marcar(atual, EstadoNo.Executando);
                     string msg = atual.Texto("mensagem", "Execute a ação manualmente e clique em Retomar.");
                     Log?.Invoke($"  ✋ Aguardando ação manual: {msg}");
@@ -257,9 +271,9 @@ namespace ExecutorService.Controller
                 }
 
                 var executor = c.Registro.Buscar(def.Executor)
-                    ?? throw new Exception($"'{def.Rotulo}': executor '{def.Executor}' não está registrado.");
+                    ?? throw new Exception($"'{rotulo}': executor '{def.Executor}' não está registrado.");
 
-                Log?.Invoke($"▶ {atual.Titulo(def)}");
+                Log?.Invoke($"▶ {rotulo}");
 
                 if (def.Executor.Equals("variavel.datahora", StringComparison.OrdinalIgnoreCase))
                 {
@@ -277,7 +291,7 @@ namespace ExecutorService.Controller
                     }
                 }
 
-                bool continuar = await ExecutarNoAsync(atual, def, executor, c.Ctx, ct);
+                bool continuar = await ExecutarNoAsync(atual, def, executor, c);
                 if (!continuar) return true;
 
                 if (def.Executor.Equals("fluxo.fim", StringComparison.OrdinalIgnoreCase)) return true;
@@ -297,7 +311,7 @@ namespace ExecutorService.Controller
         {
             var ct = c.Ct;
             var ctx = c.Ctx;
-            string titulo = no.Titulo(def);
+            string titulo = Rot(no, def, c);
             Marcar(no, EstadoNo.Executando);
 
             try
@@ -415,7 +429,7 @@ namespace ExecutorService.Controller
 
                     tick++;
                     ctx.Log($"  🕒 Execução #{tick} em {inicio:dd/MM/yyyy HH:mm:ss}");
-                    await ExecutarNoAsync(no, def, executor, ctx, ct);
+                    await ExecutarNoAsync(no, def, executor, c);
 
                     try { if (proximo != null && await ExecutarCadeiaAsync(proximo, c)) return true; }
                     catch (ProximoLacoSinal) { ctx.Log("  ⏭ Próximo loop"); }
@@ -433,8 +447,11 @@ namespace ExecutorService.Controller
             return false;
         }
 
-        private async Task<bool> ExecutarNoAsync(NoFluxo no, DefinicaoAcao def, IExecutorAcao executor, ContextoExecucao ctx, CancellationToken ct)
+        private async Task<bool> ExecutarNoAsync(NoFluxo no, DefinicaoAcao def, IExecutorAcao executor, Corrida c)
         {
+            var ctx = c.Ctx;
+            var ct = c.Ct;
+            string rotulo = Rot(no, def, c);
             string politica = no.Texto("emErro", "Stop");
             int tentativas = politica.Equals("Retry", StringComparison.OrdinalIgnoreCase) ? 3 : 1;
 
@@ -461,8 +478,8 @@ namespace ExecutorService.Controller
                 catch (ObjectDisposedException) { throw new OperationCanceledException(ct); }
                 catch (Exception ex)
                 {
-                    Diagnostico?.Invoke($"Falha em '{def.Rotulo}' (tentativa {t}/{tentativas}): {ex}");
-                    Log?.Invoke($"  ❌ {def.Rotulo}: {ex.Message}" + (t < tentativas ? $"  (tentativa {t}/{tentativas})" : ""));
+                    Diagnostico?.Invoke($"Falha em '{rotulo}' (tentativa {t}/{tentativas}): {ex}");
+                    Log?.Invoke($"  ❌ {rotulo}: {ex.Message}" + (t < tentativas ? $"  (tentativa {t}/{tentativas})" : ""));
                     if (t < tentativas) await Task.Delay(500, ct);
                 }
             }
@@ -472,10 +489,10 @@ namespace ExecutorService.Controller
 
             if (politica.Equals("Continue", StringComparison.OrdinalIgnoreCase))
             {
-                Log?.Invoke("  ⊘ Erro ignorado (Em caso de erro = Continue).");
+                Log?.Invoke($"  ⊘ Erro ignorado em '{rotulo}' (Em caso de erro = Continue).");
                 return true;
             }
-            throw new Exception($"Fluxo interrompido em '{no.Titulo(def)}'.");
+            throw new Exception($"Fluxo interrompido em '{rotulo}'.");
         }
 
         private static async Task ComCancelamento(Task tarefa, CancellationToken ct)

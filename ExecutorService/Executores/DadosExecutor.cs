@@ -11,7 +11,9 @@ namespace ExecutorService.Executores
     ///   {{tabela.colunas}}      nomes das colunas separados por virgula
     ///   {{tabela.Coluna}}       valores da coluna, um por linha (use no ForEach com separador "Quebra de linha")
     ///   {{tabela.indices}}      1, 2, 3... um por linha (ForEach por LINHA: item=i  →  {{tabela[i].Coluna}})
+    ///   {{tabela.linhas}}       numero de cada linha no arquivo original (1 = primeira linha de dados), um por linha
     ///   {{tabela[3].Coluna}}    valor da coluna na linha 3 (ou na linha dada por uma variavel: {{tabela[i].Coluna}})
+    /// ForEach com Lista = {{tabela}}: percorre as linhas e publica {{item.Coluna}} e {{item.linha}} a cada volta.
     /// </summary>
     public sealed class DadosExecutor : IExecutorAcao
     {
@@ -61,6 +63,7 @@ namespace ExecutorService.Executores
             ctx.Variaveis[nome + ".total"] = t.Linhas.Count.ToString();
             ctx.Variaveis[nome + ".colunas"] = string.Join(", ", t.Colunas);
             ctx.Variaveis[nome + ".indices"] = string.Join("\n", Enumerable.Range(1, t.Linhas.Count));
+            ctx.Variaveis[nome + ".linhas"] = string.Join("\n", Enumerable.Range(0, t.Linhas.Count).Select(t.LinhaOrigem));
             for (int c = 0; c < t.Colunas.Count; c++)
                 ctx.Variaveis[nome + "." + t.Colunas[c]] = string.Join("\n",
                     t.Linhas.Select(l => (c < l.Length ? l[c] : "").Replace("\r", " ").Replace("\n", " ")));
