@@ -47,7 +47,8 @@ namespace ExecutorService.Acoes
         {
             try
             {
-                return new PaddleOcrAll(LocalFullModels.ChineseV5, PaddleDevice.Mkldnn())
+                //new PaddleOcrAll(LocalFullModels.ChineseV5, PaddleDevice.Mkldnn())   
+                return new PaddleOcrAll(LocalFullModels.ChineseV5, PaddleDevice.Openblas())
                 {
                     AllowRotateDetection = false,
                     Enable180Classification = false,
@@ -55,8 +56,8 @@ namespace ExecutorService.Acoes
             }
             catch (DllNotFoundException ex)
             {
-                throw new Exception("O OCR não pôde iniciar: faltam as DLLs nativas do Paddle (paddle_inference_c, mklml, libiomp5md). " +
-                    "Verifique o pacote Sdcb.PaddleInference.runtime.win64.mkl no projeto do .exe, a plataforma x64 e o " +
+                throw new Exception("O OCR não pôde iniciar: faltam as DLLs nativas do Paddle (paddle_inference_c, openblas). " +
+                    "Verifique o pacote Sdcb.PaddleInference.runtime.win64.openblas-noavx no projeto do .exe, a plataforma x64 e o " +
                     "VC++ Redistributable 2015-2022 (x64). Detalhe: " + ex.Message, ex);
             }
         }

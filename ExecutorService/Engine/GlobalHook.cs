@@ -55,30 +55,34 @@
 
             if (hook == null) return;
             hook.EventCaptured -= OnEvent;
-            hook.Dispose();
+            try { hook.Dispose(); } catch { }
         }
 
         private static void OnEvent(object? sender, RecordedEvent e)
         {
-            if (e.Kind != RecordedEvent.EventKind.KeyDown) return;
-
-            bool parar = e.Key == Keys.F7 || e.Key == Keys.Escape;
-            bool pausar = e.Key == Keys.F6;
-            if (!parar && !pausar) return;
-
-            void Disparar()
+            try
             {
-                var evento = parar ? StopRequested : PauseRequested;
-                if (evento == null) return;
-                foreach (Action acao in evento.GetInvocationList())
-                {
-                    try { acao(); } catch { }
-                }
-            }
+                if (e.Kind != RecordedEvent.EventKind.KeyDown) return;
 
-            var ctx = _contexto;
-            if (ctx != null) ctx.Post(_ => Disparar(), null);
-            else ThreadPool.QueueUserWorkItem(_ => Disparar());
+                bool parar = e.Key == Keys.F7 || e.Key == Keys.Escape;
+                bool pausar = e.Key == Keys.F6;
+                if (!parar && !pausar) return;
+
+                var ctx = _contexto;
+                if (ctx != null) ctx.Post(_ => Disparar(parar), null);
+                else ThreadPool.QueueUserWorkItem(_ => Disparar(parar));
+            }
+            catch { }
+        }
+
+        private static void Disparar(bool parar)
+        {
+            var evento = parar ? StopRequested : PauseRequested;
+            if (evento == null) return;
+            foreach (Action acao in evento.GetInvocationList())
+            {
+                try { acao(); } catch { }
+            }
         }
     }
 }

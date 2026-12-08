@@ -487,20 +487,13 @@ export default {
             catch (e) { falhou(e); return false; }
         }
 
-        /** Botao PIP da barra: confirma, "arma" o painel pequeno (pip.js) e executa o fluxo da aba atual. */
+        /** Botao PIP da barra: "arma" o painel pequeno (pip.js) e executa o fluxo da aba atual. */
         async function executarEmPip() {
             if (!fluxo || exec.emExecucao) return;
             try {
                 const perm = await chamar("conta.permite", { funcionalidade: "Pip" });   // o C# e quem decide a licenca
                 if (!perm.ok) return toast(perm.motivo || "Recurso indisponível na sua licença.", "aviso");
             } catch (e) { return falhou(e); }
-
-            const ok = await confirmar({
-                titulo: `Executar "${fluxo.nome || "o fluxo"}" em Picture in Picture?`,
-                mensagem: "O Orion vai assumir o mouse e o teclado para executar este fluxo. A janela encolhe para um painel pequeno, sempre visível no canto da tela, com o andamento, Pausar e Parar. Ao terminar, ela volta ao tamanho normal. Para interromper, use Parar no painel ou Esc / F7.",
-                ok: "Executar",
-            });
-            if (!ok) return;
 
             armarPip(fluxo.nome);
             if (!(await executar())) desarmarPip();   // nao iniciou (problemas no fluxo/erro): nao deixa armado
