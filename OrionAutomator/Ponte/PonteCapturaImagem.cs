@@ -1,4 +1,5 @@
-﻿using OrionAutomator.Servicos;
+﻿using Microsoft.Web.WebView2.Core;
+using OrionAutomator.Servicos;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -10,15 +11,47 @@ namespace OrionAutomator.Ponte
     [ClassInterface(ClassInterfaceType.AutoDual)]
     public sealed class PonteCapturaImagem
     {
+        private static bool _emCaptura;
+
         private readonly Form _janela;
-        public PonteCapturaImagem(Form janela) => _janela = janela;
+        private readonly CoreWebView2 _core;
+
+        public PonteCapturaImagem(Form janela, CoreWebView2 core)
+        {
+            _janela = janela;
+            _core = core;
+        }
 
         public string Capturar() => Capturar(false);
 
         public string CapturarComPonto() => Capturar(true);
 
+        public void Iniciar() => Despachar(false);
+
+        public void IniciarComPonto() => Despachar(true);
+
+        private void Despachar(bool pedirPonto)
+        {
+            if (_emCaptura) { Publicar("{\"cancelado\":true}"); return; }
+            _janela.BeginInvoke(new Action(() => Publicar(Capturar(pedirPonto))));
+        }
+
+        private void Publicar(string json)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                string mensagem = JsonSerializer.Serialize(new { tipo = "orionCaptura", resultado = doc.RootElement });
+                _core.PostWebMessageAsJson(mensagem);
+            }
+            catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or COMException) { }
+        }
+
         private string Capturar(bool pedirPonto)
         {
+            if (_emCaptura) return Json(new { cancelado = true });
+            _emCaptura = true;
+
             var estado = _janela.WindowState;
             try
             {
@@ -57,6 +90,7 @@ namespace OrionAutomator.Ponte
             {
                 _janela.WindowState = estado == FormWindowState.Minimized ? FormWindowState.Normal : estado;
                 _janela.Activate();
+                _emCaptura = false;
             }
         }
 
@@ -92,5 +126,4 @@ namespace OrionAutomator.Ponte
             throw new IOException("Não foi possível gravar a captura: " + ultimo?.Message);
         }
     }
-
 }

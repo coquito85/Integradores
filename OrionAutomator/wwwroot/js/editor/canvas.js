@@ -401,19 +401,12 @@ export class Canvas {
         return { x: Math.max(...nos.map((n) => n.x + W)) + GRADE * 2, y: Math.min(...nos.map((n) => n.y)) };
     }
 
+    /** Duplicar: a copia nasce solta (sem ligacoes) ao lado do original; quem decide onde ligar e o usuario. */
     duplicar(no) {
         const nos = this.#alvos(no);
         if (!nos.length) return null;
         const dados = this.#empacotar(nos);
-        const origem = nos.length === 1 ? nos[0] : null;
-        return this.#criarGrupo(dados, this.#aoLado(nos, dados), (copia) => this.#inserirDepois(origem, copia));
-    }
-
-    /** Duplicar um card: a copia entra logo depois do original (original → copia → proximo do original). Condicao/laco ficam soltos. */
-    #inserirDepois(origem, copia) {
-        if (!origem || origem.ramos || copia.ramos || ehFim(this.o.catalogo(), origem)) return;
-        copia.proximos = [...origem.proximos];
-        origem.proximos = [copia.id];
+        return this.#criarGrupo(dados, this.#aoLado(nos, dados), () => { });
     }
 
     copiar(no) {

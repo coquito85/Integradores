@@ -142,7 +142,7 @@ namespace OrionAutomator.Gerenciador
                 Janela = this
             });
 
-            core.AddHostObjectToScript("orionCaptura", new PonteCapturaImagem(this));
+            core.AddHostObjectToScript("orionCaptura", new PonteCapturaImagem(this, core));
             PreviaImagemWeb.Ligar(core);
             core.AddHostObjectToScript("orionJanela", new PonteJanela(ModoPip, AplicarCoresDaInterface));
             core.AddHostObjectToScript("orionLogs", new PonteLogs());

@@ -2,7 +2,6 @@
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Runtime.InteropServices;
-
 using System.Web;
 
 namespace OrionAutomator.Servicos
@@ -129,7 +128,6 @@ namespace OrionAutomator.Servicos
             }
         }
     }
-    
 
     internal static class FocoSeletor
     {
@@ -160,6 +158,8 @@ namespace OrionAutomator.Servicos
         private static readonly IntPtr HWND_TOPMOST = new(-1);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
+        private bool _cobrindo;
+
         protected Rectangle Area { get; }
 
         protected SeletorTelaCheia(Rectangle area)
@@ -175,7 +175,13 @@ namespace OrionAutomator.Servicos
 
         protected System.Drawing.Point MouseNaFoto() => new(Cursor.Position.X - Area.X, Cursor.Position.Y - Area.Y);
 
-        private void Cobrir() => SetWindowPos(Handle, HWND_TOPMOST, Area.X, Area.Y, Area.Width, Area.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        private void Cobrir()
+        {
+            if (_cobrindo) return;
+            _cobrindo = true;
+            try { SetWindowPos(Handle, HWND_TOPMOST, Area.X, Area.Y, Area.Width, Area.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW); }
+            finally { _cobrindo = false; }
+        }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Cobrir(); }
         protected override void OnShown(EventArgs e) { Cobrir(); base.OnShown(e); }
@@ -299,15 +305,21 @@ namespace OrionAutomator.Servicos
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics;
+            try { Desenhar(e.Graphics); }
+            catch (Exception ex) when (ex is ExternalException or OutOfMemoryException or ArgumentException or InvalidOperationException) { }
+        }
+
+        private void Desenhar(Graphics g)
+        {
             g.DrawImageUnscaled(_foto, 0, 0);
 
+            var estado = g.Save();
             using (var veu = new SolidBrush(Color.FromArgb(150, 0, 0, 0)))
             {
                 g.SetClip(_recorte, CombineMode.Exclude);
                 g.FillRectangle(veu, ClientRectangle);
-                g.ResetClip();
             }
+            g.Restore(estado);
 
             using (var caneta = new Pen(Alvo, 2)) g.DrawRectangle(caneta, _recorte);
 
@@ -334,7 +346,21 @@ namespace OrionAutomator.Servicos
             g.DrawString(rotulo, fonte, Brushes.White, caixa.X + 12, caixa.Y + 6);
         }
 
-        protected override void OnMouseMove(MouseEventArgs e) { _mouse = MouseNaFoto(); Invalidate(); }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            var antes = _mouse;
+            _mouse = MouseNaFoto();
+            if (_mouse == antes) return;
+
+            int cx = _recorte.X + _recorte.Width / 2, cy = _recorte.Y + _recorte.Height / 2;
+            int esq = Math.Min(cx, Math.Min(antes.X, _mouse.X)) - 24;
+            int topo = Math.Min(cy, Math.Min(antes.Y, _mouse.Y)) - 24;
+            int dir = Math.Max(cx, Math.Max(antes.X, _mouse.X)) + 24;
+            int baixo = Math.Max(cy, Math.Max(antes.Y, _mouse.Y)) + 24;
+
+            Invalidate(Rectangle.FromLTRB(esq, topo, dir, baixo));
+            Invalidate(new Rectangle(0, 0, Width, 80));
+        }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {

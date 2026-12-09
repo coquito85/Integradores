@@ -64,15 +64,44 @@ const nomesHabilitar = (p) => (p.habilitarSe || "").split("|").map((x) => x.trim
 
 const ehCampoImagem = (p) => p.tipo === "arquivo" && p.nome.toLowerCase() === "imagem";
 
+let capturaEmCurso = false;
+
+function aguardarResultadoCaptura() {
+    const web = window.chrome.webview;
+    let ouvinte;
+    const promessa = new Promise((resolve) => {
+        ouvinte = (ev) => {
+            if (ev.data?.tipo !== "orionCaptura") return;
+            web.removeEventListener("message", ouvinte);
+            resolve(ev.data.resultado);
+        };
+        web.addEventListener("message", ouvinte);
+    });
+    return { promessa, cancelar: () => web.removeEventListener("message", ouvinte) };
+}
+
 async function capturarImagem(comPonto = false) {
     const ponte = window.chrome?.webview?.hostObjects?.orionCaptura;
     if (!ponte) {
         if (emWebView) throw new Error("A captura de imagem não está registrada no C# (orionCaptura).");
         return { caminho: "C:\\Capturas\\template_exemplo.png", largura: 120, altura: 40, ...(comPonto ? { deslocX: -30, deslocY: 2 } : {}) };
     }
-    const r = JSON.parse(await (comPonto ? ponte.CapturarComPonto() : ponte.Capturar()));
-    if (r.erro) throw new Error(r.erro);
-    return r;
+
+    if (capturaEmCurso) return { cancelado: true };
+    capturaEmCurso = true;
+
+    const espera = aguardarResultadoCaptura();
+    try {
+        await (comPonto ? ponte.IniciarComPonto() : ponte.Iniciar());
+        const r = await espera.promessa;
+        if (r?.erro) throw new Error(r.erro);
+        return r;
+    } catch (e) {
+        espera.cancelar();
+        throw e;
+    } finally {
+        capturaEmCurso = false;
+    }
 }
 
 function previaImagem(caminho) {
