@@ -1,6 +1,8 @@
+﻿using ExecutorService.Controller;
 using GenerateJS.Classes;
 using Microsoft.Web.WebView2.Core;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace GenerateJS.Gerenciador
@@ -10,7 +12,7 @@ namespace GenerateJS.Gerenciador
     {
         private const string Host = "app.generatorjs";
         private static readonly string WebRoot = Path.Combine(AppContext.BaseDirectory, "wwwroot");
-        private static readonly string WebViewData = Path.Combine(ReferenciaStandard.Repository.AppPaths.GeneratorJs, "WebView2");
+        private static readonly string WebViewData = GeneratorJsController.PastaWebView;
         private Bridge? _bridge;
 
         public frmTelaGeneratorJS()
@@ -57,7 +59,7 @@ namespace GenerateJS.Gerenciador
             core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) e.Cancel = true; };
             core.NewWindowRequested += (_, e) => e.Handled = true;
 
-            _bridge = new Bridge(core, this, new GeneratorJsExecutor());
+            _bridge = new Bridge(core, this, new GeneratorJsController(new DialogosWinForms(this)));
             core.WebMessageReceived += (_, e) => _ = _bridge.HandleAsync(e.WebMessageAsJson);
 
             core.Navigate($"https://{Host}/index.html");

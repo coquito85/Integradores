@@ -1,8 +1,6 @@
 using ExecutorService.Model;
 using ReferenciaFactory.Collections;
-using ReferenciaStandard.Helpers;
-using ReferenciaStandard.Repository;
-
+ 
 namespace OrionAutomator.Servicos
 {
     public sealed class ServicoAgendador : IDisposable

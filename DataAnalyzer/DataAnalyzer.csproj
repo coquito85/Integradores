@@ -5,6 +5,8 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- o ExecutorService usa WPF; sem isto o WindowsBase 10.0 nao e referenciado e dá conflito com o WindowsBase 4.0 das dependencias -->
+    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>DataAnalyzer</RootNamespace>
     <AssemblyName>DataAnalyzer</AssemblyName>
@@ -14,9 +16,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Drivers (SQL Server, PostgreSQL, MySQL, Oracle, Firebird, SQLite, Access), dialetos SQL,
+    <!-- O processo de dados (ProcessoController) vive no ExecutorService; drivers (SQL Server, PostgreSQL, MySQL, Oracle, Firebird, SQLite, Access), dialetos SQL,
          cofre de senhas (SecretBox) e ClosedXML (Excel) vem do ReferenciaFactory. -->
-    <ProjectReference Include="..\ReferenciaFactory\ReferenciaFactory.csproj" />
+    <ProjectReference Include="..\ExecutorService\ExecutorService.csproj" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2792.45" />
   </ItemGroup>
 

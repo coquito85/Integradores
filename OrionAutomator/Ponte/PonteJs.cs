@@ -1,4 +1,5 @@
 using Microsoft.Web.WebView2.Core;
+using OrionAutomator.Servicos;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -141,7 +142,7 @@ namespace OrionAutomator.Ponte
             Debug.WriteLine("[Ponte] " + linha);
             try
             {
-                var pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator");
+                var pasta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ServicoExecucao.StrPasteName);
                 Directory.CreateDirectory(pasta);
                 lock (_travaLog)
                 {

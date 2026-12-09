@@ -4,19 +4,25 @@ Janela WinForms fina + WebView2 + interface HTML/CSS/JS (mesma arquitetura do Ge
 Esta é a antiga "DataAnalyzer.Integrador", agora dentro do projeto DataAnalyzer.
 
 ## Estrutura
+Tudo passa pelo `ProcessoController` (projeto ExecutorService): a interface só traduz JSON.
 ```
-Program.cs / MainForm.cs        host WebView2 (https://app.local -> wwwroot)
-Services/WebBridge.cs           ponte JS<->C# (request/response + eventos run.progress)
-Services/JsonList.cs            persistência em %AppData%\BetaAnalytics\DataAnalyzer\*.json
-Services/Segredos.cs            senhas: SecretBox (DPAPI) do ReferenciaFactory; ainda lê o formato antigo
-Engine/SourceReader.cs          leitores: Banco, Excel, CSV, TXT, JSON, XML  +  FabricaConexao
-Engine/Pipeline.cs              correções (10 regras) + remoção de duplicados + CUBO
-Engine/DestinationWriter.cs     gravação: Banco (append/replace/upsert), Excel, CSV, TXT, JSON, XML
-wwwroot/                        UI: index.html, css/app.css, js/bridge.js, js/app.js
+DataAnalyzer/                         (este projeto: só interface)
+  Program.cs / MainForm.cs            host WebView2 (https://app.local -> wwwroot)
+  Services/WebBridge.cs               ponte JS<->C#: despacha as ações para o ProcessoController
+  wwwroot/                            UI: index.html, css/app.css, js/bridge.js, js/app.js
+ExecutorService/                      (regra do processo)
+  Controller/ProcessoController.cs    ponto único: cadastros, teste de conexão, prévia, execução, destino, cancelar, histórico
+  Processo/SourceReader.cs            leitores: Banco, Excel, CSV, TXT, JSON, XML  +  FabricaConexao
+  Processo/Pipeline.cs                correções (10 regras) + remoção de duplicados + CUBO
+  Processo/DestinationWriter.cs       gravação: Banco (append/replace/upsert), Excel, CSV, TXT, JSON, XML
+  Processo/JsonList.cs, Segredos.cs   persistência em %AppData%\BetaAnalytics\DataAnalyzer e senhas (DPAPI)
+ReferenciaStandard/Helpers/           (formato dos arquivos: o ExecutorService decide quando ler/gravar, os helpers sabem como)
+  JsonHelper.cs                       LerRegistros / GravarRegistros / NoParaTexto (origem e destino JSON), lista de cadastros, id
+  XmlHelper.Registros.cs              LerRegistros / GravarRegistros (origem e destino XML)
 ```
 
 ## Dependências
-`ReferenciaFactory` (ProjectReference) fornece: drivers e strings de conexão (SQL Server, PostgreSQL, MySQL,
+`DataAnalyzer` referencia o `ExecutorService`, que referencia o `ReferenciaFactory`, que fornece: drivers e strings de conexão (SQL Server, PostgreSQL, MySQL,
 Oracle, Firebird, SQLite, Access), dialetos SQL (aspas/marcadores de parâmetro), `SecretBox` e ClosedXML (Excel).
 O único pacote próprio é o `Microsoft.Web.WebView2`.
 

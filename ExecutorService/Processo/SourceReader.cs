@@ -3,13 +3,13 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Globalization;
-using System.Xml.Linq;
 using ClosedXML.Excel;
-using DataAnalyzer.Services;
 using ReferenciaFactory.Classes;
 using ReferenciaStandard.Entidades;
+using ReferenciaStandard.Helpers;
+using System.IO;
 
-namespace DataAnalyzer.Engine;
+namespace ExecutorService.Processo;
 
 /// <summary>Tabela em memória: colunas + linhas (valores sempre texto; a tipagem vem das correções).</summary>
 public sealed class Tabela
@@ -170,22 +170,13 @@ public static class SourceReader
     // ---------------------------------------------------------------- JSON
     private static Tabela LerJson(JsonObject con, int limite)
     {
-        var raiz = JsonNode.Parse(File.ReadAllText(ArquivoOuErro(con)));
-        var arr = raiz as JsonArray
-                  ?? (raiz as JsonObject)?.Select(p => p.Value).OfType<JsonArray>().FirstOrDefault()
-                  ?? throw new InvalidDataException("O JSON precisa ser uma lista de objetos (ou conter uma).");
-
-        var itens = arr.OfType<JsonObject>().ToList();
+        // formato do arquivo: JsonHelper (ReferenciaStandard); aqui só montamos a tabela
+        var itens = JsonHelper.LerRegistros(ArquivoOuErro(con));
         var t = new Tabela();
         foreach (var o in itens) foreach (var p in o) if (!t.Colunas.Contains(p.Key)) t.Colunas.Add(p.Key);
         foreach (var o in itens)
         {
-            t.Linhas.Add(t.Colunas.Select(c => o[c] switch
-            {
-                null => null,
-                JsonValue v => v.ToString(),
-                var n => n.ToJsonString(),
-            }).ToArray());
+            t.Linhas.Add(t.Colunas.Select(c => JsonHelper.NoParaTexto(o[c])).ToArray());
             if (limite > 0 && t.Linhas.Count >= limite) break;
         }
         return t;
@@ -194,21 +185,8 @@ public static class SourceReader
     // ---------------------------------------------------------------- XML
     private static Tabela LerXml(JsonObject con, int limite)
     {
-        var no = XDocument.Load(ArquivoOuErro(con)).Root ?? throw new InvalidDataException("XML vazio.");
-        while (no.Elements().Count() == 1 && no.Elements().First().HasElements) no = no.Elements().First();
-
-        var grupo = no.Elements().GroupBy(e => e.Name).OrderByDescending(g => g.Count()).FirstOrDefault()
-                    ?? throw new InvalidDataException("Nenhum registro repetido encontrado no XML.");
-
-        var regs = grupo.Select(e =>
-        {
-            var d = new Dictionary<string, string?>();
-            foreach (var a in e.Attributes()) d[a.Name.LocalName] = a.Value;
-            foreach (var f in e.Elements()) d[f.Name.LocalName] = f.HasElements ? f.ToString(System.Xml.Linq.SaveOptions.DisableFormatting) : f.Value;
-            if (d.Count == 0) d[e.Name.LocalName] = e.Value;
-            return d;
-        }).ToList();
-
+        // formato do arquivo: XmlHelper (ReferenciaStandard); aqui só montamos a tabela
+        var regs = XmlHelper.LerRegistros(ArquivoOuErro(con));
         var t = new Tabela();
         foreach (var d in regs) foreach (var k in d.Keys) if (!t.Colunas.Contains(k)) t.Colunas.Add(k);
         foreach (var d in regs)

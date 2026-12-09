@@ -143,6 +143,7 @@ namespace OrionAutomator.Gerenciador
             });
 
             core.AddHostObjectToScript("orionCaptura", new PonteCapturaImagem(this, core));
+            core.AddHostObjectToScript("orionGravador", new PonteGravador(this, core));
             PreviaImagemWeb.Ligar(core);
             core.AddHostObjectToScript("orionJanela", new PonteJanela(ModoPip, AplicarCoresDaInterface));
             core.AddHostObjectToScript("orionLogs", new PonteLogs());

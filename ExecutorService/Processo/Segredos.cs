@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using ReferenciaFactory.Classes;
 
-namespace DataAnalyzer.Services;
+namespace ExecutorService.Processo;
 
 /// <summary>
 /// Senhas de conexão: criptografadas com DPAPI (só este usuário, neste computador).

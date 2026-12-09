@@ -11,6 +11,7 @@ import { criarPropriedades } from "../editor/propriedades.js";
 import { Historico } from "../editor/desfazer.js";
 import { gerarCodigo, tokenizarLinha } from "../editor/codigo.js";
 import { armarPip, desarmarPip } from "../pip.js";
+import { criarNosGravados } from "../editor/gravador.js";
 import { TIPOS_FLUXO, tipoDe, novoFluxo, normalizar, serializar, numerarNos, totalConexoes, problemas, tituloNo, ehInicio, ehIgnorado, temPausa, ramoPara, RAMOS } from "../editor/modelo.js";
 
 const pref = (k, p) => { try { return Number(localStorage.getItem("orion." + k)) || p; } catch { return p; } };
@@ -53,6 +54,7 @@ export default {
         const bPausa = btn("pausa", "Pausar", () => alternarPausa(), { dica: "Pausar / Retomar (F6)" });
         const bParar = btn("parar", "Parar", () => chamar("execucao.parar").catch(falhou), { classe: "perigo", dica: "Parar (Shift+F5)" });
         const bPip = btn("externo", "PIP", () => executarEmPip(), { dica: "Executar em Picture in Picture: janela pequena, sempre visível, com andamento, Pausar e Parar" });
+        const bGravar = btn("gravar", "Gravar", () => iniciarGravacao(), { dica: "Gravar mouse e teclado e transformar em cards (F8 para parar)" });
         const bDesfazer = btn("desfazer", "", () => desfazer(), { soIcone: true, dica: "Desfazer (Ctrl+Z)" });
         const bRefazer = btn("refazer", "", () => refazer(), { soIcone: true, dica: "Refazer (Ctrl+Y)" });
         const bOrg = btn("organizar", "Organizar", () => canvas.organizar(), { dica: "Organizar na vertical" });
@@ -67,9 +69,46 @@ export default {
         const barra = h("div", { class: "ed-barra", role: "toolbar", "aria-label": "Ferramentas do editor" },
             nome, marcaSujo, bTipo, h("span", { class: "sep" }),
             bNovo, bAbrir, bSalvar, bSalvarComo, h("span", { class: "sep" }),
-            bExec, bPausa, bParar, bPip, h("span", { class: "sep" }),
+            bExec, bPausa, bParar, bPip, bGravar, h("span", { class: "sep" }),
             bDesfazer, bRefazer, h("span", { class: "sep" }),
             bOrg, h("span", { class: "ed-espaco" }), bAjustar, bMenos, lblZoom, bMais);
+
+        let gravando = false;
+        async function iniciarGravacao() {
+            const ponte = window.chrome?.webview?.hostObjects?.orionGravador;
+            if (!ponte) return toast("O gravador só funciona no aplicativo.");
+            if (!fluxo) return toast("Abra ou crie um fluxo antes de gravar.");
+            if (ro()) return toast("Aguarde o fim da execução para gravar.");
+            if (gravando) return;
+            gravando = true;
+            const aba = ativa;
+            const ouvinte = (ev) => {
+                if (ev.data?.tipo !== "orionGravador") return;
+                window.chrome.webview.removeEventListener("message", ouvinte);
+                gravando = false;
+                const r = ev.data.resultado;
+                if (r?.erro) return toast(r.erro);
+                if (aba !== ativa || !fluxo) return toast("A aba mudou durante a gravação; nada foi adicionado.");
+                aplicarGravacao(r?.acoes ?? []);
+            };
+            window.chrome.webview.addEventListener("message", ouvinte);
+            try { await ponte.Iniciar(); }
+            catch (e) { window.chrome.webview.removeEventListener("message", ouvinte); gravando = false; falhou(e); }
+        }
+
+        function aplicarGravacao(acoes) {
+            if (!acoes.length) return toast("Nada foi gravado.");
+            const { criados, ignorados } = criarNosGravados(acoes, fluxo, cat());
+            if (ignorados.length) log(`⊘ Sem ação no catálogo para: ${ignorados.join(", ")}.`, "aviso");
+            if (!criados.length) return;
+            canvas.selecionar(criados.at(-1).id);
+            canvas.render();
+            canvas.mostrarNo(criados.at(-1));
+            registrar();
+            marcarSujo();
+            atualizarStatus();
+            toast(`${criados.length} cards gravados.`);
+        }
 
         // ── Paineis ────────────────────────────────────────────────────────────
         const catalogo = criarCatalogo({ catalogo: cat, aoAdicionar: (def) => canvas.adicionar(def) });

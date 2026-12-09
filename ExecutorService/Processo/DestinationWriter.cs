@@ -1,16 +1,15 @@
 using System.Data;
 using System.Data.Common;
 using System.Globalization;
+using System.IO;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using System.Xml;
-using System.Xml.Linq;
 using ClosedXML.Excel;
 using ReferenciaFactory.Classes;
+using ReferenciaStandard.Helpers;
 
-namespace DataAnalyzer.Engine;
+namespace ExecutorService.Processo;
 
 public sealed class ResultadoGravacao
 {
@@ -328,28 +327,9 @@ public static class DestinationWriter
     {
         SemUpsert(modo, "JSON");
         var arq = ArquivoDestino(con);
-        var res = new ResultadoGravacao { Destino = arq, Lidas = linhas.Count };
-
-        var arr = new JsonArray();
-        if (modo == "append" && File.Exists(arq) && new FileInfo(arq).Length > 0)
-        {
-            arr = JsonNode.Parse(File.ReadAllText(arq)) as JsonArray
-                  ?? throw new InvalidDataException("O arquivo JSON de destino não é uma lista; não é possível adicionar registros.");
-        }
-        foreach (var l in linhas)
-        {
-            ct.ThrowIfCancellationRequested();
-            var o = new JsonObject();
-            for (int i = 0; i < colunas.Count; i++) o[colunas[i]] = l[i] is null ? null : JsonValue.Create(l[i]);
-            arr.Add(o);
-        }
-        File.WriteAllText(arq, arr.ToJsonString(new JsonSerializerOptions
-        {
-            WriteIndented = true,
-            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,   // mantém acentos legíveis
-        }), new UTF8Encoding(false));
-        res.Inseridas = linhas.Count;
-        return res;
+        // formato e gravação do arquivo: JsonHelper (ReferenciaStandard)
+        JsonHelper.GravarRegistros(arq, colunas, linhas, modo == "append", ct);
+        return new ResultadoGravacao { Destino = arq, Lidas = linhas.Count, Inseridas = linhas.Count };
     }
 
     // ================================================================== XML
@@ -358,25 +338,9 @@ public static class DestinationWriter
     {
         SemUpsert(modo, "XML");
         var arq = ArquivoDestino(con);
-        var res = new ResultadoGravacao { Destino = arq, Lidas = linhas.Count };
-
-        var doc = modo == "append" && File.Exists(arq) && new FileInfo(arq).Length > 0
-            ? XDocument.Load(arq)
-            : new XDocument(new XDeclaration("1.0", "utf-8", null), new XElement("Registros"));
-        var raiz = doc.Root ?? throw new InvalidDataException("XML de destino sem elemento raiz.");
-
-        var nomes = colunas.Select(c => XmlConvert.EncodeLocalName(c)).ToArray();
-        foreach (var l in linhas)
-        {
-            ct.ThrowIfCancellationRequested();
-            var reg = new XElement("Registro");
-            for (int i = 0; i < nomes.Length; i++)
-                if (l[i] is not null) reg.Add(new XElement(nomes[i], l[i]));
-            raiz.Add(reg);
-        }
-        doc.Save(arq);
-        res.Inseridas = linhas.Count;
-        return res;
+        // formato e gravação do arquivo: XmlHelper (ReferenciaStandard)
+        XmlHelper.GravarRegistros(arq, colunas, linhas, modo == "append", ct);
+        return new ResultadoGravacao { Destino = arq, Lidas = linhas.Count, Inseridas = linhas.Count };
     }
 
     // ================================================================== Excel

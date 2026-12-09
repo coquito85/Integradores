@@ -214,6 +214,23 @@ namespace ReferenciaStandard.Helpers
         /// </summary>
         public static bool GravarArquivo<T>(string caminho, T obj, out string erro)
         {
+            string texto;
+            try
+            {
+                texto = Serializar(obj);
+            }
+            catch (Exception ex)
+            {
+                erro = ex.Message;
+                return false;
+            }
+
+            return GravarTextoAtomico(caminho, texto, out erro);
+        }
+
+        /// <summary>Grava texto (UTF-8 sem BOM) de forma atomica: arquivo temporario + troca no final.</summary>
+        private static bool GravarTextoAtomico(string caminho, string texto, out string erro)
+        {
             erro = null;
             string temporario = null;
             try
@@ -223,7 +240,7 @@ namespace ReferenciaStandard.Helpers
                     Directory.CreateDirectory(pasta);
 
                 temporario = caminho + ".tmp";
-                File.WriteAllText(temporario, Serializar(obj), new UTF8Encoding(false));
+                File.WriteAllText(temporario, texto, new UTF8Encoding(false));
 
                 if (File.Exists(caminho))
                     File.Replace(temporario, caminho, null);
@@ -238,6 +255,180 @@ namespace ReferenciaStandard.Helpers
                 try { if (temporario != null && File.Exists(temporario)) File.Delete(temporario); } catch { }
                 return false;
             }
+        }
+
+        // =====================================================================================
+        //  Lista de objetos JSON em arquivo (cadastros do DataAnalyzer: processos, conexoes, historico).
+        //  Sem classes de modelo: a tela evolui sem exigir recompilar o contrato. Cada objeto tem "id".
+        //  Quem GERENCIA a lista (cache em memoria, lock, regra de salvar/remover) e o ExecutorService
+        //  (ExecutorService.Processo.JsonList); aqui ficam so a leitura, a gravacao e o tratamento do "id".
+        // =====================================================================================
+
+        /// <summary>
+        /// Le um arquivo que contem um array JSON de objetos. Inexistente devolve lista vazia.
+        /// Arquivo corrompido: devolve lista vazia e preserva o original como ".bad" (nunca lanca excecao).
+        /// </summary>
+        public static List<JsonObject> LerListaObjetos(string caminho)
+        {
+            var lista = new List<JsonObject>();
+            try
+            {
+                if (string.IsNullOrWhiteSpace(caminho) || !File.Exists(caminho))
+                    return lista;
+
+                var arr = JsonNode.Parse(File.ReadAllText(caminho)) as JsonArray;
+                if (arr == null)
+                    return lista;
+
+                foreach (var o in arr.OfType<JsonObject>())
+                    lista.Add((JsonObject)o.DeepClone());
+            }
+            catch
+            {
+                lista.Clear();
+                try
+                {
+                    string bad = caminho + ".bad";
+                    if (File.Exists(bad)) File.Delete(bad);
+                    File.Move(caminho, bad);
+                }
+                catch { }
+            }
+            return lista;
+        }
+
+        /// <summary>Grava a lista de objetos como array JSON, de forma atomica (mesmo cuidado do GravarArquivo).</summary>
+        public static bool GravarListaObjetos(string caminho, IEnumerable<JsonObject> itens, out string erro)
+        {
+            string texto;
+            try
+            {
+                texto = new JsonArray(itens.Select(i => (JsonNode)i.DeepClone()).ToArray()).ToJsonString();
+            }
+            catch (Exception ex)
+            {
+                erro = ex.Message;
+                return false;
+            }
+
+            return GravarTextoAtomico(caminho, texto, out erro);
+        }
+
+        /// <summary>Valor do campo "id" do objeto (null quando nao existe).</summary>
+        public static string ObterId(JsonObject obj)
+        {
+            return obj == null ? null : obj["id"]?.ToString();
+        }
+
+        /// <summary>Garante o campo "id" (gera um de 8 caracteres quando vazio) e devolve o id.</summary>
+        public static string GarantirId(JsonObject obj)
+        {
+            string id = ObterId(obj);
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                id = Guid.NewGuid().ToString("N").Substring(0, 8);
+                obj["id"] = id;
+            }
+            return id;
+        }
+
+        /// <summary>
+        /// Texto de um valor aninhado: ObterTexto(proc, "origem", "conexaoId") = proc["origem"]["conexaoId"].
+        /// Devolve null quando qualquer parte do caminho nao existe (nunca lanca excecao).
+        /// </summary>
+        public static string ObterTexto(JsonNode no, params string[] caminho)
+        {
+            JsonNode atual = no;
+            foreach (string chave in caminho)
+            {
+                var obj = atual as JsonObject;
+                if (obj == null)
+                    return null;
+                atual = obj[chave];
+            }
+            return atual == null ? null : atual.ToString();
+        }
+
+        /// <summary>Copia profunda do objeto (null continua null).</summary>
+        public static JsonObject Clonar(JsonObject obj)
+        {
+            return obj == null ? null : (JsonObject)obj.DeepClone();
+        }
+
+        /// <summary>Lista de objetos -> array JSON (para devolver a tela).</summary>
+        public static JsonArray ParaArray(IEnumerable<JsonObject> itens)
+        {
+            return new JsonArray(itens.Select(x => (JsonNode)x).ToArray());
+        }
+
+        // =====================================================================================
+        //  Arquivos JSON de dados (origem/destino do processo do DataAnalyzer).
+        //  O ExecutorService (SourceReader / DestinationWriter) so decide QUANDO ler/gravar;
+        //  o formato do arquivo fica aqui.
+        // =====================================================================================
+
+        /// <summary>
+        /// Le os registros de um arquivo JSON: a raiz pode ser uma lista de objetos ou um objeto que contenha uma.
+        /// Diferente de LerListaObjetos, aqui o arquivo e dado do usuario: erro de formato lanca excecao com mensagem clara.
+        /// </summary>
+        public static List<JsonObject> LerRegistros(string caminho)
+        {
+            JsonNode raiz = JsonNode.Parse(File.ReadAllText(caminho));
+            JsonArray arr = raiz as JsonArray;
+            if (arr == null)
+            {
+                JsonObject obj = raiz as JsonObject;
+                if (obj != null)
+                    arr = obj.Select(p => p.Value).OfType<JsonArray>().FirstOrDefault();
+            }
+            if (arr == null)
+                throw new InvalidDataException("O JSON precisa ser uma lista de objetos (ou conter uma).");
+
+            return arr.OfType<JsonObject>().ToList();
+        }
+
+        /// <summary>Valor de um campo como texto: null continua null; valor simples vira texto; objeto/array vira JSON.</summary>
+        public static string NoParaTexto(JsonNode no)
+        {
+            if (no == null) return null;
+            if (no is JsonValue) return no.ToString();
+            return no.ToJsonString();
+        }
+
+        /// <summary>
+        /// Grava (ou acrescenta a) uma lista de registros num arquivo JSON, de forma atomica.
+        /// "colunas" vira o nome das propriedades; valor null vira null no JSON. Acentos ficam legiveis.
+        /// Anexar com arquivo existente que nao e uma lista lanca InvalidDataException.
+        /// </summary>
+        public static void GravarRegistros(string caminho, IReadOnlyList<string> colunas, IReadOnlyList<string[]> linhas,
+            bool anexar, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken))
+        {
+            JsonArray arr = new JsonArray();
+            if (anexar && File.Exists(caminho) && new FileInfo(caminho).Length > 0)
+            {
+                arr = JsonNode.Parse(File.ReadAllText(caminho)) as JsonArray;
+                if (arr == null)
+                    throw new InvalidDataException("O arquivo JSON de destino não é uma lista; não é possível adicionar registros.");
+            }
+
+            foreach (string[] l in linhas)
+            {
+                ct.ThrowIfCancellationRequested();
+                JsonObject o = new JsonObject();
+                for (int i = 0; i < colunas.Count; i++)
+                    o[colunas[i]] = l[i] == null ? null : JsonValue.Create(l[i]);
+                arr.Add(o);
+            }
+
+            string texto = arr.ToJsonString(new System.Text.Json.JsonSerializerOptions
+            {
+                WriteIndented = true,
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,   // mantem acentos legiveis
+            });
+
+            string erro;
+            if (!GravarTextoAtomico(caminho, texto, out erro))
+                throw new IOException("Não foi possível gravar '" + Path.GetFileName(caminho) + "': " + erro);
         }
 
         public static async Task<string> ObterGeneroAsync(string nome)

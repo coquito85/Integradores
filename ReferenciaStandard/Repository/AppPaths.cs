@@ -48,5 +48,17 @@ namespace ReferenciaStandard.Repository
         {
             return Path.Combine(Raiz, nome);
         }
+
+        // ── DataAnalyzer ────────────────────────────────────────────────────
+
+        public const string NomeAppDataAnalyzer = "BetaAnalytics\\DataAnalyzer";
+
+        public static string RaizDataAnalyzer { get; } = Directory.CreateDirectory(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), NomeAppDataAnalyzer)).FullName;
+
+        public static string ArquivoDataAnalyzer(string nome)
+        {
+            return Path.Combine(RaizDataAnalyzer, nome);
+        }
     }
 }
