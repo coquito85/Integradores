@@ -98,7 +98,7 @@ internal sealed class LicencasHistorico
             if (existente is not null)
             {
                 // Mesma licença reemitida/reimportada: atualiza o registro (ex.: tipo de serviço e valores preenchidos depois).
-                if (Newtonsoft.Json.JsonConvert.SerializeObject(existente) == Newtonsoft.Json.JsonConvert.SerializeObject(item)) return;
+                if (JsonHelper.Serializar(existente) == JsonHelper.Serializar(item)) return;
                 lista[lista.IndexOf(existente)] = item;
             }
             else

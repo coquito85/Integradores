@@ -1,15 +1,14 @@
-using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.IO;
-using System.Reflection;
 using ExecutorService.GeneratorJs;
-using Newtonsoft.Json.Linq;
 using ReferenciaFactory.Classes;
 using ReferenciaFactory.Gerador;
 using ReferenciaFactory.Layouts;
 using ReferenciaStandard.Entidades;
 using ReferenciaStandard.Helpers;
 using ReferenciaStandard.Repository;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
 
 namespace ExecutorService.Controller
 {
@@ -60,12 +59,10 @@ namespace ExecutorService.Controller
             int id = 0;
             try
             {
-                var root = JObject.Parse(mensagemJson);
-                id = root.Value<int>("id");
-                var cmd = root.Value<string>("cmd") ?? "";
-                var args = root["args"] as JObject ?? new JObject();
+                var comando = JsonHelper.LerComandoTela(mensagemJson);   // { id, cmd, args }
+                id = comando.Id;
 
-                var data = await DespacharAsync(cmd, args);
+                var data = await DespacharAsync(comando.Cmd, comando.Args);
                 return JsonHelper.SerializarTela(new { id, ok = true, data });
             }
             catch (GeneratorException ex) { return Erro(id, ex.Message); }
@@ -77,21 +74,6 @@ namespace ExecutorService.Controller
 
         private void Emitir(string nome, object data) =>
             Mensagem?.Invoke(JsonHelper.SerializarTela(new { @event = nome, data }));
-
-        private static T Arg<T>(JObject args, string name)
-        {
-            var v = args[name];
-            if (v == null || v.Type == JTokenType.Null)
-                throw new GeneratorException($"Parametro '{name}' ausente.");
-            var valor = JsonHelper.DesserializarTela<T>(v.ToString(Newtonsoft.Json.Formatting.None));
-            return valor ?? throw new GeneratorException($"Parametro '{name}' invalido.");
-        }
-
-        private static string Str(JObject args, string name, string def = "")
-        {
-            var v = args[name];
-            return v != null && v.Type == JTokenType.String ? (string?)v ?? def : def;
-        }
 
         private static bool LivreSemLicenca(string cmd) =>
             cmd is "app.info" or "providers.list" or "license.get" or "license.import" or "license.request" or "license.saveRequest"
@@ -106,7 +88,7 @@ namespace ExecutorService.Controller
             (Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()).GetName().Version?.ToString(3) ?? "";
 
         // ================================================================== comandos
-        private async Task<object?> DespacharAsync(string cmd, JObject a)
+        private async Task<object?> DespacharAsync(string cmd, ArgsTela a)
         {
             if (!LivreSemLicenca(cmd) && !_cartorio.Status.Valid)
                 throw new GeneratorException("Aplicativo bloqueado: importe a licenca do cliente (.lic) para continuar.");
@@ -128,36 +110,36 @@ namespace ExecutorService.Controller
 
                 // ---- janelas nativas (a tela abre; a decisão do que fazer com o arquivo é daqui)
                 case "ui.theme":
-                {
-                    var hex = Str(a, "caption", "#000000").TrimStart('#');
-                    var dark = a.Value<bool?>("dark") == true;
-                    if (hex.Length == 6) _ui.AplicarTema(dark, Convert.ToInt32(hex, 16));
-                    return null;
-                }
+                    {
+                        var hex = JsonHelper.ArgTexto(a, "caption", "#000000").TrimStart('#');
+                        var dark = JsonHelper.ArgBool(a, "dark");
+                        if (hex.Length == 6) _ui.AplicarTema(dark, Convert.ToInt32(hex, 16));
+                        return null;
+                    }
                 case "dialog.file":
-                    return _ui.EscolherArquivo("Selecionar arquivo", Str(a, "filter", "Todos os arquivos (*.*)|*.*"), Str(a, "path"));
+                    return _ui.EscolherArquivo("Selecionar arquivo", JsonHelper.ArgTexto(a, "filter", "Todos os arquivos (*.*)|*.*"), JsonHelper.ArgTexto(a, "path"));
 
                 case "dialog.folder":
-                    return _ui.EscolherPasta("Pasta de destino", Str(a, "path"));
+                    return _ui.EscolherPasta("Pasta de destino", JsonHelper.ArgTexto(a, "path"));
 
                 case "file.save":
-                {
-                    var destino = _ui.SalvarArquivo("Salvar JSON", "JSON (*.json)|*.json", Str(a, "name", "saida.json"));
-                    if (destino is null) return null;
-                    await File.WriteAllTextAsync(destino, Str(a, "content"), new System.Text.UTF8Encoding(false));
-                    return destino;
-                }
+                    {
+                        var destino = _ui.SalvarArquivo("Salvar JSON", "JSON (*.json)|*.json", JsonHelper.ArgTexto(a, "name", "saida.json"));
+                        if (destino is null) return null;
+                        await File.WriteAllTextAsync(destino, JsonHelper.ArgTexto(a, "content"), new System.Text.UTF8Encoding(false));
+                        return destino;
+                    }
 
                 case "shell.open":
-                {
-                    var path = Str(a, "path");
-                    if (File.Exists(path))
-                        Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { "/select,", path }, UseShellExecute = false });
-                    else if (Directory.Exists(path))
-                        Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { path }, UseShellExecute = false });
-                    else throw new GeneratorException("O caminho nao existe mais.");
-                    return null;
-                }
+                    {
+                        var path = JsonHelper.ArgTexto(a, "path");
+                        if (File.Exists(path))
+                            Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { "/select,", path }, UseShellExecute = false });
+                        else if (Directory.Exists(path))
+                            Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { path }, UseShellExecute = false });
+                        else throw new GeneratorException("O caminho nao existe mais.");
+                        return null;
+                    }
 
                 // ---- bancos
                 case "providers.list":
@@ -167,170 +149,170 @@ namespace ExecutorService.Controller
                     return _profiles.LoadStored().Select(p => GeneratorJsDtos.Conexao(p, _profiles.GetDefaultId())).ToList();
 
                 case "profiles.save":
-                    return GeneratorJsDtos.Conexao(_profiles.Save(Arg<ConnectionProfile>(a, "profile")), _profiles.GetDefaultId());
+                    return GeneratorJsDtos.Conexao(_profiles.Save(JsonHelper.ArgObrigatorio<ConnectionProfile>(a, "profile")), _profiles.GetDefaultId());
 
                 case "profiles.delete":
-                    _profiles.Delete(Str(a, "id"));
+                    _profiles.Delete(JsonHelper.ArgTexto(a, "id"));
                     return null;
 
                 case "profiles.setDefault":
-                    _profiles.SetDefaultId(Str(a, "id"));
+                    _profiles.SetDefaultId(JsonHelper.ArgTexto(a, "id"));
                     return null;
 
                 case "profiles.test":
-                    return await DatabaseConnection.TestAsync(MesclarSegredos(Arg<ConnectionProfile>(a, "profile")));
+                    return await DatabaseConnection.TestAsync(MesclarSegredos(JsonHelper.ArgObrigatorio<ConnectionProfile>(a, "profile")));
 
                 case "profiles.toRaw":
-                {
-                    var prof = Arg<ConnectionProfile>(a, "profile");
-                    var stored = ConexaoSalva(prof.Id);
-                    if (stored is not null && stored.ProviderKey == prof.ProviderKey)
-                        foreach (var kv in stored.Fields.Where(k => ProviderCatalog.IsSecretField(k.Key) && !string.IsNullOrEmpty(k.Value)))
-                            if (!prof.Fields.TryGetValue(kv.Key, out var cur) || string.IsNullOrEmpty(cur))
-                                prof.Fields[kv.Key] = kv.Value;
-                    return ProviderCatalog.ToConnectionString(prof);
-                }
+                    {
+                        var prof = JsonHelper.ArgObrigatorio<ConnectionProfile>(a, "profile");
+                        var stored = ConexaoSalva(prof.Id);
+                        if (stored is not null && stored.ProviderKey == prof.ProviderKey)
+                            foreach (var kv in stored.Fields.Where(k => ProviderCatalog.IsSecretField(k.Key) && !string.IsNullOrEmpty(k.Value)))
+                                if (!prof.Fields.TryGetValue(kv.Key, out var cur) || string.IsNullOrEmpty(cur))
+                                    prof.Fields[kv.Key] = kv.Value;
+                        return ProviderCatalog.ToConnectionString(prof);
+                    }
 
                 case "profiles.fromRaw":
-                {
-                    var key = Str(a, "providerKey");
-                    var raw = Str(a, "raw");
-                    if (string.IsNullOrWhiteSpace(raw))
                     {
-                        var stored = ConexaoSalva(Str(a, "profileId"));
-                        if (stored is not null && stored.ProviderKey == key && !string.IsNullOrEmpty(stored.RawConnectionString))
-                            raw = stored.RawConnectionString;
+                        var key = JsonHelper.ArgTexto(a, "providerKey");
+                        var raw = JsonHelper.ArgTexto(a, "raw");
+                        if (string.IsNullOrWhiteSpace(raw))
+                        {
+                            var stored = ConexaoSalva(JsonHelper.ArgTexto(a, "profileId"));
+                            if (stored is not null && stored.ProviderKey == key && !string.IsNullOrEmpty(stored.RawConnectionString))
+                                raw = stored.RawConnectionString;
+                        }
+                        return ProviderCatalog.ParseConnectionString(key, raw);
                     }
-                    return ProviderCatalog.ParseConnectionString(key, raw);
-                }
 
                 case "profiles.getRaw":
-                    return ConexaoSalva(Str(a, "id"))?.RawConnectionString ?? "";
+                    return ConexaoSalva(JsonHelper.ArgTexto(a, "id"))?.RawConnectionString ?? "";
 
                 case "schema.tables":
-                    return await ListarTabelasAsync(Str(a, "profileId"));
+                    return await ListarTabelasAsync(JsonHelper.ArgTexto(a, "profileId"));
 
                 case "schema.columns":
-                {
-                    var cols = await ListarColunasAsync(Str(a, "profileId"), Str(a, "table"));
-                    return cols.Select(c => new { name = c.Name, type = c.Type }).ToList();
-                }
+                    {
+                        var cols = await ListarColunasAsync(JsonHelper.ArgTexto(a, "profileId"), JsonHelper.ArgTexto(a, "table"));
+                        return cols.Select(c => new { name = c.Name, type = c.Type }).ToList();
+                    }
 
                 // ---- perfil e licença do cartório
                 case "profile.get":
                     return GeneratorJsDtos.Perfil(LerPerfil());
 
                 case "profile.save":
-                {
-                    var p = new PerfilUsuario
                     {
-                        ClienteId = LerPerfil().ClienteId ?? "",   // preserva o identificador do cliente
-                        Nome = Str(a, "nome").Trim(),
-                        Cns_cnpj = Str(a, "cns").Trim(),
-                        Responsavel = Str(a, "responsavel").Trim(),
-                        Cargo = (Str(a, "cargo") ?? "").Trim(),
-                        Contato = Str(a, "contato").Trim(),
-                        AtualizadoEm = DateTime.Now.ToString("yyyy-MM-dd"),
-                    };
-                    if (p.Nome.Length == 0) throw new GeneratorException("Informe o nome do cliente.");
-                    if (!JsonHelper.GravarArquivo(CaminhoPerfil(), p, out var erro))
-                        throw new GeneratorException("Nao foi possivel salvar o perfil: " + erro);
-                    return GeneratorJsDtos.Perfil(p);
-                }
-
-                case "license.get":
-                {
-                    var st = _cartorio.Status;
-                    _licencas.Registrar(st);
-                    return GeneratorJsDtos.Licenca(st);
-                }
-
-                case "license.history":
-                {
-                    var st = _cartorio.Status;
-                    _licencas.Registrar(st);
-                    return _licencas.Listar(st);
-                }
-
-                case "license.request":
-                {
-                    // O identificador do cliente nasce aqui, na primeira solicitação, e nunca mais muda.
-                    var perfil = LerPerfil();
-                    if (string.IsNullOrWhiteSpace(perfil.ClienteId))
-                    {
-                        perfil.ClienteId = NovoClienteId();
-                        if (!JsonHelper.GravarArquivo(CaminhoPerfil(), perfil, out var erroPerfil))
-                            throw new GeneratorException("Nao foi possivel gravar o identificador do cliente: " + erroPerfil);
+                        var p = new PerfilUsuario
+                        {
+                            ClienteId = LerPerfil().ClienteId ?? "",   // preserva o identificador do cliente
+                            Nome = JsonHelper.ArgTexto(a, "nome").Trim(),
+                            Cns_cnpj = JsonHelper.ArgTexto(a, "cns").Trim(),
+                            Responsavel = JsonHelper.ArgTexto(a, "responsavel").Trim(),
+                            Cargo = (JsonHelper.ArgTexto(a, "cargo") ?? "").Trim(),
+                            Contato = JsonHelper.ArgTexto(a, "contato").Trim(),
+                            AtualizadoEm = DateTime.Now.ToString("yyyy-MM-dd"),
+                        };
+                        if (p.Nome.Length == 0) throw new GeneratorException("Informe o nome do cliente.");
+                        if (!JsonHelper.GravarArquivo(CaminhoPerfil(), p, out var erro))
+                            throw new GeneratorException("Nao foi possivel salvar o perfil: " + erro);
+                        return GeneratorJsDtos.Perfil(p);
                     }
 
-                    var req = new LicenseRequest
+                case "license.get":
                     {
-                        ClienteId = perfil.ClienteId,
-                        Nome = (Str(a, "nome") ?? "").Trim(),
-                        Cns_cnpj = (Str(a, "cns") ?? "").Trim(),
-                        Responsavel = (Str(a, "responsavel") ?? "").Trim(),
-                        Email = (Str(a, "email") ?? "").Trim(),
-                        Maquina = LicenseRequest.MachineId(),
-                        Versao = VersaoApp(),
-                        GeradoEm = DateTime.Now.ToString("yyyy-MM-dd"),
-                    };
-                    if (req.Nome.Length == 0) throw new GeneratorException("Informe o nome do cliente.");
-                    var code = req.Encode();
-                    RequestLog.Register(code);
-                    return new { code, maquina = req.Maquina, clienteId = perfil.ClienteId };
-                }
+                        var st = _cartorio.Status;
+                        _licencas.Registrar(st);
+                        return GeneratorJsDtos.Licenca(st);
+                    }
+
+                case "license.history":
+                    {
+                        var st = _cartorio.Status;
+                        _licencas.Registrar(st);
+                        return _licencas.Listar(st);
+                    }
+
+                case "license.request":
+                    {
+                        // O identificador do cliente nasce aqui, na primeira solicitação, e nunca mais muda.
+                        var perfil = LerPerfil();
+                        if (string.IsNullOrWhiteSpace(perfil.ClienteId))
+                        {
+                            perfil.ClienteId = NovoClienteId();
+                            if (!JsonHelper.GravarArquivo(CaminhoPerfil(), perfil, out var erroPerfil))
+                                throw new GeneratorException("Nao foi possivel gravar o identificador do cliente: " + erroPerfil);
+                        }
+
+                        var req = new LicenseRequest
+                        {
+                            ClienteId = perfil.ClienteId,
+                            Nome = (JsonHelper.ArgTexto(a, "nome") ?? "").Trim(),
+                            Cns_cnpj = (JsonHelper.ArgTexto(a, "cns") ?? "").Trim(),
+                            Responsavel = (JsonHelper.ArgTexto(a, "responsavel") ?? "").Trim(),
+                            Email = (JsonHelper.ArgTexto(a, "email") ?? "").Trim(),
+                            Maquina = LicenseRequest.MachineId(),
+                            Versao = VersaoApp(),
+                            GeradoEm = DateTime.Now.ToString("yyyy-MM-dd"),
+                        };
+                        if (req.Nome.Length == 0) throw new GeneratorException("Informe o nome do cliente.");
+                        var code = req.Encode();
+                        RequestLog.Register(code);
+                        return new { code, maquina = req.Maquina, clienteId = perfil.ClienteId };
+                    }
 
                 case "license.saveRequest":
-                {
-                    var destino = _ui.SalvarArquivo("Salvar solicitacao de licenca", "Solicitacao de licenca (*.req)|*.req",
-                        Str(a, "name", "solicitacao-licenca.req"));
-                    if (destino is null) return null;
-                    await File.WriteAllTextAsync(destino, Str(a, "content"), new System.Text.UTF8Encoding(false));
-                    return destino;
-                }
+                    {
+                        var destino = _ui.SalvarArquivo("Salvar solicitacao de licenca", "Solicitacao de licenca (*.req)|*.req",
+                            JsonHelper.ArgTexto(a, "name", "solicitacao-licenca.req"));
+                        if (destino is null) return null;
+                        await File.WriteAllTextAsync(destino, JsonHelper.ArgTexto(a, "content"), new System.Text.UTF8Encoding(false));
+                        return destino;
+                    }
 
                 case "license.import":
-                {
-                    var arquivo = _ui.EscolherArquivo("Importar licenca do cliente", "Licenca (*.lic)|*.lic|Todos os arquivos (*.*)|*.*", null);
-                    if (arquivo is null) return null;
-                    var importada = _cartorio.Import(arquivo, LerPerfil().ClienteId);   // confere o identificador
-                    _licencas.Registrar(importada);
-                    return GeneratorJsDtos.Licenca(importada);
-                }
+                    {
+                        var arquivo = _ui.EscolherArquivo("Importar licenca do cliente", "Licenca (*.lic)|*.lic|Todos os arquivos (*.*)|*.*", null);
+                        if (arquivo is null) return null;
+                        var importada = _cartorio.Import(arquivo, LerPerfil().ClienteId);   // confere o identificador
+                        _licencas.Registrar(importada);
+                        return GeneratorJsDtos.Licenca(importada);
+                    }
 
                 // ---- layouts (o XML é lido pelo XmlHelper, dentro do LayoutCatalog)
                 case "layouts.list":
                     return _layouts.All.Select(GeneratorJsDtos.LayoutResumo).ToList();
 
                 case "layouts.get":
-                    return GeneratorJsDtos.LayoutDetalhe(_layouts.Get(Str(a, "id")));
+                    return GeneratorJsDtos.LayoutDetalhe(_layouts.Get(JsonHelper.ArgTexto(a, "id")));
 
                 case "layouts.reload":
                     _layouts.Reload();
                     return _layouts.All.Select(GeneratorJsDtos.LayoutResumo).ToList();
 
                 case "layouts.import":
-                {
-                    var arquivo = _ui.EscolherArquivo("Importar layout XML", "Layout XML (*.xml)|*.xml", null);
-                    if (arquivo is null) return null;
-                    return GeneratorJsDtos.LayoutResumo(_layouts.Import(arquivo));
-                }
+                    {
+                        var arquivo = _ui.EscolherArquivo("Importar layout XML", "Layout XML (*.xml)|*.xml", null);
+                        if (arquivo is null) return null;
+                        return GeneratorJsDtos.LayoutResumo(_layouts.Import(arquivo));
+                    }
 
                 // ---- geração
                 case "generate.preview":
-                {
-                    var pedido = Arg<GenerateRequest>(a, "request");
-                    return await _engine.PreviewAsync(pedido, null, default, ChavesParaIgnorar(pedido));
-                }
+                    {
+                        var pedido = JsonHelper.ArgObrigatorio<GenerateRequest>(a, "request");
+                        return await _engine.PreviewAsync(pedido, null, default, ChavesParaIgnorar(pedido));
+                    }
 
                 case "generate.start":
-                {
-                    var runId = Iniciar(Arg<GenerateRequest>(a, "request"));
-                    return new { runId };
-                }
+                    {
+                        var runId = Iniciar(JsonHelper.ArgObrigatorio<GenerateRequest>(a, "request"));
+                        return new { runId };
+                    }
 
                 case "generate.cancel":
-                    Cancelar(Str(a, "runId"));
+                    Cancelar(JsonHelper.ArgTexto(a, "runId"));
                     return null;
 
                 // ---- histórico e registros já gerados
@@ -342,7 +324,7 @@ namespace ExecutorService.Controller
                     return null;
 
                 case "generated.clear":
-                    LimparMarcados(Str(a, "profileId"), Str(a, "layoutId"));
+                    LimparMarcados(JsonHelper.ArgTexto(a, "profileId"), JsonHelper.ArgTexto(a, "layoutId"));
                     return null;
 
                 default:

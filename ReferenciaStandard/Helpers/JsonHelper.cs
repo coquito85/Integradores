@@ -161,6 +161,47 @@ namespace ReferenciaStandard.Helpers
             return JsonConvert.DeserializeObject<T>(json, ConfiguracaoTela);
         }
 
+        // ---- mensagens da tela: { id, cmd, args } (o controller do ExecutorService nao precisa conhecer o JObject)
+
+        /// <summary>Le a mensagem { id, cmd, args } enviada pela tela. JSON invalido lanca excecao.</summary>
+        public static ComandoTela LerComandoTela(string json)
+        {
+            JObject raiz = JObject.Parse(json);
+            return new ComandoTela
+            {
+                Id = raiz.Value<int>("id"),
+                Cmd = raiz.Value<string>("cmd") ?? "",
+                Args = new ArgsTela { Raiz = raiz["args"] as JObject ?? new JObject() }
+            };
+        }
+
+        /// <summary>Parametro de texto do comando; ausente ou nao-texto devolve "padrao".</summary>
+        public static string ArgTexto(ArgsTela args, string nome, string padrao = "")
+        {
+            JToken v = args.Raiz[nome];
+            if (v == null || v.Type != JTokenType.String) return padrao;
+            return (string)v ?? padrao;
+        }
+
+        /// <summary>Parametro booleano do comando; ausente ou diferente de true devolve false.</summary>
+        public static bool ArgBool(ArgsTela args, string nome)
+        {
+            return args.Raiz.Value<bool?>(nome) == true;
+        }
+
+        /// <summary>Parametro obrigatorio convertido para T (nomes sem diferenciar maiusculas/minusculas). Ausente/invalido lanca GeneratorException.</summary>
+        public static T ArgObrigatorio<T>(ArgsTela args, string nome)
+        {
+            JToken v = args.Raiz[nome];
+            if (v == null || v.Type == JTokenType.Null)
+                throw new GeneratorException("Parametro '" + nome + "' ausente.");
+
+            T valor = DesserializarTela<T>(v.ToString(Newtonsoft.Json.Formatting.None));
+            if (valor == null)
+                throw new GeneratorException("Parametro '" + nome + "' invalido.");
+            return valor;
+        }
+
         public static string Serializar<T>(T obj)
         {
             return JsonConvert.SerializeObject(obj, CriarConfiguracao());
