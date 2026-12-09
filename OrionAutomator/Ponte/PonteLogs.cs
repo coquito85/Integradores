@@ -40,6 +40,7 @@ namespace OrionAutomator.Ponte
                     case "raiz": AbrirPasta(ArquivoLogExecucao.Pasta); break;
                     case "execucao": AbrirPasta(ArquivoLogExecucao.PastaExecucao); break;
                     case "diagnostico": AbrirPasta(ArquivoLogExecucao.PastaDiagnostico); break;
+                    case "capturas": AbrirPasta(ArquivoLogExecucao.PastaCapturas); break;
                     case "ultimo":
                         {
                             string? arq = ArquivoLogExecucao.ArquivoAtual ?? ArquivoLogExecucao.UltimoArquivo;
@@ -88,7 +89,8 @@ namespace OrionAutomator.Ponte
                 {
                     "execucao" => ArquivoLogExecucao.LimparExecucoes(),
                     "diagnostico" => ArquivoLogExecucao.LimparDiagnostico(),
-                    "tudo" => ArquivoLogExecucao.LimparExecucoes() + ArquivoLogExecucao.LimparDiagnostico(),
+                    "capturas" => ArquivoLogExecucao.LimparCapturas(),
+                    "tudo" => ArquivoLogExecucao.LimparExecucoes() + ArquivoLogExecucao.LimparDiagnostico() + ArquivoLogExecucao.LimparCapturas(),
                     _ => -1
                 };
                 return total < 0 ? Json(new { erro = "Destino de log inválido." }) : Json(new { ok = true, total });

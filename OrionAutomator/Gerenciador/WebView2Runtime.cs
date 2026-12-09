@@ -1,7 +1,7 @@
 using Microsoft.Web.WebView2.Core;
 using System.Diagnostics;
 
-namespace OrionAutomator.App
+namespace OrionAutomator.Gerenciador
 {
     /// <summary>Verifica se o WebView2 Runtime (Evergreen) esta instalado; sem ele a interface nao abre.</summary>
     internal static class WebView2Runtime

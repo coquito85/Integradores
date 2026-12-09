@@ -365,7 +365,7 @@ export class Canvas {
     }
 
     /** Cria os cartoes da foto em "pos" (canto superior esquerdo) com ids novos, refazendo as ligacoes entre eles. */
-    #criarGrupo(dados, pos) {
+    #criarGrupo(dados, pos, ligar = null) {
         const f = this.o.fluxo(), cat = this.o.catalogo();
         if (!f || this.o.somenteLeitura()) return [];
         const mapa = new Map(), criados = [];
@@ -388,7 +388,7 @@ export class Canvas {
         const ids = new Map([...mapa].map(([velho, n]) => [velho, n.id]));
         for (const no of criados) for (const k of Object.keys(no.valores)) no.valores[k] = remapearReferencias(no.valores[k], ids);
         f.nos.push(...criados);
-        if (criados.length === 1) conectarAoFim(f, criados[0], cat);   // um cartao so entra no fim da sequencia; um grupo fica como foi copiado
+        if (criados.length === 1) (ligar ?? ((n) => conectarAoFim(f, n, cat)))(criados[0]);
         this.selecionarVarios(criados.map((n) => n.id));
         this.render();
         this.mostrarNo(criados[0]);
@@ -405,7 +405,15 @@ export class Canvas {
         const nos = this.#alvos(no);
         if (!nos.length) return null;
         const dados = this.#empacotar(nos);
-        return this.#criarGrupo(dados, this.#aoLado(nos, dados));
+        const origem = nos.length === 1 ? nos[0] : null;
+        return this.#criarGrupo(dados, this.#aoLado(nos, dados), (copia) => this.#inserirDepois(origem, copia));
+    }
+
+    /** Duplicar um card: a copia entra logo depois do original (original → copia → proximo do original). Condicao/laco ficam soltos. */
+    #inserirDepois(origem, copia) {
+        if (!origem || origem.ramos || copia.ramos || ehFim(this.o.catalogo(), origem)) return;
+        copia.proximos = [...origem.proximos];
+        origem.proximos = [copia.id];
     }
 
     copiar(no) {

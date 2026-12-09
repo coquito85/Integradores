@@ -99,7 +99,7 @@ let tmrJanela = 0;
 function guardarUltimo() {
     try {
         localStorage.setItem("orion.tema.ultimo", JSON.stringify({
-            fundo: corAtual("--fundo"), texto: corAtual("--texto-secundario"),
+            fundo: corAtual("--fundo"), texto: corAtual("--texto-secundario"), principal: corAtual("--texto"),
             primaria: corAtual("--primaria"), suave: corAtual("--primaria-suave"),
             claro: document.documentElement.hasAttribute("data-claro"),
         }));
@@ -189,7 +189,7 @@ export function restaurarCores(id = temaId) {
 export function aplicarTema(t) {
     ultimo = t; temaId = t.id ?? "";
     const raiz = document.documentElement;
-    for (const n of ["--fundo", "--texto-secundario", "--primaria", "--primaria-suave"]) raiz.style.removeProperty(n);   // sobras do preboot.js
+    for (const n of ["--fundo", "--texto", "--texto-secundario", "--primaria", "--primaria-suave"]) raiz.style.removeProperty(n);   // sobras do preboot.js
     for (const n of aplicadas) raiz.style.removeProperty(n);   // nada do tema anterior sobra
     aplicadas = [];
     const set = (n, v) => { raiz.style.setProperty(n, v); aplicadas.push(n); };

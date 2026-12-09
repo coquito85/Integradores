@@ -133,7 +133,22 @@ export default {
                         h("div", { class: "nome", title: f.nome }, f.nome),
                         h("span", { class: `selo tipo ${tipoDe(f).id}`, title: tipoDe(f).descricao }, icone(tipoDe(f).icone, 12), tipoDe(f).curto)),
                     h("div", { class: "pasta", title: f.pasta }, h("bdi", null, f.pasta)),
-                    metaUso, meta1, meta2));
+                    metaUso, meta1, meta2),
+                botaoEditar(f));
+        }
+
+        function botaoEditar(f) {
+            const p = perm("AbrirNoEditor");
+            const ok = f.existe && p.ok;
+            const parar = (e) => e.stopPropagation();
+            return h("button", {
+                class: "btn pequeno fluxo-editar", disabled: !ok,
+                title: !f.existe ? "Arquivo não encontrado" : p.ok ? "Abrir no editor" : p.motivo,
+                "aria-label": `Abrir ${f.nome} no editor`,
+                onclick: (e) => { parar(e); abrirNoEditor(f); },
+                ondblclick: parar,
+                onkeydown: parar,
+            }, icone("editor", 16), "Editar");
         }
 
         function selecionar(caminho) {

@@ -7,7 +7,7 @@ namespace OrionAutomator.Servicos
     {
         private static readonly object _trava = new();
         private static readonly string Arquivo =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "ultimo-uso.json");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ServicoExecucao.StrPasteName, "ultimo-uso.json");
 
         private static Dictionary<string, DateTime>? _cache;
 

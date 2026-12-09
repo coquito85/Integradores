@@ -112,10 +112,11 @@ function iniciarLateral() {
 }
 
 /** Um catalogo por tipo de fluxo. O do RPA assistido e obrigatorio; o de Automacao de TI e opcional (versoes antigas do C# nao o enviam). */
-async function recarregarCatalogos(inicial) {
+async function recarregarCatalogos(inicial, pedidoTI) {
+    pedidoTI ??= chamar("catalogo.obter", { tipo: "automacaoTI" });
     app.catalogo = indexarCatalogo(inicial ?? await chamar("catalogo.obter", { tipo: "assistida" }));
     app.catalogos = { assistida: app.catalogo };
-    try { app.catalogos.automacaoTI = indexarCatalogo(await chamar("catalogo.obter", { tipo: "automacaoTI" })); }
+    try { app.catalogos.automacaoTI = indexarCatalogo(await pedidoTI); }
     catch (e) { console.warn("Catálogo de Automação de TI indisponível:", e); }
 }
 
@@ -124,9 +125,12 @@ async function boot() {
     iniciarLateral();
     await iniciar();
 
+    const pedidoTI = chamar("catalogo.obter", { tipo: "automacaoTI" });
+    pedidoTI.catch(() => { });
     const ini = await chamar("sistema.iniciar");
-    app.tema = ini.tema; app.regras = ini.regras; await recarregarCatalogos(ini.catalogo);
+    app.tema = ini.tema; app.regras = ini.regras;
     aplicarTema(app.tema);
+    await recarregarCatalogos(ini.catalogo, pedidoTI);
 
     document.getElementById("marca-icone").append(icone("orbita", 22));
     document.getElementById("conta-card").addEventListener("click", () => navegar("conta"));
@@ -162,7 +166,14 @@ function fecharSplash() {
     setTimeout(() => sp.remove(), 250);
 }
 
-boot().then(fecharSplash).catch((e) => {
+/** A splash só sai depois que a lista de fluxos foi desenhada (ou após 2,5 s), para não mostrar a tela vazia. */
+const listaPronta = new Promise((ok) => {
+    document.addEventListener("orion:recentes", () => ok(), { once: true });
+    setTimeout(ok, 2500);
+});
+const aposPintura = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+
+boot().then(() => listaPronta).then(aposPintura).then(fecharSplash).catch((e) => {
     fecharSplash();
     console.error(e);
     document.body.append(h("pre", { style: { padding: "24px", color: "#f43f5e", whiteSpace: "pre-wrap", userSelect: "text" } }, "Falha ao iniciar a interface:\n\n" + (e?.stack || e)));

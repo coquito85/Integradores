@@ -2,6 +2,9 @@
 using ExecutorService.Engine;
 using ExecutorService.Executores;
 using ExecutorService.Model;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
 
 namespace ExecutorService.Controller
 {
@@ -19,6 +22,9 @@ namespace ExecutorService.Controller
 
         private static string Rot(NoFluxo no, DefinicaoAcao? def, IReadOnlyDictionary<string, int> numeros) =>
             numeros.TryGetValue(no.Id, out int n) && n > 0 ? $"#{n} {no.Titulo(def)}" : no.Titulo(def);
+
+        /// <summary>Pasta onde é salvo o print da tela quando um card falha. Vazio = não salva.</summary>
+        public static string? PastaCapturasErro { get; set; }
 
         public bool EmExecucao { get; private set; }
         public bool Pausado => _pausado;
@@ -118,7 +124,8 @@ namespace ExecutorService.Controller
         }
 
         private static bool EhTesteImagem(string executor) =>
-            executor.Equals("imagem.existe", StringComparison.OrdinalIgnoreCase);
+            executor.Equals("imagem.existe", StringComparison.OrdinalIgnoreCase) ||
+            executor.Equals("arquivo.existe", StringComparison.OrdinalIgnoreCase);
 
         private static NoFluxo? EscolherSaidaPorResultado(NoFluxo no, Corrida c)
         {
@@ -486,6 +493,7 @@ namespace ExecutorService.Controller
 
             no.Estado = EstadoNo.Erro;
             NoAlterado?.Invoke(no);
+            CapturarTelaDoErro(rotulo);
 
             if (politica.Equals("Continue", StringComparison.OrdinalIgnoreCase))
             {
@@ -493,6 +501,31 @@ namespace ExecutorService.Controller
                 return true;
             }
             throw new Exception($"Fluxo interrompido em '{rotulo}'.");
+        }
+
+        private void CapturarTelaDoErro(string rotulo)
+        {
+            string? pasta = PastaCapturasErro;
+            if (string.IsNullOrWhiteSpace(pasta)) return;
+            try
+            {
+                var agora = DateTime.Now;
+                string dia = Path.Combine(pasta, agora.ToString("yyyy-MM-dd"));
+                Directory.CreateDirectory(dia);
+
+                var invalidos = Path.GetInvalidFileNameChars();
+                string nome = new string(rotulo.Select(ch => invalidos.Contains(ch) ? '_' : ch).ToArray()).Trim();
+                if (nome.Length > 50) nome = nome[..50].TrimEnd();
+                string arquivo = Path.Combine(dia, $"{agora:HH-mm-ss}_{nome}.png");
+
+                var area = System.Windows.Forms.SystemInformation.VirtualScreen;
+                using var bmp = new Bitmap(area.Width, area.Height);
+                using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(area.Left, area.Top, 0, 0, area.Size);
+                bmp.Save(arquivo, ImageFormat.Png);
+
+                Log?.Invoke($"  📷 Tela no momento do erro: {arquivo}");
+            }
+            catch (Exception ex) { Diagnostico?.Invoke("Print do erro falhou: " + ex.Message); }
         }
 
         private static async Task ComCancelamento(Task tarefa, CancellationToken ct)

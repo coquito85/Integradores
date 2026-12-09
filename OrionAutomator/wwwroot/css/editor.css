@@ -163,7 +163,7 @@
 
 .ed-centro {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);   /* sem isto a coluna cresce até a linha mais longa do código C# e cobre as Propriedades */
+    grid-template-columns: minmax(0, 1fr); /* sem isto a coluna cresce até a linha mais longa do código C# e cobre as Propriedades */
     grid-template-rows: auto minmax(0, 1fr) var(--div-log) var(--lin-log);
     min-width: 0;
     min-height: 0;
@@ -459,11 +459,16 @@
         stroke-width: 2;
     }
 
-    .no.est-executando .corpo {
-        fill: color-mix(in srgb, var(--superficie-alt) 88%, var(--aviso));
-        stroke: var(--aviso);
-        stroke-width: 2;
+    .no.est-executando {
+        --cor-exec: color-mix(in srgb, var(--aviso) 70%, var(--texto));
+        filter: drop-shadow(0 0 6px color-mix(in srgb, var(--aviso) 75%, transparent));
     }
+
+        .no.est-executando .corpo {
+            fill: color-mix(in srgb, var(--superficie-alt) 62%, var(--aviso));
+            stroke: var(--cor-exec);
+            stroke-width: 3;
+        }
 
     .no.est-sucesso .corpo {
         stroke: var(--sucesso);
@@ -475,13 +480,49 @@
         stroke-width: 2;
     }
 
-    .no.est-executando .corpo {
-        animation: pulso 1s ease-in-out infinite;
+    .no.est-executando {
+        animation: no-exec-brilho 1.1s ease-in-out infinite;
     }
 
-@keyframes pulso {
+@keyframes no-exec-brilho {
     50% {
-        stroke-opacity: .45;
+        filter: drop-shadow(0 0 14px color-mix(in srgb, var(--aviso) 95%, transparent));
+    }
+}
+
+.ed-barra .btn.perigo:disabled {
+    color: var(--texto-desabilitado);
+    border-color: var(--borda);
+    background: var(--superficie);
+}
+
+.ed-barra .btn.perigo:not(:disabled) {
+    background: var(--perigo);
+    border-color: var(--perigo);
+    color: var(--texto-sobre-perigo);
+    animation: parar-ativo 1.4s ease-in-out infinite;
+}
+
+.ed-barra .btn.perigo:hover:not(:disabled) {
+    background: var(--perigo-hover);
+    border-color: var(--perigo-hover);
+    color: var(--texto-sobre-perigo);
+}
+
+@keyframes parar-ativo {
+    0%, 100% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--perigo) 45%, transparent);
+    }
+
+    50% {
+        box-shadow: 0 0 0 5px color-mix(in srgb, var(--perigo) 0%, transparent);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .no.est-executando,
+    .ed-barra .btn.perigo:not(:disabled) {
+        animation: none;
     }
 }
 
@@ -1287,14 +1328,43 @@
     font-family: var(--fonte-ui);
 }
 
-.cs-kw { color: #5aa9ff; }
-.cs-tipo { color: #3fd0b8; }
-.cs-str { color: #f0a86a; }
-.cs-num { color: #b5d99c; }
-.cs-com { color: #4fbf6b; font-style: italic; }
+.cs-kw {
+    color: #5aa9ff;
+}
 
-:root[data-claro] .cs-kw { color: #0b5cad; }
-:root[data-claro] .cs-tipo { color: #0f766e; }
-:root[data-claro] .cs-str { color: #a8531a; }
-:root[data-claro] .cs-num { color: #3d7a1f; }
-:root[data-claro] .cs-com { color: #2f7d3f; }
+.cs-tipo {
+    color: #3fd0b8;
+}
+
+.cs-str {
+    color: #f0a86a;
+}
+
+.cs-num {
+    color: #b5d99c;
+}
+
+.cs-com {
+    color: #4fbf6b;
+    font-style: italic;
+}
+
+:root[data-claro] .cs-kw {
+    color: #0b5cad;
+}
+
+:root[data-claro] .cs-tipo {
+    color: #0f766e;
+}
+
+:root[data-claro] .cs-str {
+    color: #a8531a;
+}
+
+:root[data-claro] .cs-num {
+    color: #3d7a1f;
+}
+
+:root[data-claro] .cs-com {
+    color: #2f7d3f;
+}

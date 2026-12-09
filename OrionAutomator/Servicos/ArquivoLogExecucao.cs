@@ -24,6 +24,7 @@ namespace OrionAutomator.Servicos
         public static string Pasta { get; } = EscolherPasta();
         public static string PastaExecucao => Path.Combine(Pasta, "execucao");
         public static string PastaDiagnostico => Path.Combine(Pasta, "diagnostico");
+        public static string PastaCapturas => Path.Combine(Pasta, "capturas");
 
         public static string? ArquivoAtual { get { lock (_trava) return _arquivoExecucao; } }
 
@@ -174,7 +175,7 @@ namespace OrionAutomator.Servicos
             var bases = new[]
             {
                 AppContext.BaseDirectory,
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator")
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),ServicoExecucao.StrPasteName)
             };
             foreach (var b in bases)
             {
@@ -189,7 +190,7 @@ namespace OrionAutomator.Servicos
                 }
                 catch { }
             }
-            return Path.Combine(Path.GetTempPath(), "OrionAutomator", "logs");
+            return Path.Combine(Path.GetTempPath(), ServicoExecucao.StrPasteName, "logs");
         }
 
         public static void NovaExecucao(string? nomeFluxo)
@@ -283,6 +284,29 @@ namespace OrionAutomator.Servicos
                         if (File.GetLastWriteTime(f) < limite) File.Delete(f);
             }
             catch { }
+            try
+            {
+                if (Directory.Exists(PastaCapturas))
+                    foreach (var dia in Directory.EnumerateDirectories(PastaCapturas))
+                        if (Directory.GetLastWriteTime(dia) < limite) Directory.Delete(dia, true);
+            }
+            catch { }
+        }
+
+        /// <summary>Apaga os prints de erro. Retorna quantos arquivos saíram.</summary>
+        public static int LimparCapturas()
+        {
+            int total = 0;
+            lock (_trava)
+            {
+                if (!Directory.Exists(PastaCapturas)) return 0;
+                foreach (var f in Directory.EnumerateFiles(PastaCapturas, "*", SearchOption.AllDirectories).ToList())
+                {
+                    try { File.Delete(f); total++; } catch { }
+                }
+                foreach (var dia in Directory.EnumerateDirectories(PastaCapturas).ToList()) RemoverPastaVazia(dia);
+            }
+            return total;
         }
     }
 }

@@ -1,4 +1,5 @@
 ﻿using ExecutorService.Acoes;
+using ExecutorService.Controller;
 using ExecutorService.Model;
 using ExecutorService.Tema;
 using Microsoft.Web.WebView2.Core;
@@ -10,9 +11,9 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
-namespace OrionAutomator.App
+namespace OrionAutomator.Gerenciador
 {
-    public sealed partial class ShellForm : Form
+    public sealed partial class frmOrquestradorFluxos : Form
     {
         private readonly PonteJs _ponte;
         private readonly ServicoTema _tema = new();
@@ -20,6 +21,7 @@ namespace OrionAutomator.App
         private readonly ServicoCatalogo _catalogo = new();
         private readonly ServicoFluxos _fluxos;
         private readonly ServicoExecucao _execucao;
+
         private readonly ServicoCaptura _captura = new();
         private ServicoAgendador? _agendador;
         private bool _sujo;
@@ -47,10 +49,9 @@ namespace OrionAutomator.App
         private bool _topoAntesPip;
         private Rectangle? _limitesPip;
 
-        private static readonly string ArquivoPip =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "pip.json");
 
-        public ShellForm()
+
+        public frmOrquestradorFluxos()
         {
             RegistrarFalhasGlobais();
             InitializeComponent();
@@ -59,6 +60,7 @@ namespace OrionAutomator.App
             _ponte = new PonteJs(this);
             _fluxos = new ServicoFluxos(_conta, this);
             _execucao = new ServicoExecucao(_catalogo);
+            FluxoController.PastaCapturasErro = Path.Combine(ArquivoLogExecucao.Pasta, "capturas");
             _agendador = new ServicoAgendador(() => _execucao.EmExecucao, ExecutarFluxoAgendadoAsync, m => Registrar("Agendador: " + m));
 
             AplicarCoresNativas();
@@ -82,7 +84,7 @@ namespace OrionAutomator.App
 
         private async Task IniciarWebAsync()
         {
-            string dados = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "WebView2");
+            string dados = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ServicoExecucao.StrPasteName, "WebView2");
             Directory.CreateDirectory(dados);
 
             var opcoes = new CoreWebView2EnvironmentOptions();
@@ -277,8 +279,8 @@ namespace OrionAutomator.App
         {
             try
             {
-                if (!File.Exists(ArquivoPip)) return null;
-                var d = System.Text.Json.JsonSerializer.Deserialize<int[]>(File.ReadAllText(ArquivoPip));
+                if (!File.Exists(ServicoExecucao.ArquivoPip)) return null;
+                var d = System.Text.Json.JsonSerializer.Deserialize<int[]>(File.ReadAllText(ServicoExecucao.ArquivoPip));
                 return d is { Length: 4 } ? new Rectangle(d[0], d[1], d[2], d[3]) : null;
             }
             catch { return null; }
@@ -290,8 +292,8 @@ namespace OrionAutomator.App
             _limitesPip = Bounds;
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(ArquivoPip)!);
-                File.WriteAllText(ArquivoPip, System.Text.Json.JsonSerializer.Serialize(new[] { Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height }));
+                Directory.CreateDirectory(Path.GetDirectoryName(ServicoExecucao.ArquivoPip)!);
+                File.WriteAllText(ServicoExecucao.ArquivoPip, System.Text.Json.JsonSerializer.Serialize(new[] { Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height }));
             }
             catch { }
         }
@@ -360,7 +362,7 @@ namespace OrionAutomator.App
         }
 
         private static readonly string ArquivoSessao =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionAutomator", "sessao.ativa");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ServicoExecucao.StrPasteName, "sessao.ativa");
 
         // Diagnóstico interno: logs\diagnostico\diagnostico-AAAA-MM-DD.log, ao lado do executável (ver ArquivoLogExecucao)
         private static void Registrar(string mensagem) => ArquivoLogExecucao.GravarDiagnostico(mensagem);

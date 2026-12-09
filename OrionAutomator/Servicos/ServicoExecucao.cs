@@ -2,6 +2,7 @@ using ExecutorService.Acoes;
 using ExecutorService.Controller;
 using ExecutorService.Model;
 using OrionAutomator.Ponte;
+using System.IO;
 
 namespace OrionAutomator.Servicos
 {
@@ -15,7 +16,8 @@ namespace OrionAutomator.Servicos
         public event Action<NoFluxo>? NoAlterado;
         public event Action? EstadoMudou;
         public event Action<string>? Diagnostico;
-
+        public static readonly string StrPasteName = "OrionAutomator";
+        public static readonly string ArquivoPip = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), StrPasteName, "pip.json");
         public ServicoExecucao(ServicoCatalogo catalogo)
         {
             _catalogo = catalogo;

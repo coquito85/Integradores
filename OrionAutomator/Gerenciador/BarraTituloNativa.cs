@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace OrionAutomator.App
+namespace OrionAutomator.Gerenciador
 {
     /// <summary>
     /// Pinta a barra de titulo nativa do Windows 11 com as cores do tema (equivalente ao antigo Desenho.BarraTitulo).

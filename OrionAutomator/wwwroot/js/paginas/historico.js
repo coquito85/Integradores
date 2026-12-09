@@ -91,6 +91,7 @@ export default {
                     btnCopiar,
                     h("button", { class: "btn pequeno", onclick: () => abrirLogs("ultimo") }, icone("arquivo", 16), "Última execução"),
                     h("button", { class: "btn pequeno", onclick: () => abrirLogs("diagnostico") }, icone("engrenagem", 16), "Diagnóstico"),
+                    h("button", { class: "btn pequeno", title: "Prints da tela salvos quando um card deu erro", onclick: () => abrirLogs("capturas") }, icone("alerta", 16), "Prints de erro"),
                     h("button", { class: "btn pequeno perigo", onclick: limparLogs }, icone("lixeira", 16), "Limpar logs")));
 
             (async () => {
@@ -125,7 +126,7 @@ export default {
         }
 
         async function limparLogs() {
-            const ok = await confirmar({ titulo: "Limpar logs", mensagem: "Apagar todos os logs de execução e de diagnóstico? O log de uma execução em andamento é mantido. Essa ação não pode ser desfeita.", ok: "Apagar tudo", perigo: true });
+            const ok = await confirmar({ titulo: "Limpar logs", mensagem: "Apagar todos os logs de execução, de diagnóstico e os prints de erro? O log de uma execução em andamento é mantido. Essa ação não pode ser desfeita.", ok: "Apagar tudo", perigo: true });
             if (!ok) return;
             try {
                 const r = await ponteLogs("Limpar", "tudo");

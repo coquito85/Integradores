@@ -208,6 +208,44 @@
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 
+
+		<!-- 1) Dentro da Categoria "Teclado / Mouse", antes de </Categoria> -->
+
+		<Acao nome="clipCopiar" grupo="Área de transferência" rotulo="Copiar / colar texto" icone="📋" executor="clipboard.copiar"
+			  resumo="{texto}"
+			  descricao="Coloca um texto na área de transferência e, se marcado, cola com Ctrl+V. Bem mais rápido e confiável que digitar textos longos.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Copiar Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral" habilitarSe="colar"
+						 descricao="Parte do título da janela a ativar antes de colar. Vazio = cola na janela que estiver em foco."/>
+			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Texto a copiar. Aceita {{variável}}. Vazio = limpa a área de transferência."/>
+			<Propriedade nome="colar" rotulo="Colar em seguida (Ctrl+V)" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: cola o texto no campo em foco. Desmarcado: só copia."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="clipLer" grupo="Área de transferência" rotulo="Ler área de transferência" icone="📥" executor="clipboard.ler"
+			  resumo="Área de transferência → {variavel}"
+			  descricao="Guarda numa variável o texto que está na área de transferência (ex.: depois de um card Tecla especial com Ctrl + C).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Ler Área de Transferência" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="aparar" rotulo="Remover espaços das pontas" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Tira espaços e quebras de linha do início e do fim."/>
+			<Propriedade nome="timeoutMs" rotulo="Esperar texto (ms)" tipo="int" padrao="1000" min="0" max="60000" categoria="2 - Ação"
+						 descricao="Se a área de transferência estiver vazia, continua tentando até esse tempo. 0 = lê uma vez."/>
+			<Propriedade nome="erroSeVazio" rotulo="Erro se estiver vazia" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: sem texto, dá erro. Desmarcado: grava vazio e segue."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="copiado" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe o texto copiado (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+
+	
+
 	</Categoria>
 
 	<Categoria nome="Janela / App" cor="#3C3489">
@@ -1317,4 +1355,152 @@
 						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
 		</Acao>
 	</Categoria>
+
+	<Categoria nome="Arquivos / Pastas" cor="#5D4037">
+
+		<Acao nome="arqCopiar" rotulo="Copiar arquivo" icone="⧉" executor="arquivo.copiar"
+			  resumo="{origem} → {destino}"
+			  descricao="Copia um arquivo, vários (com * no nome, ex.: C:\Entrada\*.pdf) ou uma pasta inteira.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Copiar Arquivo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="origem" rotulo="Origem" tipo="arquivo" obrigatorio="true" filtro="Todos os arquivos (*.*)|*.*" categoria="2 - Ação"
+						 descricao="Arquivo, pasta ou padrão com * e ?. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="destino" rotulo="Destino" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Pasta de destino (termine com \ para indicar pasta) ou o caminho completo do novo arquivo. Aceita {{variável}}."/>
+			<Propriedade nome="sobrescrever" rotulo="Sobrescrever se existir" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Desmarcado: se já existir no destino, dá erro."/>
+			<Propriedade nome="criarPasta" rotulo="Criar pasta de destino" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Cria a pasta de destino se ela não existir."/>
+			<Propriedade nome="variavel" rotulo="Variável dos copiados" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe os caminhos gerados, um por linha. {{nome.total}} = quantidade."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqMover" rotulo="Mover / renomear" icone="➜" executor="arquivo.mover"
+			  resumo="{origem} → {destino}"
+			  descricao="Move ou renomeia um arquivo, vários (com * no nome) ou uma pasta.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Mover Arquivo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="origem" rotulo="Origem" tipo="arquivo" obrigatorio="true" filtro="Todos os arquivos (*.*)|*.*" categoria="2 - Ação"
+						 descricao="Arquivo, pasta ou padrão com * e ?. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="destino" rotulo="Destino" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Pasta de destino (termine com \) ou o novo caminho completo (para renomear). Aceita {{variável}}."/>
+			<Propriedade nome="sobrescrever" rotulo="Sobrescrever se existir" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Desmarcado: se já existir no destino, dá erro."/>
+			<Propriedade nome="criarPasta" rotulo="Criar pasta de destino" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Cria a pasta de destino se ela não existir."/>
+			<Propriedade nome="variavel" rotulo="Variável dos movidos" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe os novos caminhos, um por linha."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqExcluir" rotulo="Excluir arquivo" icone="🗑" executor="arquivo.excluir"
+			  resumo="Excluir {caminho}"
+			  descricao="Exclui um arquivo ou vários (com * no nome). Pastas só com a opção marcada. Não vai para a Lixeira.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Excluir Arquivo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="caminho" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Todos os arquivos (*.*)|*.*" categoria="2 - Ação"
+						 descricao="Arquivo, pasta ou padrão com * e ?. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="incluirPastas" rotulo="Excluir pastas também" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: pastas encontradas são apagadas com tudo dentro."/>
+			<Propriedade nome="erroSeNaoExistir" rotulo="Erro se não existir" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: não encontrar nada dá erro. Desmarcado: segue o fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável da quantidade" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe quantos itens foram excluídos."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqExiste" rotulo="Arquivo existe?" icone="❔" executor="arquivo.existe"
+			  resumo="{caminho} → {variavel}"
+			  descricao="Verifica se um arquivo ou pasta existe e grava True/False. Com duas saídas ligadas, funciona como If/Else: a 1ª (✓) segue quando existe e a 2ª (✗) quando não existe.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Arquivo Existe?" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="caminho" rotulo="Caminho" tipo="arquivo" obrigatorio="true" filtro="Todos os arquivos (*.*)|*.*" categoria="2 - Ação"
+						 descricao="Arquivo, pasta ou padrão com * e ? (ex.: C:\Downloads\relatorio*.xlsx). Aceita {{variável}}."/>
+			<Propriedade nome="tipo" rotulo="Procurar" tipo="lista" opcoes="Qualquer|Arquivo|Pasta" padrao="Qualquer" categoria="2 - Ação"
+						 descricao="Restringe a verificação a arquivos ou a pastas."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="0 = verifica uma vez. Maior = continua tentando até esse tempo antes de responder False."/>
+			<Propriedade nome="variavel" rotulo="Variável do resultado" tipo="texto" padrao="arquivoExiste" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe True ou False."/>
+			<Propriedade nome="caminhoVar" rotulo="Variável do caminho" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe o caminho encontrado (útil com * no nome)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqListar" rotulo="Listar arquivos" icone="📂" executor="arquivo.listar"
+			  resumo="{pasta} ({filtro}) → {variavel}"
+			  descricao="Lista os arquivos (ou pastas) de uma pasta e guarda numa variável, um por linha. Use no ForEach com separador Quebra de linha.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Listar Arquivos" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="pasta" rotulo="Pasta" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Pasta a listar. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="filtro" rotulo="Filtro" tipo="texto" padrao="*.*" categoria="2 - Ação"
+						 descricao="Um ou mais padrões separados por ; (ex.: *.pdf;*.xml)."/>
+			<Propriedade nome="itens" rotulo="Listar" tipo="lista" opcoes="Arquivos|Pastas" padrao="Arquivos" categoria="2 - Ação"
+						 descricao="O que entra na lista."/>
+			<Propriedade nome="subpastas" rotulo="Incluir subpastas" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Procura também dentro das subpastas."/>
+			<Propriedade nome="ordenar" rotulo="Ordenar por" tipo="lista" opcoes="Nome|Mais recente primeiro|Mais antigo primeiro|Maior primeiro" padrao="Nome" categoria="2 - Ação"
+						 descricao="Ordem dos itens. 'Mais recente primeiro' com Máximo = 1 pega o último arquivo baixado."/>
+			<Propriedade nome="maxItens" rotulo="Máximo de itens" tipo="int" padrao="0" min="0" max="1000000" categoria="2 - Ação"
+						 descricao="0 = todos."/>
+			<Propriedade nome="retorno" rotulo="Guardar" tipo="lista" opcoes="Caminho completo|Somente o nome" padrao="Caminho completo" categoria="2 - Ação"
+						 descricao="Formato de cada item da lista."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="arquivos" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe a lista, um item por linha. {{nome.total}} = quantidade."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqAguardar" rotulo="Aguardar arquivo" icone="⏳" executor="arquivo.aguardar"
+			  resumo="{condicao}: {caminho}"
+			  descricao="Espera um arquivo aparecer (ex.: um download) ou sumir. Ignora arquivos temporários de download (.crdownload, .part, .tmp).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar Arquivo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="caminho" rotulo="Arquivo" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Arquivo ou padrão com * (ex.: %USERPROFILE%\Downloads\relatorio*.xlsx). Aceita {{variável}}."/>
+			<Propriedade nome="condicao" rotulo="Condição" tipo="lista" opcoes="Aparecer|Sumir" padrao="Aparecer" categoria="2 - Ação"
+						 descricao="Aparecer: espera existir. Sumir: espera deixar de existir."/>
+			<Propriedade nome="estavel" rotulo="Esperar terminar de gravar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Só considera pronto quando o tamanho parar de mudar e o arquivo não estiver em uso (downloads grandes)."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="60000" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto tempo esperar."/>
+			<Propriedade nome="erroSeExpirar" rotulo="Erro se expirar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: estourar o tempo dá erro. Desmarcado: segue o fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável do caminho" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe o caminho do arquivo que apareceu (o mais recente, se houver vários)."/>
+			<Propriedade nome="encontradoVar" rotulo="Variável 'deu certo?'" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe True ou False."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqGravarTxt" rotulo="Gravar TXT" icone="✎" executor="arquivo.gravartxt"
+			  resumo="{modo} → {arquivo}"
+			  descricao="Escreve um texto num arquivo: substitui o conteúdo ou acrescenta no final. Útil para registrar resultados, montar relatórios ou logs próprios.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Gravar TXT" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Caminho do arquivo. Aceita {{variável}} e %TEMP%. É criado se não existir."/>
+			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Conteúdo a gravar. Aceita {{variável}}."/>
+			<Propriedade nome="modo" rotulo="Modo" tipo="lista" opcoes="Sobrescrever|Acrescentar" padrao="Acrescentar" categoria="2 - Ação"
+						 descricao="Sobrescrever: o arquivo fica só com este texto. Acrescentar: adiciona no final."/>
+			<Propriedade nome="quebraFinal" rotulo="Quebra de linha no final" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Termina o texto com uma quebra de linha (cada gravação fica numa linha)."/>
+			<Propriedade nome="codificacao" rotulo="Codificação" tipo="lista" opcoes="UTF-8|UTF-8 com BOM|Windows-1252|UTF-16" padrao="UTF-8" categoria="2 - Ação"
+						 descricao="Use UTF-8 com BOM ou Windows-1252 se o arquivo for aberto no Excel e os acentos aparecerem trocados."/>
+			<Propriedade nome="criarPasta" rotulo="Criar pasta se não existir" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Cria a pasta do arquivo se ela não existir."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+	</Categoria>
+	
 </Acoes>

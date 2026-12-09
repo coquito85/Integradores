@@ -69,8 +69,9 @@ namespace ExecutorService.Executores
             .Registrar(new NavegadorExecutor())
             .Registrar(new JanelaExecutor())
             .Registrar(new DadosExecutor())
+            .Registrar(new ArquivoExecutor())
+            .Registrar(new ClipboardExecutor())
             .Registrar(new GravarDadosExecutor())
-            .Registrar(new ArquivoTxtExecutor())
             .Registrar(new TIExecutor());
     }
 }

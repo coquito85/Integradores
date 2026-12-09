@@ -1,5 +1,5 @@
 using ExecutorService.Acoes;
-using OrionAutomator.App;
+using OrionAutomator.Gerenciador;
 
 namespace OrionAutomator
 {
@@ -24,15 +24,14 @@ namespace OrionAutomator
 
             _ = Task.Run(() => { try { VisaoTela.Aquecer(); } catch { } });
 
-            Application.Run(new ShellForm());
+            Application.Run(new frmOrquestradorFluxos());
         }
 
         private static void MostrarFalha(Exception? ex)
         {
             try
             {
-                MessageBox.Show("Erro inesperado:\n\n" + (ex?.Message ?? "desconhecido"), "Orion Automator",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Erro inesperado:\n\n" + (ex?.Message ?? "desconhecido"), "Orion Automator",MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             catch { }
         }
