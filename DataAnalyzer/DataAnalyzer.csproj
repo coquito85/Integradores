@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DataAnalyzer</RootNamespace>
+    <AssemblyName>DataAnalyzer</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- DPAPI e OleDb sao so Windows (mesma decisao do ReferenciaFactory) -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Drivers (SQL Server, PostgreSQL, MySQL, Oracle, Firebird, SQLite, Access), dialetos SQL,
+         cofre de senhas (SecretBox) e ClosedXML (Excel) vem do ReferenciaFactory. -->
+    <ProjectReference Include="..\ReferenciaFactory\ReferenciaFactory.csproj" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2792.45" />
+  </ItemGroup>
+
+  <!-- A interface web (HTML/CSS/JS) vai junto do .exe -->
+  <ItemGroup>
+    <Content Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
