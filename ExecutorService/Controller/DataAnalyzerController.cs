@@ -18,7 +18,7 @@ namespace ExecutorService.Controller
     /// (quem assina é quem sincroniza com a thread de UI). Os dados trafegam como JSON (JsonObject),
     /// sem classes de modelo, para a interface evoluir sem recompilar o contrato.
     /// </summary>
-    public sealed class ProcessoController
+    public sealed class DataAnalyzerController
     {
         private readonly JsonList _processos = new("processos.json");
         private readonly JsonList _conexoes = new("conexoes.json");

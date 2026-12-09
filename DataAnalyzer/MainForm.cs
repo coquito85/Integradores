@@ -31,7 +31,7 @@ public sealed partial class MainForm : Form
 
     private async Task IniciarAsync()
     {
-        var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(ProcessoController.RaizDataAnalyzer, "WebView2"));
+        var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataAnalyzerController.RaizDataAnalyzer, "WebView2"));
         await _web.EnsureCoreWebView2Async(env);
 
         var wv = _web.CoreWebView2;

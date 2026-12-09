@@ -14,7 +14,7 @@ public sealed class WebBridge
 {
     private readonly CoreWebView2 _wv;
     private readonly SynchronizationContext? _ui;
-    private readonly ProcessoController _processo = new();
+    private readonly DataAnalyzerController _processo = new();
 
     /// <summary>Criar na thread de UI: guarda o contexto para postar eventos vindos de threads de trabalho.</summary>
     public WebBridge(CoreWebView2 wv)

@@ -2,13 +2,12 @@
 using ExecutorService.Engine;
 using ExecutorService.Executores;
 using ExecutorService.Model;
-using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 
 namespace ExecutorService.Controller
 {
-    public sealed class FluxoController
+    public sealed class OrionAutomatorController
     {
         private CancellationTokenSource? _cts;
         private volatile bool _pausado;
