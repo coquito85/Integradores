@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json.Nodes;
 using ExecutorService.Processo;
 using ReferenciaStandard.Helpers;
@@ -95,6 +95,29 @@ namespace ExecutorService.Controller
             return o;
         }
 
+        // ================================================================== esquema e consulta
+        public Task<JsonArray> ListarTabelasAsync(string conexaoId)
+        {
+            var con = Conexao(conexaoId);
+            return Task.Run(() => EsquemaBanco.Tabelas(con));
+        }
+
+        public Task<JsonArray> ListarColunasAsync(string conexaoId, string esquema, string nome)
+        {
+            var con = Conexao(conexaoId);
+            return Task.Run(() => EsquemaBanco.Colunas(con, esquema, nome));
+        }
+
+        public string MontarSql(JsonObject processo)
+        {
+            var con = Conexao(JsonHelper.ObterTexto(processo, "origem", "conexaoId"));
+            if (processo["consulta"] is not JsonObject consulta) throw new InvalidOperationException("Consulta não definida.");
+            return ConsultaSql.Montar(consulta, SourceReader.S(con, "provider"));
+        }
+
+        private JsonObject Conexao(string? id) =>
+            _conexoes.Obter(id) ?? throw new InvalidOperationException("Selecione a conexão.");
+
         // ================================================================== execução
         /// <summary>Lê (até <paramref name="limite"/> linhas), corrige e monta o cubo, sem gravar nada.</summary>
         public Task<JsonObject> PreviaAsync(JsonObject processo, int limite = 200)
@@ -153,7 +176,10 @@ namespace ExecutorService.Controller
         {
             var con = _conexoes.Obter(JsonHelper.ObterTexto(proc, "origem", "conexaoId"))
                       ?? throw new InvalidOperationException("Selecione a conexão de origem.");
-            var tabela = SourceReader.Ler(con, JsonHelper.ObterTexto(proc, "origem", "objeto") ?? "", limite, ct);
+            var objeto = SourceReader.S(con, "tipo") == "db" && ConsultaSql.Definida(proc)
+                ? ConsultaSql.Montar((JsonObject)proc["consulta"]!, SourceReader.S(con, "provider"))
+                : JsonHelper.ObterTexto(proc, "origem", "objeto") ?? "";
+            var tabela = SourceReader.Ler(con, objeto, limite, ct);
             return Pipeline.Executar(tabela, proc);
         }
 
@@ -196,13 +222,36 @@ namespace ExecutorService.Controller
                     : $"{rotulo}: {r.Inseridas:N0} linha(s) gravada(s) → {r.Destino}", "ok");
             }
 
-            if (dados) Grava("dados corrigidos", con, objeto, res.Colunas, res.Corrigido);
+            if (dados)
+            {
+                var (colunas, linhas) = Mapear(dest, res);
+                Grava("dados corrigidos", con, objeto, colunas, linhas);
+            }
             if (cubo)
             {
                 var (c2, o2) = conteudo == "ambos" ? DestinoCubo(con, objeto) : (con, objeto);
                 Grava("cubo", c2, o2, res.ColunasCubo, res.LinhasCubo);
             }
             return total;
+        }
+
+        private static (IReadOnlyList<string> Colunas, IReadOnlyList<string?[]> Linhas) Mapear(JsonObject destino, ResultadoPipeline res)
+        {
+            var mapa = (destino["mapa"] as JsonArray)?.OfType<JsonObject>().ToList() ?? new();
+            var chave = $"{SourceReader.S(destino, "conexaoId")}|{SourceReader.S(destino, "objeto")}";
+            if (mapa.Count == 0 || SourceReader.S(destino, "mapaChave") != chave) return (res.Colunas, res.Corrigido);
+
+            var indices = new List<int>();
+            var nomes = new List<string>();
+            foreach (var m in mapa)
+            {
+                var de = SourceReader.S(m, "de");
+                var i = res.Colunas.FindIndex(c => string.Equals(c, de, StringComparison.OrdinalIgnoreCase));
+                if (i < 0) throw new InvalidOperationException($"O campo de origem '{de}' do mapeamento não existe mais. Revise o mapeamento.");
+                indices.Add(i);
+                nomes.Add(SourceReader.S(m, "para"));
+            }
+            return (nomes, res.Corrigido.Select(l => indices.Select(i => l[i]).ToArray()).ToList());
         }
 
         /// <summary>Quando grava dados e cubo no mesmo destino, o cubo vai para "tabela_CUBO" / "arquivo_cubo.ext".</summary>

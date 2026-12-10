@@ -72,11 +72,11 @@ function renderSide() {
     <div class="lat-topo"><button type="button" class="lat-alt" id="latAlt" data-act="latalt" aria-expanded="${!S.latRec}" title="${S.latRec ? 'Expandir' : 'Recolher'} menu (Ctrl+B)">${ic('painelEsq', 19)}</button></div>
     <div class="brand"><div class="logo">{ }</div><div><b>DataAnalyzer</b><small>Integrador · Dados</small></div></div>
     <div class="nav-t">Trabalho</div>
-    ${it('gerenciador', 'flow', 'Gerenciador')}${it('processos', 'layers', 'Processos', S.processos.length)}${it('conexoes', 'plug', 'Conexões', S.conexoes.length)}${it('historico', 'history', 'Histórico')}
+    ${it('gerenciador', 'flow', 'Gerenciador')}${it('consulta', 'db', 'Consulta e Mapeamento')}${it('processos', 'layers', 'Processos', S.processos.length)}${it('conexoes', 'plug', 'Conexões', S.conexoes.length)}${it('historico', 'history', 'Histórico')}
     <button class="acct ${S.page === 'conta' ? 'on' : ''}" id="accountChip" type="button" data-act="go" data-p="conta" title="Minha conta"><div class="av">${esc(iniciais(S.perfil?.nome)) || ic('user', 16)}</div><div class="at"><b>Minha conta</b><small>${esc(S.perfil?.nome || 'Complete o cadastro')}</small></div></button>
     <div class="ver"><span>Versão</span><span>${esc(S.info.versao || '')}</span></div>`;
 }
-function go(p) { S.cheio = false; document.querySelector('.app')?.classList.remove('cheio'); S.page = p; renderSide(); ({ gerenciador: viewGer, processos: viewProc, conexoes: viewCon, historico: viewHist, conta: viewConta })[p](); }
+function go(p) { S.cheio = false; document.querySelector('.app')?.classList.remove('cheio'); S.page = p; renderSide(); ({ gerenciador: viewGer, consulta: () => CQ.abrir(), processos: viewProc, conexoes: viewCon, historico: viewHist, conta: viewConta })[p](); }
 const head = (t, sub, extra = '') => `<div class="head"><div><h1>${t}</h1><p>${sub}</p></div><div class="sp"></div>${extra}</div>`;
 
 /* ---------------------------------------------------------------- Gerenciador (editor estilo planilha) */
@@ -131,7 +131,7 @@ function renderPipe() {
 function validar() {
   const p = S.atual, oc = conn(p.origem.conexaoId), l = [];
   l.push({ ok: !!oc, req: true, t: oc ? `Origem: ${oc.nome}` : 'Selecione a conexão de origem.' });
-  if (oc?.tipo === 'db') l.push({ ok: !!p.origem.objeto.trim(), req: true, t: p.origem.objeto.trim() ? `Objeto: ${p.origem.objeto}` : 'Informe a tabela, view ou SELECT de origem.' });
+  if (oc?.tipo === 'db' && !CQ.definida(p)) l.push({ ok: !!p.origem.objeto.trim(), req: true, t: p.origem.objeto.trim() ? `Objeto: ${p.origem.objeto}` : 'Informe a tabela, view ou SELECT de origem.' });
   l.push({ ok: p.correcoes.length > 0, req: false, t: p.correcoes.length ? `${p.correcoes.filter(r => r.ativa !== false).length} correção(ões) ativa(s).` : 'Nenhuma correção definida (opcional).' });
   if (p.cubo.ativo) l.push({ ok: p.cubo.dimensoes.length + p.cubo.medidas.length > 0, req: true, t: p.cubo.dimensoes.length + p.cubo.medidas.length ? `Cubo: ${p.cubo.dimensoes.length} dimensão(ões), ${p.cubo.medidas.length} medida(s).` : 'Cubo ligado: defina dimensões e/ou medidas.' });
   const dc = conn(p.destino.conexaoId);
@@ -221,7 +221,7 @@ function renderLeft() {
   <div class="pn-h"><b>${ic('flow', 15)} Painel do processo</b><span class="sp"></span><button class="ibtn" data-act="panetog" title="Fechar painel">${ic('x', 16)}</button></div>
 
   ${sec('origem', 0, 'Origem', `<label class="lbl">Conexão</label>${connBox('origem')}
-    ${oc?.tipo === 'db' ? `<label class="lbl">Tabela, view ou SELECT</label><input ${bind('origem.objeto')} value="${esc(p.origem.objeto)}" placeholder="Ex.: CLIENTES  ou  SELECT * FROM CLIENTES WHERE ATIVO = 1">` : oc ? `<p class="hint" style="margin:10px 0 0">Arquivo: ${esc(oc.arquivo)}</p>` : ''}`)}
+    ${oc?.tipo === 'db' && CQ.definida(p) ? `<p class="hint" style="margin:10px 0">Consulta visual: ${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}</p><button class="btn" data-act="go" data-p="consulta">${ic('edit', 15)} Editar consulta</button>` : oc?.tipo === 'db' ? `<button class="btn" data-act="go" data-p="consulta" style="margin-top:10px">${ic('db', 15)} Editor de consulta</button><label class="lbl">Tabela, view ou SELECT</label><input ${bind('origem.objeto')} value="${esc(p.origem.objeto)}" placeholder="Ex.: CLIENTES  ou  SELECT * FROM CLIENTES WHERE ATIVO = 1">` : oc ? `<p class="hint" style="margin:10px 0 0">Arquivo: ${esc(oc.arquivo)}</p>` : ''}`)}
 
   ${sec('correcoes', 1, 'Correções', `<p class="hint">${p.correcoes.length ? 'Aplicadas na ordem abaixo, linha a linha. Para criar uma, selecione colunas na grade e use a aba Correções.' : 'Sem correções: os dados passam sem alteração.'}</p>${regras}
     <button class="btn" data-act="addr">${ic('plus', 15)} Adicionar correção</button>`)}
@@ -431,7 +431,7 @@ const A = {
   delr: b => { S.atual.correcoes.splice(+b.dataset.i, 1); dirty(); renderLeft(); renderRight(); },
   togr: b => { const r = S.atual.correcoes[+b.dataset.i]; r.ativa = b.checked; dirty(); renderLeft(); renderRight(); },
   pickcon: b => modalPick(b.dataset.alvo),
-  pick: b => { S.atual[b.dataset.alvo].conexaoId = b.dataset.id; closeModal(); dirty(); renderLeft(); renderRight(); },
+  pick: b => { S.atual[b.dataset.alvo].conexaoId = b.dataset.id; closeModal(); dirty(); renderLeft(); renderRight(); if (S.page === 'consulta') CQ.abrir(); },
   newcon: () => modalCon(),
   editcon: b => modalCon(conn(b.dataset.id)),
   delcon: async b => { if (!await confirmar('Excluir esta conexão?', 'Excluir')) return; await call('conexoes.delete', { id: b.dataset.id }); await recarregar(); viewCon(); },
@@ -445,7 +445,7 @@ const A = {
   mtest: async () => { M.status = 'Testando…'; M.statusCls = ''; renderModal();
     try { M.status = (await Bridge.call('conexoes.test', M.ed)).mensagem; M.statusCls = 'ok'; } catch (e) { M.status = e.message; M.statusCls = 'err'; } renderModal(); },
   msave: async () => { if (!M.ed.nome?.trim()) return toast('Informe o nome da conexão.', 'err');
-    const novo = await call('conexoes.save', M.ed); await recarregar(); delete S.testes[novo.id]; closeModal(); toast('Conexão salva.'); if (S.page === 'conexoes') viewCon(); else if (S.page === 'gerenciador') { renderLeft(); renderRibbon(); } },
+    const novo = await call('conexoes.save', M.ed); await recarregar(); delete S.testes[novo.id]; closeModal(); toast('Conexão salva.'); if (S.page === 'conexoes') viewCon(); else if (S.page === 'gerenciador') { renderLeft(); renderRibbon(); } else if (S.page === 'consulta') CQ.abrir(); },
   msaver: () => { const e = M.ed;
     if (e.regra === 'dedupe' && !e.coluna.trim()) return toast('Informe as colunas-chave (ou * para a linha inteira).', 'err');
     const r = { id: Math.random().toString(36).slice(2, 8), coluna: e.coluna.trim(), regra: e.regra, params: e.params, ativa: true };
@@ -490,6 +490,7 @@ document.addEventListener('keydown', e => {
 });
 
 document.addEventListener('keydown', e => {
+  if (S.page === 'consulta' && !M && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); return salvarProc(); }
   if (S.page !== 'gerenciador' || M) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); salvarProc(); }
   else if (e.key === 'F5') { e.preventDefault(); if (!S.busy) preview(); }
@@ -1548,6 +1549,8 @@ document.addEventListener('keydown', e => {
 
 /* ---------------------------------------------------------------- cubo dinâmico (js/cubo.js) */
 const CB = CuboDinamico({ S, A, XL, $, esc, ic, IC, xlNum, toast, dirty, renderLeft, renderRight, renderRibbon, openModal, copiarTexto, rbB, rbG, rbC, rbM, SEL, blankSheet });
+
+const CQ = EditorConsulta({ S, A, $, esc, ic, call, toast, dirty, conn, descCon, sig, go, executar });
 
 /* ---------------------------------------------------------------- start */
 (async () => {

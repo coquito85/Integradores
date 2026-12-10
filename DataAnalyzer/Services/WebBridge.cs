@@ -75,6 +75,11 @@ public sealed class WebBridge
             case "conexoes.test":
                 return new JsonObject { ["mensagem"] = await _processo.TestarConexaoAsync((JsonObject)p!) };
 
+            case "conexoes.tabelas": return await _processo.ListarTabelasAsync(p!["conexaoId"]!.ToString());
+            case "conexoes.colunas":
+                return await _processo.ListarColunasAsync(p!["conexaoId"]!.ToString(), p["esquema"]?.ToString() ?? "", p["nome"]?.ToString() ?? "");
+            case "consulta.sql": return _processo.MontarSql((JsonObject)p!["processo"]!);
+
             // ---- diálogos nativos (rodam na thread de UI)
             case "dialog.arquivo":
                 {

@@ -127,6 +127,13 @@
     'conexoes.list': () => con,
     'conexoes.save': c => { if (!c.id) c.id = uid(); if (c.senhaNova) c.temSenha = true; delete c.senhaNova; const i = con.findIndex(x => x.id === c.id); i < 0 ? con.push(c) : con[i] = c; save('con', con); return c; },
     'conexoes.delete': p => { con = con.filter(x => x.id !== p.id); save('con', con); },
+    'conexoes.tabelas': () => ['CLIENTES', 'PEDIDOS', 'CIDADES'].map(nome => ({ esquema: '', nome })),
+    'conexoes.colunas': a => ({
+      CLIENTES: [['ID', 'numero'], ['NOME', 'texto'], ['CIDADE_ID', 'numero'], ['CADASTRO', 'data'], ['ATIVO', 'logico']],
+      PEDIDOS: [['ID', 'numero'], ['CLIENTE_ID', 'numero'], ['EMISSAO', 'data'], ['VALOR', 'numero'], ['STATUS', 'texto']],
+      CIDADES: [['ID', 'numero'], ['NOME', 'texto'], ['UF', 'texto']],
+    }[a.nome] || [['CODIGO', 'numero'], ['DESCRICAO', 'texto']]).map(([nome, tipo]) => ({ nome, tipo, nativo: tipo })),
+    'consulta.sql': () => 'SELECT … (o SQL real é gerado pelo aplicativo)',
     'conexoes.test': async () => { await wait(500); return { mensagem: 'Conexão simulada · OK (modo demonstração)' }; },
     'dialog.arquivo': () => prompt('Caminho do arquivo (demonstração):', 'C:\\dados\\arquivo.csv'),
     'dialog.salvar': () => prompt('Caminho do arquivo de destino (demonstração):', 'C:\\saida\\resultado.csv'),
