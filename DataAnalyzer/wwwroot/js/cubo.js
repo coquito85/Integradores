@@ -44,8 +44,10 @@ window.CuboDinamico = function (ctx) {
 
   /* Fonte dos dados: a prévia vem limitada (200 linhas); quando o C# suporta, 'cubo.dados' traz TODAS e fica em preview.completo */
   const fonte = () => { const pv = S.preview; return pv ? (pv.completo || pv) : null; };
-  const CUBO = { side: true, q: '', pq: '', fech: new Set(), view: null, pop: null, drag: null, cache: null, campos: null, unicos: new Map() };
-  try { CUBO.side = localStorage.getItem('da.cubo.side') !== '0'; } catch (e) { }
+  const LIMITES = [10000, 100000, 1000000, 0];                       // 0 = todas as linhas
+  const rotLim = v => v ? v.toLocaleString('pt-BR') : 'Todas';
+  const CUBO = { limite: 1000000, side: true, q: '', pq: '', fech: new Set(), view: null, pop: null, drag: null, cache: null, campos: null, unicos: new Map() };
+  try { CUBO.side = localStorage.getItem('da.cubo.side') !== '0'; const l = localStorage.getItem('da.cubo.limite'); if (l !== null && LIMITES.includes(+l)) CUBO.limite = +l; } catch (e) { }
 
   /* ------------------------------------------------------------------ formatação */
   const fmtNum = v => v.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 });
@@ -302,15 +304,15 @@ window.CuboDinamico = function (ctx) {
 
   function carregarCompleto(pv) {
     pv.carga = 'carregando';
-    window.Bridge.call('cubo.dados', { processo: S.atual }).then(r => { pv.completo = r; pv.carga = 'ok'; })
+    window.Bridge.call('cubo.dados', { processo: S.atual, limite: CUBO.limite || 2147483647, somenteCorrigido: true }).then(r => { pv.completo = r; pv.carga = 'ok'; })
       .catch(e => { pv.carga = 'erro'; pv.cargaErro = e && e.message || 'erro desconhecido'; })
       .finally(() => { if (S.preview === pv && S.tab === 'cubo') refrescar(); });
   }
   function html() {
     const pv = S.preview;
     if (!pv) return blankSheet('cube', 'Cubo dinâmico', 'Atualize os dados para montar o cubo com os dados corrigidos.', ['preview', 'refresh', 'Atualizar dados']);
-    const disp = pv.lidas != null ? pv.lidas - (pv.removidas || 0) : pv.corrigido.length, parcial = !pv.completo && pv.corrigido.length < disp;
-    if (parcial && !pv.carga) carregarCompleto(pv);            // começa a trazer todas as linhas assim que a aba Cubo abre
+    const disp = pv.lidas != null ? pv.lidas - (pv.removidas || 0) : pv.corrigido.length, nFonte = (pv.completo || pv).corrigido.length, parcial = nFonte < disp;
+    if (parcial && !pv.carga && !pv.completo) carregarCompleto(pv);            // começa a trazer todas as linhas assim que a aba Cubo abre
     const c = norm(S.atual.cubo), o = c.opc, lista = campos();
     const vazio = !c.linhas.length && !c.colunas.length && !c.valores.length, res = vazio ? null : calc();
     let corpo = '', notas = '';
@@ -319,8 +321,8 @@ window.CuboDinamico = function (ctx) {
       const m = modelo(res, c); CUBO.view = { nodes: m.nodes, vc: m.vc, res };
       const nt = [];
       if (!c.ativo) nt.push(['warn', `O cubo está desligado no processo — ele só será gerado na execução se for ativado.`, `<button class="btn sm" data-act="cubotog">Ativar</button>`]);
-      if (parcial && pv.carga === 'carregando') nt.push(['', `Carregando todas as ${disp.toLocaleString('pt-BR')} linhas para o cubo… (por enquanto usando as ${pv.corrigido.length.toLocaleString('pt-BR')} da prévia)`, '']);
-      else if (parcial) nt.push(['warn', `O cubo usa só as ${pv.corrigido.length.toLocaleString('pt-BR')} linhas da prévia, de ${disp.toLocaleString('pt-BR')} disponíveis.${pv.carga === 'erro' ? ` Não foi possível carregar todas: ${pv.cargaErro}` : ''}`, pv.carga === 'erro' ? '<button class="btn sm" data-act="cvrecarga">Tentar de novo</button>' : '']);
+      if (pv.carga === 'carregando') nt.push(['', `Carregando todas as ${disp.toLocaleString('pt-BR')} linhas para o cubo… (por enquanto usando as ${pv.corrigido.length.toLocaleString('pt-BR')} da prévia)`, '']);
+      else if (parcial) nt.push(['warn', pv.completo ? `O cubo usa ${nFonte.toLocaleString('pt-BR')} de ${disp.toLocaleString('pt-BR')} linhas (limite de linhas do cubo). Aumente em Cubo › Linhas do cubo.` : `O cubo usa só as ${nFonte.toLocaleString('pt-BR')} linhas da prévia, de ${disp.toLocaleString('pt-BR')} disponíveis.${pv.carga === 'erro' ? ` Não foi possível carregar todas: ${pv.cargaErro}` : ''}`, pv.carga === 'erro' ? '<button class="btn sm" data-act="cvrecarga">Tentar de novo</button>' : '']);
       res.avisos.forEach(a => nt.push(['warn', a, '']));
       if (res.implicito) nt.push(['', 'Sem valores definidos: exibindo a contagem de linhas. Use Σ para escolher o que somar.', '']);
       if (m.cortados) nt.push(['', `Top ${o.topN}: ${m.cortados.toLocaleString('pt-BR')} item(ns) de “${m.L[0].id}” fora da lista. O total geral considera todos.`, '']);
@@ -493,6 +495,7 @@ window.CuboDinamico = function (ctx) {
     const me = (t, g, l) => rbB('xlagr', '', l, { g, a: `data-t="${t}" ${SEL}`, dis: 1 });
     const top = TOPS.map(v => `<button class="xl-mi ${o.topN === v ? 'cur' : ''}" data-act="cvtop" data-v="${v}"><span class="ck">${o.topN === v ? ic('check', 13) : ''}</span>${v ? 'Top ' + v : 'Todos os itens'}</button>`).join('');
     return rbG('Cubo', rbB('cubotog', 'cube', c.ativo ? 'Cubo ativo' : 'Cubo desligado', { big: 1, on: c.ativo, tip: 'Liga/desliga a geração do cubo na execução do processo' }), rbB('cubover', 'eye', 'Ver cubo', { big: 1 }))
+      + rbG('Dados', rbM('layers', `Linhas: ${rotLim(CUBO.limite)}`, LIMITES.map(v => `<button class="xl-mi ${CUBO.limite === v ? 'cur' : ''}" data-act="cvlim" data-v="${v}"><span class="ck">${CUBO.limite === v ? ic('check', 13) : ''}</span>${v ? 'Até ' + rotLim(v) + ' linhas' : 'Todas as linhas'}</button>`).join('') + '<hr><div class="xl-mi" style="opacity:.7;cursor:default">Limite de linhas que o cubo lê da origem. Maior = mais completo, porém mais lento.</div>', { big: 1, dis: sem }))
       + rbG('Campos', rbB('cvlado', 'list', 'Painel de campos', { big: 1, on: CUBO.side, tip: 'Mostra/oculta a lista de campos e áreas' }), rbB('cvsug', 'wand', 'Sugerir cubo', { big: 1, dis: sem, tip: 'Monta um cubo inicial a partir do tipo das colunas' }))
       + rbG('Layout', rbC(rbB('cvexp', 'expand', 'Expandir tudo', { dis: sem }), rbB('cvrec', 'collapse', 'Recolher tudo', { dis: sem })), rbC(rbB('cvtl', '', 'Total das linhas', { chk: 1, on: o.totLin }), rbB('cvtc', '', 'Total das colunas', { chk: 1, on: o.totCol })))
       + rbG('Exibir', rbB('cvvis', o.grafico ? 'table' : 'chart', o.grafico ? 'Ver tabela' : 'Ver gráfico', { big: 1, dis: sem, a: `data-v="${o.grafico ? 't' : 'g'}"` }), rbB('cvcalor', 'heat', 'Mapa de calor', { big: 1, on: o.calor, dis: sem }), rbM('top', o.topN ? 'Top ' + o.topN : 'Todos', top, { big: 1, dis: sem }))
@@ -532,6 +535,8 @@ window.CuboDinamico = function (ctx) {
     cvcalor: () => opcao('calor', !norm(S.atual.cubo).opc.calor),
     cvvis: b => opcao('grafico', b.dataset.v ? b.dataset.v === 'g' : !norm(S.atual.cubo).opc.grafico),
     cvlado: () => { CUBO.side = !CUBO.side; try { localStorage.setItem('da.cubo.side', CUBO.side ? '1' : '0'); } catch (e) { } $('#pv')?.classList.toggle('noside', !CUBO.side); renderRibbon(); },
+    cvlim: b => { xlFecha(); CUBO.limite = +b.dataset.v; try { localStorage.setItem('da.cubo.limite', String(CUBO.limite)); } catch (e) { }
+      const pv = S.preview; if (pv) { delete pv.completo; delete pv.carga; } refrescar(); },
     cvrecarga: () => { const pv = S.preview; if (pv) { delete pv.carga; refrescar(); } },
     cvsug: sugerir, cvcopy: copiar, cvcsv: baixarCsv,
   });

@@ -119,7 +119,13 @@ public sealed class WebBridge
 
             // ---- execução
             case "run.preview": return await _processo.PreviaAsync((JsonObject)p!["processo"]!, 200);
-            case "cubo.dados": return await _processo.PreviaAsync((JsonObject)p!["processo"]!, int.MaxValue);
+            case "cubo.dados":
+                {
+                    int limite = p!["limite"]?.GetValue<int>() ?? 1_000_000;
+                    return await _processo.PreviaAsync((JsonObject)p["processo"]!, limite);
+                    // A tela também envia "somenteCorrigido": true — se o controller montar "original"/"cubo", pode pular
+                    // quando esse flag vier ligado (menos tempo e mensagem menor para o WebView2).
+                }
             case "run.execute": return await _processo.ExecutarAsync((JsonObject)p!["processo"]!);
             case "run.cancel": _processo.Cancelar(); return null;
 

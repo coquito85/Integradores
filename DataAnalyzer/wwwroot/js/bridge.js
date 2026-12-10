@@ -132,7 +132,7 @@
     'dialog.salvar': () => prompt('Caminho do arquivo de destino (demonstração):', 'C:\\saida\\resultado.csv'),
     'dialog.pasta': () => prompt('Pasta:', 'C:\\saida'),
     'run.preview': async p => { await wait(400); const r = rodar(p.processo); r.original = r.original.slice(0, 200); r.corrigido = r.corrigido.slice(0, 200); return r; },   // como o C#: prévia limitada a 200 linhas
-    'cubo.dados': async p => { await wait(500); return rodar(p.processo); },                                                                                      // todas as linhas corrigidas
+    'cubo.dados': async p => { await wait(500); const r = rodar(p.processo), n = p.limite || 1e9; r.original = []; r.corrigido = r.corrigido.slice(0, n); return r; },                                                                                      // todas as linhas corrigidas
     'run.execute': async p => {
       const t0 = Date.now(), steps = [[5, 'Lendo a origem…'], [40, 'Aplicando correções…'], [70, 'Montando o cubo…'], [85, 'Gravando no destino (simulado)…'], [95, 'Destino gravado (simulação — modo demonstração).', 'ok']];
       for (const [pct, msg, nivel] of steps) { await wait(450); emit('run.progress', { pct, msg, nivel: nivel || 'info', hora: new Date().toLocaleTimeString('pt-BR') }); }
