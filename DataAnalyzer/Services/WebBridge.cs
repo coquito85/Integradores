@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ExecutorService.Controller;
 using Microsoft.Web.WebView2.Core;
@@ -12,6 +13,9 @@ namespace DataAnalyzer.Services;
 /// </summary>
 public sealed class WebBridge
 {
+    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
+
+    private readonly ContaService _conta = new();
     private readonly CoreWebView2 _wv;
     private readonly SynchronizationContext? _ui;
     private readonly DataAnalyzerController _processo = new();
@@ -23,7 +27,10 @@ public sealed class WebBridge
         _ui = SynchronizationContext.Current;
         _processo.Progresso += p => Evento("run.progress", new JsonObject
         {
-            ["pct"] = p.Pct, ["msg"] = p.Msg, ["nivel"] = p.Nivel, ["hora"] = p.Hora,
+            ["pct"] = p.Pct,
+            ["msg"] = p.Msg,
+            ["nivel"] = p.Nivel,
+            ["hora"] = p.Hora,
         });
     }
 
@@ -52,6 +59,8 @@ public sealed class WebBridge
                     ["ambiente"] = "DESENVOLVIMENTO",
                     ["usuario"] = Environment.UserName,
                     ["mock"] = false,
+                    ["arquitetura"] = Environment.Is64BitProcess ? "x64" : "x86",
+                    ["sistema64"] = Environment.Is64BitOperatingSystem,
                 };
 
             // ---- processos
@@ -68,21 +77,45 @@ public sealed class WebBridge
 
             // ---- diálogos nativos (rodam na thread de UI)
             case "dialog.arquivo":
-            {
-                using var d = new OpenFileDialog { Filter = p?["filtro"]?.ToString() ?? "Todos os arquivos|*.*", CheckFileExists = true };
-                return d.ShowDialog() == DialogResult.OK ? d.FileName : null;
-            }
+                {
+                    using var d = new OpenFileDialog { Filter = p?["filtro"]?.ToString() ?? "Todos os arquivos|*.*", CheckFileExists = true };
+                    return d.ShowDialog() == DialogResult.OK ? d.FileName : null;
+                }
             case "dialog.salvar":
-            {
-                // arquivo de destino: pode ainda não existir (o motor cria na gravação)
-                using var d = new SaveFileDialog { Filter = p?["filtro"]?.ToString() ?? "Todos os arquivos|*.*", OverwritePrompt = false };
-                return d.ShowDialog() == DialogResult.OK ? d.FileName : null;
-            }
+                {
+                    // arquivo de destino: pode ainda não existir (o motor cria na gravação)
+                    using var d = new SaveFileDialog { Filter = p?["filtro"]?.ToString() ?? "Todos os arquivos|*.*", OverwritePrompt = false };
+                    return d.ShowDialog() == DialogResult.OK ? d.FileName : null;
+                }
             case "dialog.pasta":
-            {
-                using var d = new FolderBrowserDialog();
-                return d.ShowDialog() == DialogResult.OK ? d.SelectedPath : null;
-            }
+                {
+                    using var d = new FolderBrowserDialog();
+                    return d.ShowDialog() == DialogResult.OK ? d.SelectedPath : null;
+                }
+
+            // ---- conta / cadastro (o front novo chama profile.*; conta.* continua valendo)
+            case "conta.get":
+            case "profile.get":
+                return JsonSerializer.SerializeToNode(_conta.Obter(), _json);
+            case "conta.save":
+            case "profile.save":
+                return JsonSerializer.SerializeToNode(
+                    _conta.Salvar(p.Deserialize<CadastroDto>(_json)!), _json);
+
+            // ---- licença (STUB: libera em modo desenvolvimento até migrar do GenerateJS)
+            case "license.get":
+                return new JsonObject
+                {
+                    ["valid"] = true,
+                    ["bypass"] = true,
+                    ["message"] = "Modo desenvolvimento: licença não verificada.",
+                    ["layouts"] = new JsonArray(),
+                };
+            case "license.history": return new JsonArray();
+            case "license.import":
+            case "license.request":
+            case "license.saveRequest":
+                throw new NotSupportedException("Licença ainda não implementada no DataAnalyzer.");
 
             // ---- execução
             case "run.preview": return await _processo.PreviaAsync((JsonObject)p!["processo"]!, 200);

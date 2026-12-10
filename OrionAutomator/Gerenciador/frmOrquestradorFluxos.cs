@@ -60,7 +60,7 @@ namespace OrionAutomator.Gerenciador
             _ponte = new PonteJs(this);
             _fluxos = new ServicoFluxos(_conta, this);
             _execucao = new ServicoExecucao(_catalogo);
-            FluxoController.PastaCapturasErro = Path.Combine(ArquivoLogExecucao.Pasta, "capturas");
+            OrionAutomatorController.PastaCapturasErro = Path.Combine(ArquivoLogExecucao.Pasta, "capturas");
             _agendador = new ServicoAgendador(() => _execucao.EmExecucao, ExecutarFluxoAgendadoAsync, m => Registrar("Agendador: " + m));
 
             AplicarCoresNativas();

@@ -41,7 +41,7 @@ const REGRAS = {
 const AGG = { soma: 'Soma', media: 'Média', contagem: 'Contagem', min: 'Mínimo', max: 'Máximo' };
 const MODOS = { append: 'Adicionar registros', replace: 'Substituir tudo (limpa o destino)', upsert: 'Atualizar/Inserir (chave)' };
 
-const S = { page: 'gerenciador', tab: 'fluxo', modo: 'corrigido', processos: [], conexoes: [], historico: [], atual: null, dirty: false,
+const S = { license: null, perfil: {}, page: 'gerenciador', tab: 'fluxo', modo: 'corrigido', processos: [], conexoes: [], historico: [], atual: null, dirty: false,
   preview: null, ran: false, log: [], busy: '', pct: 0, colunas: [], info: {}, testes: {} };
 const novoProc = () => ({ id: '', nome: 'Novo processo', origem: { conexaoId: '', objeto: '' }, correcoes: [],
   cubo: { ativo: false, dimensoes: [], medidas: [] }, destino: { conexaoId: '', objeto: '', modo: 'append', chave: '', lote: 1000, conteudo: 'dados' } });
@@ -72,10 +72,10 @@ function renderSide() {
     <div class="brand"><div class="logo">{ }</div><div><b>DataAnalyzer</b><small>Integrador · Dados</small></div></div>
     <div class="nav-t">Trabalho</div>
     ${it('gerenciador', 'flow', 'Gerenciador')}${it('processos', 'layers', 'Processos', S.processos.length)}${it('conexoes', 'plug', 'Conexões', S.conexoes.length)}${it('historico', 'history', 'Histórico')}
-    <div class="acct"><div class="av">DE</div><div><b>Minha conta</b><br><small>${esc(S.info.ambiente || '')}</small></div></div>
+    <button class="acct ${S.page === 'conta' ? 'on' : ''}" id="accountChip" type="button" data-act="go" data-p="conta"><div class="av">${esc(iniciais(S.perfil?.nome)) || ic('user', 16)}</div><div class="at"><b>Minha conta</b><small>${esc(S.perfil?.nome || 'Complete o cadastro')}</small></div></button>
     <div class="ver"><span>Versão</span><span>${esc(S.info.versao || '')}</span></div>`;
 }
-function go(p) { S.page = p; renderSide(); ({ gerenciador: viewGer, processos: viewProc, conexoes: viewCon, historico: viewHist })[p](); }
+function go(p) { S.page = p; renderSide(); ({ gerenciador: viewGer, processos: viewProc, conexoes: viewCon, historico: viewHist, conta: viewConta })[p](); }
 const head = (t, sub, extra = '') => `<div class="head"><div><h1>${t}</h1><p>${sub}</p></div><div class="sp"></div>${extra}</div>`;
 
 /* ---------------------------------------------------------------- Gerenciador */
@@ -365,12 +365,735 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && M) A.mclose(); });
 
+/* ---------------------------------------------------------------- conta / licença (mesmo padrão do GenerateJS) */
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, v);
+  }
+  const add = k => {
+    if (Array.isArray(k)) k.forEach(add);
+    else if (k instanceof Node) el.appendChild(k);
+    else if (k !== null && k !== undefined && k !== false) el.appendChild(document.createTextNode(String(k)));
+  };
+  kids.forEach(add);
+  return el;
+}
+Object.assign(IC, {
+  shield: '<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2H17a5 5 0 0 0 5-5c0-4.9-4.5-8.4-10-8.4z"/>',
+  star: '<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
+});
+function icon(name, size = '') {
+  const px = size === 'sm' ? 15 : size === 'lg' ? 28 : 16;
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', px); s.setAttribute('height', px);
+  s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2');
+  s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+  s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = IC[name] || '';
+  return s;
+}
+
+const CONTATO = { exibicao: '(31) 99720-0734', numero: '31997200734' };
+const NOME_APP = 'DataAnalyzer';
+
+const QR = (() => {
+    const ECC_POR_BLOCO = [0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30];
+    const NUM_BLOCOS = [0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25];
+    const rawModulos = v => {
+        let r = (16 * v + 128) * v + 64;
+        if (v >= 2) {
+            const n = Math.floor(v / 7) + 2;
+            r -= (25 * n - 10) * n - 55;
+            if (v >= 7) r -= 36;
+        }
+        return r;
+    };
+    const dadosCw = v => Math.floor(rawModulos(v) / 8) - ECC_POR_BLOCO[v] * NUM_BLOCOS[v];
+
+    const gfMul = (x, y) => {
+        let z = 0;
+        for (let i = 7; i >= 0; i--) {
+            z = (z << 1) ^ ((z >>> 7) * 0x11D);
+            z ^= ((y >>> i) & 1) * x;
+        }
+        return z;
+    };
+    const rsDivisor = grau => {
+        const r = new Array(grau).fill(0);
+        r[grau - 1] = 1;
+        let raiz = 1;
+        for (let i = 0; i < grau; i++) {
+            for (let j = 0; j < r.length; j++) {
+                r[j] = gfMul(r[j], raiz);
+                if (j + 1 < r.length) r[j] ^= r[j + 1];
+            }
+            raiz = gfMul(raiz, 2);
+        }
+        return r;
+    };
+    const rsResto = (dados, div) => {
+        const r = div.map(() => 0);
+        for (const b of dados) {
+            const f = b ^ r.shift();
+            r.push(0);
+            div.forEach((c, i) => { r[i] ^= gfMul(c, f); });
+        }
+        return r;
+    };
+    const bit = (x, i) => ((x >>> i) & 1) !== 0;
+
+    function codificar(texto) {
+        const bytes = Array.from(new TextEncoder().encode(texto));
+        let ver = 1;
+        for (; ; ver++) {
+            if (ver > 40) throw new Error('Texto grande demais para o QR code.');
+            if (4 + (ver <= 9 ? 8 : 16) + bytes.length * 8 <= dadosCw(ver) * 8) break;
+        }
+        const bits = [];
+        const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+        put(4, 4);
+        put(bytes.length, ver <= 9 ? 8 : 16);
+        bytes.forEach(b => put(b, 8));
+        const cap = dadosCw(ver) * 8;
+        put(0, Math.min(4, cap - bits.length));
+        put(0, (8 - bits.length % 8) % 8);
+        for (let pad = 0xEC; bits.length < cap; pad ^= 0xEC ^ 0x11) put(pad, 8);
+        const dados = [];
+        for (let i = 0; i < bits.length; i += 8) {
+            let v = 0;
+            for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+            dados.push(v);
+        }
+
+        const nb = NUM_BLOCOS[ver], eccLen = ECC_POR_BLOCO[ver];
+        const raw = Math.floor(rawModulos(ver) / 8);
+        const curtos = nb - raw % nb, lenCurto = Math.floor(raw / nb);
+        const div = rsDivisor(eccLen);
+        const blocos = [];
+        for (let i = 0, k = 0; i < nb; i++) {
+            const d = dados.slice(k, k + lenCurto - eccLen + (i < curtos ? 0 : 1));
+            k += d.length;
+            const ecc = rsResto(d, div);
+            if (i < curtos) d.push(0);
+            blocos.push(d.concat(ecc));
+        }
+        const tudo = [];
+        for (let i = 0; i < blocos[0].length; i++)
+            blocos.forEach((b, j) => { if (i !== lenCurto - eccLen || j >= curtos) tudo.push(b[i]); });
+
+        const n = ver * 4 + 17;
+        const mod = Array.from({ length: n }, () => new Array(n).fill(false));
+        const fun = Array.from({ length: n }, () => new Array(n).fill(false));
+        const setF = (x, y, v) => { mod[y][x] = v; fun[y][x] = true; };
+
+        for (let i = 0; i < n; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+        const finder = (cx, cy) => {
+            for (let dy = -4; dy <= 4; dy++)
+                for (let dx = -4; dx <= 4; dx++) {
+                    const d = Math.max(Math.abs(dx), Math.abs(dy)), x = cx + dx, y = cy + dy;
+                    if (x >= 0 && x < n && y >= 0 && y < n) setF(x, y, d !== 2 && d !== 4);
+                }
+        };
+        finder(3, 3); finder(n - 4, 3); finder(3, n - 4);
+        let pos = [];
+        if (ver > 1) {
+            const na = Math.floor(ver / 7) + 2;
+            const passo = ver === 32 ? 26 : Math.ceil((ver * 4 + 4) / (na * 2 - 2)) * 2;
+            pos = [6];
+            for (let p = n - 7; pos.length < na; p -= passo) pos.splice(1, 0, p);
+        }
+        pos.forEach((x, i) => pos.forEach((y, j) => {
+            if ((i === 0 && j === 0) || (i === 0 && j === pos.length - 1) || (i === pos.length - 1 && j === 0)) return;
+            for (let dy = -2; dy <= 2; dy++)
+                for (let dx = -2; dx <= 2; dx++) setF(x + dx, y + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+        }));
+
+        const formato = m => {
+            const d = (1 << 3) | m;
+            let r = d;
+            for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+            const b = ((d << 10) | r) ^ 0x5412;
+            for (let i = 0; i <= 5; i++) setF(8, i, bit(b, i));
+            setF(8, 7, bit(b, 6)); setF(8, 8, bit(b, 7)); setF(7, 8, bit(b, 8));
+            for (let i = 9; i < 15; i++) setF(14 - i, 8, bit(b, i));
+            for (let i = 0; i < 8; i++) setF(n - 1 - i, 8, bit(b, i));
+            for (let i = 8; i < 15; i++) setF(8, n - 15 + i, bit(b, i));
+            setF(8, n - 8, true);
+        };
+        formato(0);
+        if (ver >= 7) {
+            let r = ver;
+            for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25);
+            const b = (ver << 12) | r;
+            for (let i = 0; i < 18; i++) {
+                const a = n - 11 + i % 3, c = Math.floor(i / 3);
+                setF(a, c, bit(b, i)); setF(c, a, bit(b, i));
+            }
+        }
+
+        let k = 0;
+        for (let dir = n - 1; dir >= 1; dir -= 2) {
+            if (dir === 6) dir = 5;
+            for (let v = 0; v < n; v++)
+                for (let j = 0; j < 2; j++) {
+                    const x = dir - j, y = ((dir + 1) & 2) === 0 ? n - 1 - v : v;
+                    if (!fun[y][x] && k < tudo.length * 8) { mod[y][x] = bit(tudo[k >>> 3], 7 - (k & 7)); k++; }
+                }
+        }
+
+        const mascara = m => {
+            for (let y = 0; y < n; y++)
+                for (let x = 0; x < n; x++) {
+                    let inv;
+                    switch (m) {
+                        case 0: inv = (x + y) % 2 === 0; break;
+                        case 1: inv = y % 2 === 0; break;
+                        case 2: inv = x % 3 === 0; break;
+                        case 3: inv = (x + y) % 3 === 0; break;
+                        case 4: inv = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; break;
+                        case 5: inv = x * y % 2 + x * y % 3 === 0; break;
+                        case 6: inv = (x * y % 2 + x * y % 3) % 2 === 0; break;
+                        default: inv = ((x + y) % 2 + x * y % 3) % 2 === 0;
+                    }
+                    if (!fun[y][x] && inv) mod[y][x] = !mod[y][x];
+                }
+        };
+        const penalidade = () => {
+            let p = 0;
+            const linhas = [], cols = [];
+            for (let i = 0; i < n; i++) {
+                linhas.push(mod[i].map(v => (v ? '1' : '0')).join(''));
+                cols.push(mod.map(l => (l[i] ? '1' : '0')).join(''));
+            }
+            for (const s of linhas.concat(cols)) {
+                const runs = s.match(/0+|1+/g);
+                runs.forEach(r => { if (r.length >= 5) p += 3 + r.length - 5; });
+                p += 40 * ((s.match(/(?=10111010000)/g) || []).length + (s.match(/(?=00001011101)/g) || []).length);
+            }
+            for (let y = 0; y < n - 1; y++)
+                for (let x = 0; x < n - 1; x++)
+                    if (mod[y][x] === mod[y][x + 1] && mod[y][x] === mod[y + 1][x] && mod[y][x] === mod[y + 1][x + 1]) p += 3;
+            const escuros = linhas.join('').split('1').length - 1;
+            p += Math.floor(Math.abs(escuros * 20 - n * n * 10) / (n * n)) * 10;
+            return p;
+        };
+        let melhor = 0, menor = Infinity;
+        for (let m = 0; m < 8; m++) {
+            mascara(m); formato(m);
+            const p = penalidade();
+            if (p < menor) { menor = p; melhor = m; }
+            mascara(m);
+        }
+        mascara(melhor); formato(melhor);
+        return mod.map(l => l.map(v => (v ? '1' : '0')).join(''));
+    }
+    return { codificar };
+})();
+
+function qrSvg(rows, px) {
+  const q = 4, n = rows.length, t = n + q * 2;
+  let d = '';
+  rows.forEach((linha, y) => {
+    let x = 0;
+    while (x < n) {
+      if (linha[x] === '1') {
+        let w = 1;
+        while (x + w < n && linha[x + w] === '1') w++;
+        d += `M${x + q} ${y + q}h${w}v1h-${w}z`;
+        x += w;
+      } else x++;
+    }
+  });
+  const wrap = h('div', { class: 'qr', title: 'QR code do WhatsApp do suporte' });
+  wrap.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" width="${px}" height="${px}" shape-rendering="crispEdges" role="img" aria-label="QR code do WhatsApp do suporte"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  return wrap;
+}
+
+async function copiarTexto(texto) {
+  try { await navigator.clipboard.writeText(texto); }
+  catch (e) {
+    const t = document.createElement('textarea');
+    t.value = texto; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+  }
+}
+
+function qrWhats(codigo) {
+  const p = S.perfil || {};
+  const dados = [];
+  if (p.nome) dados.push(`Cliente: ${p.nome}`);
+  if (p.responsavel) dados.push(`Responsável: ${p.responsavel}`);
+  if (p.contato) dados.push(`Contato: ${p.contato}`);
+  const saudacao = `Olá, preciso de uma licença do ${NOME_APP}.`;
+  const tentativas = [
+    { texto: [saudacao, '', ...dados, '', 'Código de solicitação:', codigo].join('\n'), completo: true },
+    { texto: [...dados, 'Código:', codigo].join('\n'), completo: true },
+    { texto: [saudacao, '', ...dados].join('\n'), completo: false },
+  ];
+  const base = `https://wa.me/55${CONTATO.numero}?text=`;
+  for (const t of tentativas) {
+    try { return { rows: QR.codificar(base + encodeURIComponent(t.texto)), completo: t.completo }; } catch (e) { }
+  }
+  return null;
+}
+
+function contatoBloco(codigo) {
+  const q = codigo ? qrWhats(codigo) : null;
+  return h('div', { class: 'lock-contato' + (q ? ' com-qr' : '') },
+    q ? qrSvg(q.rows, 240) : null,
+    h('div', { class: 'lock-contato-txt' },
+      h('b', { text: 'Suporte pelo WhatsApp' }),
+      h('span', { class: 'mono', text: CONTATO.exibicao }),
+      h('button', { class: 'btn sm', onclick: async () => { await copiarTexto(CONTATO.numero); toast('Número copiado.', 'ok'); } }, 'Copiar número'),
+      q ? h('small', {
+        text: q.completo
+          ? 'Escaneie com a câmera do celular: o WhatsApp abre com cliente, responsável e código já escritos.'
+          : 'Escaneie para abrir o WhatsApp. O código é grande demais para o QR: use “Copiar código” e cole na conversa.'
+      }) : null));
+}
+
+/* ---------------------------------------------------------------- bloqueio por licença */
+function applyLicenseLock() {
+  const L = S.license;
+  const bloqueado = !L || !L.valid;
+  const app = document.querySelector('.app');
+  if (app) app.inert = bloqueado;
+  let el = document.getElementById('lockScreen');
+  if (!bloqueado) { if (el) el.remove(); return; }
+  if (!el) {
+    el = h('div', { id: 'lockScreen', class: 'lock', role: 'alertdialog', 'aria-modal': 'true' });
+    document.body.appendChild(el);
+  }
+  lockMostrar(el, 'inicio');
+}
+
+function lockMostrar(el, tela, codigo) {
+  const L = S.license;
+  const perfil = S.perfil || {};
+
+  if (tela === 'solicitar') {
+    const rascunho = { nome: perfil.nome || '', cns: perfil.cns || '', responsavel: perfil.responsavel || '', contato: perfil.contato || '' };
+    const campos = {};
+    let gerar;
+    const campo = (id, rotulo) => {
+      const inp = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false' });
+      inp.value = rascunho[id];
+      inp.oninput = () => { rascunho[id] = inp.value; };
+      inp.onkeydown = e => { if (e.key === 'Enter' && gerar) gerar.click(); };
+      campos[id] = inp;
+      return h('div', { class: 'field' }, h('label', { text: rotulo }), inp);
+    };
+    gerar = h('button', {
+      class: 'btn pri',
+      onclick: async () => {
+        if (!rascunho.nome.trim()) { toast('Informe o nome do cliente.', 'err'); campos.nome.focus(); return; }
+        try {
+          S.perfil = await call('profile.save', { ...rascunho, cargo: perfil.cargo || '' });
+          renderSide();
+          const r = await call('license.request', {
+            nome: S.perfil.nome, cns: S.perfil.cns, responsavel: S.perfil.responsavel, email: S.perfil.contato,
+          });
+          S.perfil = await call('profile.get');
+          lockMostrar(el, 'codigo', r.code);
+        } catch (err) { /* toast já exibido por call() */ }
+      }
+    }, icon('shield', 'sm'), 'Gerar código');
+    const daLicenca = L && L.nome ? h('button', {
+      class: 'btn',
+      onclick: () => {
+        const r = L.responsavel || {};
+        const dados = { nome: L.nome, cns: L.cns, responsavel: r.nome, contato: r.email };
+        for (const [k, v] of Object.entries(dados)) { if (!v) continue; rascunho[k] = v; campos[k].value = v; }
+      }
+    }, 'Usar dados da licença') : null;
+    el.replaceChildren(h('div', { class: 'lock-card lock-form' },
+      h('h2', { text: 'Solicitar licença' }),
+      h('p', { text: 'Confira os dados do cadastro. Eles ficam salvos na tela Conta e são usados no pedido. O código gerado identifica este computador e deve ser enviado ao fornecedor.' }),
+      campo('nome', 'Nome do cliente *'),
+      h('div', { class: 'lock-grid' }, campo('cns', 'Documento (CNPJ, CNS...)'), campo('responsavel', 'Responsável')),
+      campo('contato', 'E-mail ou telefone de contato'),
+      h('div', { class: 'lock-actions' },
+        h('button', { class: 'btn', onclick: () => lockMostrar(el, 'inicio') }, 'Voltar'),
+        daLicenca,
+        gerar)));
+    (rascunho.nome ? gerar : campos.nome).focus();
+    return;
+  }
+
+  if (tela === 'codigo') {
+    const saida = h('textarea', { rows: 5, class: 'mono' });
+    saida.readOnly = true;
+    saida.value = codigo;
+    el.replaceChildren(h('div', { class: 'lock-card lock-form' },
+      h('h2', { text: 'Código de solicitação' }),
+      h('p', { text: 'Copie o código e envie ao fornecedor pelo WhatsApp. Quando receber o arquivo .lic, volte aqui e use “Importar licença”.' }),
+      saida,
+      h('div', { class: 'lock-actions' },
+        h('button', {
+          class: 'btn pri',
+          onclick: async () => { saida.select(); await copiarTexto(saida.value); toast('Código copiado.', 'ok'); }
+        }, icon('copy', 'sm'), 'Copiar código'),
+        h('button', {
+          class: 'btn',
+          onclick: async () => {
+            const nome = 'solicitacao-' + ((perfil.nome || 'cliente').replace(/[^\w\-]+/g, '_').slice(0, 40)) + '.req';
+            try {
+              const p = await call('license.saveRequest', { name: nome, content: codigo });
+              if (p) toast('Solicitação salva. Envie o arquivo ao fornecedor.', 'ok');
+            } catch (err) { /* toast já exibido */ }
+          }
+        }, 'Salvar arquivo (.req)')),
+      h('div', { class: 'lock-actions' },
+        h('button', { class: 'btn sm', onclick: () => lockMostrar(el, 'solicitar') }, 'Editar dados'),
+        h('button', { class: 'btn sm', onclick: () => lockMostrar(el, 'inicio') }, 'Já tenho a licença')),
+      contatoBloco(codigo)));
+    saida.focus(); saida.select();
+    return;
+  }
+
+  el.replaceChildren(h('div', { class: 'lock-card' },
+    h('div', { class: 'lock-ico' }, icon('shield', 'lg')),
+    h('h2', { text: 'Licença do cliente necessária' }),
+    h('p', { text: (L && L.message) || 'Nenhuma licença do cliente importada.' }),
+    h('p', { class: 'muted', text: 'Importe o arquivo .lic enviado pelo fornecedor ou gere um código de solicitação para pedir uma nova licença. Até lá, nenhuma tela pode ser usada ou editada.' }),
+    h('div', { class: 'lock-actions' },
+      h('button', { class: 'btn pri', onclick: importLicense }, icon('save', 'sm'), 'Importar licença'),
+      h('button', { class: 'btn', onclick: () => lockMostrar(el, 'solicitar') }, icon('shield', 'sm'), 'Gerar código de solicitação')),
+    contatoBloco()));
+}
+
+async function importLicense() {
+  try {
+    const veioDoBloqueio = !!document.getElementById('lockScreen');
+    const r = await call('license.import');
+    if (!r) return;
+    S.license = r;
+    applyLicenseLock();
+    renderSide();
+    if (S.page === 'conta') viewConta();
+    else if (r.valid && veioDoBloqueio) go('gerenciador');
+    if (r.valid) toast(`Licença de “${r.nome}” importada.`, 'ok');
+    else toast(r.message || 'Licença inválida.', 'err');
+  } catch (err) { /* toast já exibido */ }
+}
+A.implic = importLicense;
+
+/* ---------------------------------------------------------------- tela Conta */
+const CONTA_CAMPOS = ['nome', 'cns', 'responsavel', 'cargo', 'contato'];
+let CT = null;
+let contaAba = 'cadastro';
+
+function iniciais(nome) {
+  const w = String(nome || '').split(/\s+/).filter(x => /[\p{L}\p{N}]/u.test(x));
+  if (!w.length) return '';
+  return (w.length === 1 ? w[0].slice(0, 2) : w[0][0] + w[w.length - 1][0]).toUpperCase();
+}
+const contaSujo = () => CONTA_CAMPOS.some(k => (CT.draft[k] || '').trim() !== (S.perfil[k] || '').trim());
+function contaAtualizar() {
+  const sujo = contaSujo();
+  CT.aviso.hidden = !sujo; CT.pontoAba.hidden = !sujo; CT.desfazer.disabled = !sujo; CT.salvar.disabled = !sujo;
+}
+function contaUsarLicenca() {
+  const L = S.license || {}, r = L.responsavel || {};
+  const dados = { nome: L.nome, cns: L.cns, responsavel: r.nome, cargo: r.cargo, contato: r.email };
+  for (const [k, v] of Object.entries(dados)) { if (!v) continue; CT.draft[k] = v; CT.inputs[k].value = v; }
+  contaAtualizar();
+}
+async function salvarConta() {
+  if (!CT || !contaSujo()) return;
+  const d = CT.draft;
+  if (!d.nome.trim()) { toast('Informe o nome do cliente.', 'err'); CT.inputs.nome.focus(); return; }
+  try {
+    S.perfil = await call('profile.save', { nome: d.nome, cns: d.cns, responsavel: d.responsavel, cargo: d.cargo, contato: d.contato });
+    renderSide(); viewConta(); toast('Conta salva.', 'ok');
+  } catch (err) { /* toast já exibido */ }
+}
+
+function viewConta() {
+  $('#view').innerHTML = head('Conta', 'Dados do cadastro, licença, vigência e modelos contratados.',
+    `<button class="btn" data-act="implic">${ic('save')} Importar licença</button>`) + '<div class="body" id="contaBody"></div>';
+  renderConta();
+}
+
+function renderConta() {
+  const p = S.perfil || {}, L = S.license || {};
+  const draft = {};
+  CONTA_CAMPOS.forEach(k => { draft[k] = p[k] || ''; });
+  CT = { draft, inputs: {} };
+
+  const val = v => (v || v === 0 ? h('span', { text: String(v) }) : h('span', { class: 'muted', text: '—' }));
+  const card = (titulo, ico, ...filhos) => h('div', { class: 'card lv-card' }, h('h3', {}, icon(ico, 'sm'), titulo), ...filhos);
+  const campo = (id, rotulo, classe) => {
+    const inp = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false' });
+    inp.value = draft[id];
+    inp.oninput = () => { draft[id] = inp.value; contaAtualizar(); };
+    inp.onkeydown = e => { if (e.key === 'Enter') salvarConta(); };
+    CT.inputs[id] = inp;
+    return h('div', { class: 'field ' + (classe || '') }, h('label', { text: rotulo }), inp);
+  };
+
+  CT.aviso = h('span', { class: 'chip warn', text: 'alterações não salvas', hidden: true });
+  CT.desfazer = h('button', { class: 'btn', onclick: viewConta }, 'Desfazer');
+  CT.salvar = h('button', { class: 'btn pri', onclick: salvarConta }, icon('save', 'sm'), 'Salvar');
+
+  const idCliente = p.clienteId || '';
+  const inpId = h('input', { type: 'text', readonly: true, spellcheck: 'false', class: 'mono', placeholder: 'Gerado na 1ª solicitação de licença', title: 'Chave única do cadastro: não se repete e não muda ao editar os dados.' });
+  inpId.value = idCliente;
+  inpId.onfocus = () => inpId.select();
+  const campoId = h('div', { class: 'field wide' }, h('label', { text: 'Identificador do cliente' }),
+    h('div', { class: 'ct-id-row' }, inpId,
+      h('button', { class: 'btn', type: 'button', disabled: !idCliente, title: 'Copiar identificador', onclick: async () => { await copiarTexto(idCliente); toast('Identificador copiado.', 'ok'); } }, icon('copy', 'sm'))));
+
+  const formulario = card('Dados do cadastro', 'user',
+    h('div', { class: 'ct-grid' }, campoId,
+      campo('nome', 'Nome do cliente *', 'wide'), campo('cns', 'Documento (CNPJ, CNS...)'), campo('responsavel', 'Responsável'),
+      campo('cargo', 'Cargo'), campo('contato', 'E-mail ou telefone de contato')),
+    h('p', { class: 'hint', text: 'Ficam salvos neste computador e preenchem o pedido de licença.' }),
+    h('div', { class: 'ct-actions' },
+      L.nome ? h('button', { class: 'btn', onclick: contaUsarLicenca }, icon('shield', 'sm'), 'Usar dados da licença') : null,
+      h('span', { class: 'spacer' }), CT.desfazer, CT.salvar));
+  formulario.querySelector('h3').append(CT.aviso);
+
+  const info = S.info || {};
+  const linhaInfo = (k, v) => h('div', { class: 'lv-row' }, h('span', { class: 'k', text: k }), h('span', { class: 'v mono', text: v || '—' }));
+  const archTxt = info.arquitetura === 'x86' ? 'x86 (32 bits)' : info.arquitetura === 'x64' ? 'x64 (64 bits)' : info.arquitetura || '';
+  const execucao = card('Execução', 'info',
+    linhaInfo('Versão', info.versao), linhaInfo('Ambiente', info.ambiente), linhaInfo('Arquitetura do aplicativo', archTxt),
+    linhaInfo('Sistema operacional', info.sistema64 === undefined ? '' : info.sistema64 ? '64 bits' : '32 bits'));
+  const aparencia = painelAparencia();
+
+  const lic = licenseView();
+  const cabecalho = h('div', { class: 'lv ct-head' }, ...lic.resumo.filter(Boolean));
+  cabecalho.hidden = !cabecalho.children.length;
+  const paineis = {
+    cadastro: h('div', { class: 'lv ct-panel' }, formulario),
+    licenca: h('div', { class: 'lv ct-panel' }, lic.detalhe, contaHistoricoPainel()),
+    aplicativo: h('div', { class: 'lv ct-panel' }, execucao),
+    aparencia: h('div', { class: 'lv ct-panel' }, aparencia),
+  };
+  CT.pontoAba = h('span', { class: 'chip warn', text: '!', hidden: true, title: 'Alterações não salvas' });
+  const abas = [['cadastro', 'Cadastro', 'user'], ['licenca', 'Licença', 'shield'], ['aplicativo', 'Aplicativo', 'info'], ['aparencia', 'Aparência', 'palette']];
+  const botoes = {};
+  const mostrar = k => {
+    contaAba = k;
+    for (const [id, painel] of Object.entries(paineis)) { painel.hidden = id !== k; botoes[id].classList.toggle('on', id === k); }
+    if (k === 'licenca') contaHistoricoCarregar();
+  };
+  const barra = h('div', { class: 'tabs' }, ...abas.map(([k, titulo, ico]) => {
+    botoes[k] = h('button', { class: 'tab', type: 'button', onclick: () => mostrar(k) }, icon(ico, 'sm'), titulo, k === 'cadastro' ? CT.pontoAba : null);
+    return botoes[k];
+  }));
+  $('#contaBody').replaceChildren(h('div', { class: 'ct' }, cabecalho, barra, ...Object.values(paineis)));
+  mostrar(contaAba);
+  contaAtualizar();
+}
+
+/* ---------------------------------------------------------------- aparência (temas, estilos e ajuste fino) */
+function painelAparencia() {
+  const T = window.Tema;
+  const box = h('div', { class: 'lv' });
+  const faixa = c => h('div', { class: 'amostra' }, [c.fundo, c.superficie, c.alt, c.primaria, c.texto].map(x => h('i', { style: `background:${x}` })));
+  const cartao = (nome, cores, ativo, aoClicar) => h('button', { class: 'tema-card', type: 'button', 'aria-pressed': ativo ? 'true' : 'false', onclick: aoClicar },
+    faixa(cores), h('div', { class: 'nome' }, nome, ativo ? h('span', { class: 'chip ok', text: 'ativo' }) : null));
+
+  function desenhar() {
+    const atual = T.estiloAtual();
+    const auto = { fundo: '#eef2f9', superficie: '#ffffff', alt: '#e8eef9', primaria: '#1560bd', texto: '#0f1b33' };
+    const cartoes = h('div', { class: 'card' },
+      h('h3', {}, icon('palette', 'sm'), 'Tema e estilo'),
+      h('div', { class: 'hint', text: 'Escolha um estilo pronto: é uma paleta completa aplicada em todas as telas, inclusive a barra da janela. “Automático” segue o modo claro/escuro do Windows.' }),
+      h('div', { class: 'temas' },
+        cartao('Automático (Windows)', auto, atual === 'auto', () => { T.automatico(); desenhar(); }),
+        ...T.ESTILOS.map(e => cartao(e.nome, e.c, atual === e.id, () => { T.aplicarEstilo(e.id); desenhar(); }))));
+    box.replaceChildren(cartoes, cartaoCores(desenhar));
+  }
+
+  function cartaoCores(redesenhar) {
+    const campos = [];
+    const sincronizar = exceto => { for (const [v, c, t] of campos) { if (c === exceto) continue; const x = T.corAtual(v); c.value = x; t.value = x; } };
+    const btn = h('button', { class: 'btn', onclick: () => { T.automatico(); toast('Cores automáticas restauradas.', 'ok'); redesenhar(); } }, icon('refresh', 'sm'), 'Voltar ao automático');
+    const selos = () => { btn.disabled = !T.temPersonalizacao(); };
+    const linha = ([variavel, rotulo, dica]) => {
+      const cor = h('input', { type: 'color', class: 'cor-seletor', value: T.corAtual(variavel), 'aria-label': rotulo });
+      const txt = h('input', { type: 'text', class: 'mono cor-hex', value: T.corAtual(variavel), maxlength: 7, spellcheck: 'false', 'aria-label': rotulo + ' (hexadecimal)' });
+      cor.addEventListener('input', () => { txt.value = cor.value; T.definirCor(variavel, cor.value); sincronizar(cor); selos(); });
+      txt.addEventListener('change', () => {
+        let v = txt.value.trim(); if (v && v[0] !== '#') v = '#' + v;
+        if (T.definirCor(variavel, v)) { cor.value = v.toLowerCase(); txt.value = v.toLowerCase(); sincronizar(cor); selos(); } else txt.value = T.corAtual(variavel);
+      });
+      campos.push([variavel, cor, txt]);
+      return h('label', { class: 'cor-linha', title: dica || '' }, h('span', { class: 'cor-rotulo' }, rotulo, dica ? h('small', { text: dica }) : null), cor, txt);
+    };
+    selos();
+    const destaques = h('div', { class: 'cor-destaques', role: 'group', 'aria-label': 'Cores de destaque prontas' },
+      T.CORES_DESTAQUE.map(c => h('button', { type: 'button', class: 'cor-bolinha', style: `background:${c}`, title: c, onclick: () => { T.definirCor('--pri', c); sincronizar(); selos(); } })));
+    return h('div', { class: 'card' },
+      h('details', { class: 'cor-ajuste', open: T.estiloAtual() === 'custom' },
+        h('summary', { class: 'cor-resumo' }, icon('palette', 'sm'), 'Ajuste fino das cores'),
+        h('div', { class: 'hint', text: 'Mude cores individuais e veja o resultado na hora. Fica salvo neste computador.' }),
+        h('div', { class: 'cor-bloco' }, h('div', { class: 'cor-titulo', text: 'Cor de destaque rápida' }), destaques),
+        h('div', { class: 'cor-grade' }, T.GRUPOS_COR.map(g => h('div', { class: 'cor-bloco' }, h('div', { class: 'cor-titulo', text: g.titulo }), g.itens.map(linha)))),
+        h('div', { class: 'ct-actions' }, btn)));
+  }
+  desenhar();
+  return box;
+}
+
+/* ---------------------------------------------------------------- histórico de contratos */
+const CH = { itens: null, busca: '', painel: null };
+const dataBr = d => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
+const moedaBr = v => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+const licHistStatus = s => ({ ativa: ['ok', 'Ativa'], expirada: ['err', 'Expirada'], futura: ['warn', 'Futura'], substituida: ['', 'Substituída'] }[s] || ['', s || '—']);
+const licHistPagamento = x => ({ isento: ['', 'Isento'], pago: ['ok', 'Pago'], pendente: ['warn', 'Pendente'], atraso: ['err', 'Em atraso'] }[x.pagamento] || null);
+function licHistDescricao(x) {
+  const comp = x.competencia ? ` · competência ${x.competencia.split('-').reverse().join('/')}` : '';
+  return (x.tipoServico || 'Licença de uso') + comp;
+}
+function licHistVigencia(x) {
+  const ini = dataBr(x.validoDe || x.emitidoEm), fim = dataBr(x.validade);
+  if (!ini && !fim) return 'Sem vigência definida';
+  return `${ini || '—'} a ${fim || '—'}` + (x.dias ? ` · ${x.dias} dia(s)` : '');
+}
+function contaHistoricoPainel() { CH.painel = h('div', { class: 'hl' }); return CH.painel; }
+async function contaHistoricoCarregar() {
+  if (!CH.painel) return;
+  try { CH.itens = await call('license.history'); } catch (err) { CH.itens = []; }
+  contaHistoricoDesenhar();
+}
+function contaHistoricoDesenhar() {
+  const box = CH.painel;
+  if (!box) return;
+  const itens = CH.itens || [];
+  if (!itens.length) {
+    box.replaceChildren(h('div', { class: 'empty card' }, icon('history', 'lg'), h('h4', { text: 'Nenhuma licença registrada' }),
+      h('p', { text: 'Cada licença (.lic) importada passa a aparecer aqui, com vigência, valor e situação.' })));
+    return;
+  }
+  const corpo = h('tbody');
+  const contagem = h('span', { class: 'muted' });
+  const pintar = () => {
+    const q = CH.busca.trim().toLowerCase();
+    const lista = !q ? itens : itens.filter(x => [licHistDescricao(x), licHistVigencia(x), x.nome, x.cns, x.tipoServico, licHistStatus(x.status)[1],
+      (licHistPagamento(x) || [])[1], dataBr(x.emitidoEm), moedaBr(x.valorMensal), (x.prestadora || {}).nome].join(' ').toLowerCase().includes(q));
+    contagem.textContent = q ? `${lista.length} de ${itens.length}` : `${itens.length} registro(s)`;
+    if (!lista.length) { corpo.replaceChildren(h('tr', {}, h('td', { colspan: 5, class: 'hl-vazio', text: 'Nenhum contrato encontrado para essa busca.' }))); return; }
+    corpo.replaceChildren(...lista.map(x => {
+      const [cls, rotulo] = licHistStatus(x.status), pg = licHistPagamento(x);
+      return h('tr', {},
+        h('td', { class: 'mono', text: dataBr(x.emitidoEm || x.importadoEm) }),
+        h('td', { class: 'hl-desc' }, h('b', { text: licHistDescricao(x) }), h('small', { class: 'muted', text: licHistVigencia(x) })),
+        h('td', { class: 'hl-val' }, h('span', { text: moedaBr(x.valorMensal) }),
+          x.valorMensalFuturo != null ? h('small', { class: 'muted', text: `futuro ${moedaBr(x.valorMensalFuturo)}` }) : null),
+        h('td', { class: 'hl-st' }, h('span', { class: 'chip ' + (pg ? pg[0] : cls), text: pg ? pg[1] : rotulo }),
+          pg ? h('small', { class: 'muted', text: 'Licença ' + rotulo.toLowerCase() }) : null),
+        h('td', { class: 'hl-doc' }, h('button', { class: 'btn sm ghost', type: 'button', title: 'Ver detalhes do contrato', onclick: () => contaHistoricoDetalhe(x) }, icon('file', 'sm'))));
+    }));
+  };
+  const busca = h('input', { type: 'text', placeholder: 'Buscar…', 'aria-label': 'Buscar no histórico', value: CH.busca, oninput: () => { CH.busca = busca.value; pintar(); } });
+  pintar();
+  box.replaceChildren(h('div', { class: 'card hl-card' },
+    h('div', { class: 'hl-top' }, h('h3', {}, icon('history', 'sm'), 'Histórico de contratos de licença'),
+      h('div', { class: 'hl-tools' }, contagem, h('label', { class: 'hl-search' }, icon('search', 'sm'), busca))),
+    h('div', { class: 'grid' }, h('table', {},
+      h('thead', {}, h('tr', {}, ...['Data', 'Descrição', 'Valor', 'Status', ''].map(x => h('th', { text: x })))), corpo))));
+}
+
+function contaHistoricoDetalhe(x) {
+  const dlg = $('#dlgLic');
+  const val = v => (v ? h('span', { text: v }) : h('span', { class: 'muted', text: '—' }));
+  const row = (k, v, mono) => h('div', { class: 'lv-row' }, h('span', { class: 'k', text: k }), h('span', { class: 'v' + (mono ? ' mono' : '') }, val(v)));
+  const [cls, rotulo] = licHistStatus(x.status), pg = licHistPagamento(x), prest = x.prestadora || {}, ids = x.layouts || [];
+  dlg.replaceChildren(
+    h('div', { class: 'dlg-head' }, h('h2', { text: 'Contrato de licença' }),
+      h('button', { class: 'ibtn', type: 'button', onclick: () => dlg.close() }, icon('x'))),
+    h('div', { class: 'dlg-body' },
+      h('div', { class: 'hl-det-top' }, h('b', { text: licHistDescricao(x) }), h('span', { class: 'chip ' + (pg ? pg[0] : cls), text: pg ? pg[1] : rotulo })),
+      row('Cliente', x.nome), row('CNS / CNPJ', x.cns, true), row('Tipo de serviço', x.tipoServico),
+      row('Valor mensal', x.valorMensal != null ? moedaBr(x.valorMensal) : ''),
+      row('Valor mensal futuro', x.valorMensalFuturo != null ? moedaBr(x.valorMensalFuturo) : ''),
+      row('Situação do pagamento', pg ? pg[1] : ''), row('Vencimento', dataBr(x.vencimentoPagamento)), row('Pago em', dataBr(x.pagoEm)),
+      row('Situação da licença', rotulo), row('Solicitada em', dataBr(x.solicitadoEm)), row('Emitida em', dataBr(x.emitidoEm)),
+      row('Vigência', licHistVigencia(x)), row('Competência', x.competencia ? x.competencia.split('-').reverse().join('/') : ''),
+      row('Prestadora', prest.nome), row('CNPJ da prestadora', prest.cnpj, true), row('Responsável', prest.responsavel),
+      row('Registrada neste computador em', dataBr(x.importadoEm)),
+      h('div', { class: 'lbl', style: 'margin:12px 0 6px', text: `Modelos contratados (${ids.length})` }),
+      ids.length
+        ? h('div', { class: 'lv-models' }, ...ids.map(id => h('div', { class: 'lv-model' }, h('div', { class: 'ico' }, icon('check', 'sm')), h('div', {}, h('b', { class: 'mono', text: id })))))
+        : h('div', { class: 'muted', text: 'Nenhum modelo liberado por esta licença.' })),
+    h('div', { class: 'dlg-foot' }, h('div', { class: 'spacer' }), h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Fechar')));
+  dlg.showModal();
+}
+
+/* ---------------------------------------------------------------- resumo da licença (cartões, barra, vigência) */
+function licenseView() {
+  const L = S.license;
+  if (!L) return { resumo: [], detalhe: [] };
+  const br = d => (d ? d.split('-').reverse().join('/') : '');
+  const val = v => (v ? h('span', { text: v }) : h('span', { class: 'muted', text: '—' }));
+  const row = (k, v, mono) => h('div', { class: 'lv-row' }, h('span', { class: 'k', text: k }), h('span', { class: 'v' + (mono ? ' mono' : '') }, val(v)));
+  const card = (titulo, ico, ...linhas) => h('div', { class: 'card lv-card' }, h('h3', {}, icon(ico, 'sm'), titulo), ...linhas);
+
+  const ok = !!L.valid, restantes = L.diasRestantes, contratados = L.diasContratados || 0;
+  const vencendo = ok && !L.bypass && restantes != null && restantes <= 30;
+  const tom = L.bypass ? 'warn' : !ok ? 'err' : 'warn';
+
+  let aviso = null;
+  if (!ok || L.bypass) aviso = h('div', { class: 'lv-alert ' + tom }, icon(L.bypass ? 'info' : 'alert'), h('span', { text: L.message }));
+  else if (vencendo) aviso = h('div', { class: 'lv-alert warn' }, icon('alert'),
+    h('span', { text: restantes === 0 ? 'A licença vence hoje. Solicite a renovação ao fornecedor.' : `A licença vence em ${restantes} dia(s). Solicite a renovação ao fornecedor.` }));
+
+  const stat = (rotulo, valor, nota, cls) => h('div', { class: 'lv-stat card' },
+    h('span', { class: 'n ' + (cls || ''), text: valor }), h('span', { class: 'r', text: rotulo }), nota ? h('span', { class: 'nt', text: nota }) : null);
+  const stats = h('div', { class: 'lv-stats' },
+    stat('Dias contratados', contratados > 0 ? String(contratados) : '—', contratados > 0 ? '' : 'sem prazo definido'),
+    stat('Dias restantes', restantes != null ? String(restantes) : '—', restantes != null ? 'contando hoje' : 'sem validade', vencendo ? 'warn' : ''),
+    stat('Dias de uso', String(L.diasDeUso || 0), L.primeiroAcesso ? `desde ${br(L.primeiroAcesso)}` : ''),
+    stat('Último acesso', L.ultimoAcesso ? br(L.ultimoAcesso) : '—', ''));
+
+  let barra = null;
+  if (contratados > 0 && restantes != null) {
+    const pct = Math.max(0, Math.min(100, Math.round(restantes / contratados * 100)));
+    barra = h('div', { class: 'card lv-prog' },
+      h('div', { class: 'lv-prog-top' }, h('b', { text: 'Tempo restante da licença' }), h('span', { class: 'muted', text: `${restantes} de ${contratados} dia(s) · ${pct}%` })),
+      h('div', { class: 'lv-bar ' + (vencendo ? 'warn' : 'ok'), role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: `width:${pct}%` })),
+      h('div', { class: 'lv-prog-ends' }, h('span', { text: br(L.validoDe || L.emitidoEm) }), h('span', { text: br(L.validade) })));
+  }
+
+  const prest = L.prestadora || {};
+  const detalhes = h('div', { class: 'lv-grid' },
+    card('Datas', 'history', row('Solicitada em', br(L.solicitadoEm)), row('Emitida em', br(L.emitidoEm)), row('Válida de', br(L.validoDe)),
+      row('Válida até', br(L.validade)), row('Competência', L.competencia ? L.competencia.split('-').reverse().join('/') : '')),
+    card('Emitida por', 'star', row('Prestadora', prest.nome), row('CNPJ', prest.cnpj, true), row('Responsável', prest.responsavel), row('Tipo de serviço', L.tipoServico)));
+
+  const ids = L.layouts || [];
+  const modelos = h('div', { class: 'card lv-card' }, h('h3', {}, icon('layers', 'sm'), `Modelos contratados (${ids.length})`),
+    ids.length
+      ? h('div', { class: 'lv-models' }, ...ids.map(id => h('div', { class: 'lv-model' }, h('div', { class: 'ico' }, icon('check', 'sm')),
+        h('div', {}, h('b', { class: 'mono', text: id })), h('span', { class: 'chip ok', text: 'liberado' }))))
+      : h('div', { class: 'muted', text: 'Nenhum modelo liberado por esta licença.' }));
+
+  return { resumo: [aviso, stats, barra], detalhe: [detalhes, modelos] };
+}
+
+
 /* ---------------------------------------------------------------- start */
 (async () => {
   S.info = await Bridge.call('app.info');
-  [S.processos, S.conexoes] = await Promise.all([Bridge.call('processos.list'), Bridge.call('conexoes.list')]);
+  [S.processos, S.conexoes, S.license, S.perfil] = await Promise.all([Bridge.call('processos.list'), Bridge.call('conexoes.list'), Bridge.call('license.get'), Bridge.call('profile.get')]);
   S.atual = S.processos[0] ? structuredClone(S.processos[0]) : novoProc();
   if (Bridge.mock) document.title += ' — DEMONSTRAÇÃO';
   go('gerenciador');
+  applyLicenseLock();
+  window.Tema?.janela();
 })();
 })();

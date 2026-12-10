@@ -81,8 +81,31 @@
     return out;
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  const hoje = () => new Date().toISOString().slice(0, 10);
+  let perfil = ls('perfil', { clienteId: 'CLI-A681-1265-311F-096E', nome: 'DESENVOLVIMENTO', cns: '166546546546', responsavel: 'MARCOS', cargo: '', contato: '' });
+  const perfilOut = () => ({ clienteId: perfil.clienteId || '', nome: perfil.nome || '', cns: perfil.cns || '', responsavel: perfil.responsavel || '', cargo: perfil.cargo || '', contato: perfil.contato || '', atualizadoEm: perfil.atualizadoEm || '', completo: !!perfil.nome, maquina: 'ABCD-1234-EF56-7890-ABCD' });
+  const dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+  const licenca = () => { const ini = '2026-11-29', fim = '2027-11-29', t = hoje();
+    return { valid: true, bypass: false, message: 'Licença válida.', nome: perfil.nome, cns: perfil.cns, responsavel: { nome: perfil.responsavel, cargo: perfil.cargo, email: perfil.contato },
+      solicitadoEm: ini, emitidoEm: ini, validoDe: ini, validade: fim, competencia: '2026-11', tipoServico: 'Anual', layouts: ['DATAANALYZER'],
+      prestadora: { nome: 'BETA ANALYTICS', cnpj: '61.646.453/0001-84', responsavel: 'Melqui Serrano Arimuya' },
+      diasContratados: dias(ini, fim), diasRestantes: Math.max(0, dias(t, fim) + 1), diasDeUso: Math.max(0, dias(ini, t)), primeiroAcesso: ini, ultimoAcesso: t }; };
   const api = {
-    'app.info': () => ({ versao: '1.0.0', ambiente: 'DEMONSTRAÇÃO', usuario: 'mock', mock: true }),
+
+    /* ---- conta / licença (mock) ---- */
+    'profile.get': () => perfilOut(),
+    'profile.save': a => { if (!(a.nome || '').trim()) throw new Error('Informe o nome do cliente.');
+      perfil = { ...perfil, nome: a.nome.trim(), cns: (a.cns || '').trim(), responsavel: (a.responsavel || '').trim(), cargo: (a.cargo || '').trim(), contato: (a.contato || '').trim(), atualizadoEm: hoje() };
+      save('perfil', perfil); return perfilOut(); },
+    'license.get': () => (/lock/.test(location.search) && !ls('licimp', false)) ? { valid: false, bypass: false, message: 'Nenhuma licença do cliente importada.', layouts: [] } : licenca(),
+    'license.import': () => { save('licimp', true); return licenca(); },
+    'license.request': () => { if (!perfil.clienteId) { const hex = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('').toUpperCase(); perfil.clienteId = 'CLI-' + hex.match(/.{4}/g).join('-'); save('perfil', perfil); }
+      return { clienteId: perfil.clienteId, code: 'DAN1-eyJub21lIjoiQ2xpZW50ZSBkZSBleGVtcGxvIn0', maquina: 'ABCD-1234-EF56-7890-ABCD' }; },
+    'license.saveRequest': a => { const u = URL.createObjectURL(new Blob([a.content], { type: 'text/plain' })); const l = document.createElement('a'); l.href = u; l.download = a.name; l.click(); URL.revokeObjectURL(u); return a.name; },
+    'license.history': () => { const pr = { nome: 'BETA ANALYTICS', cnpj: '61.646.453/0001-84', responsavel: 'Melqui Serrano Arimuya' };
+      return [{ id: 'a1', importadoEm: '2026-11-29', nome: 'DESENVOLVIMENTO', cns: '166546546546', competencia: '2026-11', solicitadoEm: '2026-11-29', emitidoEm: '2026-11-29', validoDe: '2026-11-29', validade: '2027-11-29', dias: 366, prestadora: pr, layouts: ['DATAANALYZER'], tipoServico: 'Anual', valorMensal: 150, valorMensalFuturo: 180, pagamento: 'pago', vencimentoPagamento: '2026-11-30', pagoEm: '2026-11-29', status: 'ativa' },
+        { id: 'a2', importadoEm: '2026-10-28', nome: 'DESENVOLVIMENTO', cns: '166546546546', competencia: '2026-10', solicitadoEm: '2026-10-27', emitidoEm: '2026-10-28', validoDe: '2026-10-28', validade: '2026-11-27', dias: 31, prestadora: pr, layouts: ['DATAANALYZER'], tipoServico: 'Teste', valorMensal: 0, valorMensalFuturo: 150, pagamento: 'isento', status: 'expirada' }]; },
+    'app.info': () => ({ versao: '1.0.0', ambiente: 'DEMONSTRAÇÃO', usuario: 'mock', mock: true, arquitetura: 'x64', sistema64: true }),
     'processos.list': () => proc,
     'processos.save': p => { if (!p.id) p.id = uid(); const i = proc.findIndex(x => x.id === p.id); i < 0 ? proc.push(p) : proc[i] = p; save('proc', proc); return p; },
     'processos.delete': p => { proc = proc.filter(x => x.id !== p.id); save('proc', proc); },
