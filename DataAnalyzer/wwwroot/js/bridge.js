@@ -40,6 +40,21 @@
     ['  lucas pinto', '222.333.444-55', 'Niterói', 'RJ', '310,25', '14/02/2000'],
     ['Julia Costa', '333.444.555-66', 'belo horizonte', 'mg', '4.100,00', '01/12/1994'],
   ];
+  /* Dados extras SÓ do modo demonstração (~240 linhas, com ruído de caixa/espaços) para o cubo ter o que cruzar. */
+  (() => {
+    let seed = 20261209; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296, pick = a => a[Math.floor(rnd() * a.length)];
+    const nomes = ['Ana', 'Bruno', 'Carlos', 'Daniela', 'Eduardo', 'Fernanda', 'Gustavo', 'Helena', 'Igor', 'Juliana', 'Kleber', 'Larissa', 'Marcos', 'Natália', 'Otávio', 'Patrícia', 'Rafael', 'Sabrina', 'Tiago', 'Valéria'];
+    const sob = ['Silva', 'Souza', 'Lima', 'Alves', 'Costa', 'Pereira', 'Rocha', 'Dias', 'Ribeiro', 'Martins', 'Barros', 'Nunes'];
+    const locais = [['Belo Horizonte', 'MG'], ['Contagem', 'MG'], ['Betim', 'MG'], ['Uberlândia', 'MG'], ['São Paulo', 'SP'], ['Campinas', 'SP'], ['Santos', 'SP'],
+      ['Rio de Janeiro', 'RJ'], ['Niterói', 'RJ'], ['Curitiba', 'PR'], ['Londrina', 'PR'], ['Salvador', 'BA'], ['Goiânia', 'GO']];
+    const d2 = n => String(n).padStart(2, '0'), ruido = t => { const r = rnd(); return r < .08 ? t.toLowerCase() : r < .14 ? t.toUpperCase() : r < .2 ? '  ' + t + ' ' : t; };
+    const brl = n => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    for (let i = 0; i < 240; i++) {
+      const [cid, uf] = pick(locais), cpf = Array.from({ length: 11 }, () => Math.floor(rnd() * 10)).join('').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+      const v = rnd() < .05 ? '' : brl(10 + Math.pow(rnd(), 2.2) * 6000);
+      DADOS.push([ruido(`${pick(nomes)} ${pick(sob)}`), cpf, ruido(cid), ruido(uf), v, `${d2(1 + Math.floor(rnd() * 28))}/${d2(1 + Math.floor(rnd() * 12))}/${1955 + Math.floor(rnd() * 50)}`]);
+    }
+  })();
   const num = v => { const n = parseFloat(String(v ?? '').replace(/[R$\s.]/g, '').replace(',', '.')); return isNaN(n) ? null : n; };
   const regra = (t, v, p = {}) => {
     if (v == null) return t === 'default' ? p.valor ?? '' : v;
@@ -116,7 +131,8 @@
     'dialog.arquivo': () => prompt('Caminho do arquivo (demonstração):', 'C:\\dados\\arquivo.csv'),
     'dialog.salvar': () => prompt('Caminho do arquivo de destino (demonstração):', 'C:\\saida\\resultado.csv'),
     'dialog.pasta': () => prompt('Pasta:', 'C:\\saida'),
-    'run.preview': async p => { await wait(400); return rodar(p.processo); },
+    'run.preview': async p => { await wait(400); const r = rodar(p.processo); r.original = r.original.slice(0, 200); r.corrigido = r.corrigido.slice(0, 200); return r; },   // como o C#: prévia limitada a 200 linhas
+    'cubo.dados': async p => { await wait(500); return rodar(p.processo); },                                                                                      // todas as linhas corrigidas
     'run.execute': async p => {
       const t0 = Date.now(), steps = [[5, 'Lendo a origem…'], [40, 'Aplicando correções…'], [70, 'Montando o cubo…'], [85, 'Gravando no destino (simulado)…'], [95, 'Destino gravado (simulação — modo demonstração).', 'ok']];
       for (const [pct, msg, nivel] of steps) { await wait(450); emit('run.progress', { pct, msg, nivel: nivel || 'info', hora: new Date().toLocaleTimeString('pt-BR') }); }

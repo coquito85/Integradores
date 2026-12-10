@@ -119,6 +119,7 @@ public sealed class WebBridge
 
             // ---- execução
             case "run.preview": return await _processo.PreviaAsync((JsonObject)p!["processo"]!, 200);
+            case "cubo.dados": return await _processo.PreviaAsync((JsonObject)p!["processo"]!, int.MaxValue);
             case "run.execute": return await _processo.ExecutarAsync((JsonObject)p!["processo"]!);
             case "run.cancel": _processo.Cancelar(); return null;
 

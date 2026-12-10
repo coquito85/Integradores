@@ -41,10 +41,10 @@ const REGRAS = {
 const AGG = { soma: 'Soma', media: 'Média', contagem: 'Contagem', min: 'Mínimo', max: 'Máximo' };
 const MODOS = { append: 'Adicionar registros', replace: 'Substituir tudo (limpa o destino)', upsert: 'Atualizar/Inserir (chave)' };
 
-const S = { license: null, perfil: {}, page: 'gerenciador', tab: 'fluxo', modo: 'corrigido', processos: [], conexoes: [], historico: [], atual: null, dirty: false,
+const S = { cheio: false, license: null, perfil: {}, page: 'gerenciador', tab: 'previa', rb: 'inicio', rbMin: false, sec: {}, pane: (() => { try { return localStorage.getItem('da.pane') !== '0'; } catch (e) { return true; } })(), modo: 'corrigido', processos: [], conexoes: [], historico: [], atual: null, dirty: false,
   preview: null, ran: false, log: [], busy: '', pct: 0, colunas: [], info: {}, testes: {} };
 const novoProc = () => ({ id: '', nome: 'Novo processo', origem: { conexaoId: '', objeto: '' }, correcoes: [],
-  cubo: { ativo: false, dimensoes: [], medidas: [] }, destino: { conexaoId: '', objeto: '', modo: 'append', chave: '', lote: 1000, conteudo: 'dados' } });
+  cubo: { ativo: false, dimensoes: [], medidas: [], linhas: [], colunas: [], valores: [], filtros: [], opc: {} }, destino: { conexaoId: '', objeto: '', modo: 'append', chave: '', lote: 1000, conteudo: 'dados' } });
 const conn = id => S.conexoes.find(c => c.id === id);
 const TIPO_NOME = { db: 'Banco de dados', xl: 'Excel', csv: 'CSV', txt: 'TXT', json: 'JSON', xml: 'XML' };
 /* o que o campo "objeto" do destino significa para cada tipo de conexão */
@@ -67,22 +67,37 @@ const call = async (a, p) => { try { return await Bridge.call(a, p); } catch (e)
 
 /* ---------------------------------------------------------------- shell */
 function renderSide() {
-  const it = (k, i, t, n) => `<button class="nav ${S.page === k ? 'on' : ''}" data-act="go" data-p="${k}">${ic(i, 18)}<span>${t}</span>${n != null ? `<span class="n">${n}</span>` : ''}</button>`;
+  const it = (k, i, t, n) => `<button class="nav ${S.page === k ? 'on' : ''}" data-act="go" data-p="${k}" title="${t}">${ic(i, 18)}<span>${t}</span>${n != null ? `<span class="n">${n}</span>` : ''}</button>`;
   $('#side').innerHTML = `
+    <div class="lat-topo"><button type="button" class="lat-alt" id="latAlt" data-act="latalt" aria-expanded="${!S.latRec}" title="${S.latRec ? 'Expandir' : 'Recolher'} menu (Ctrl+B)">${ic('painelEsq', 19)}</button></div>
     <div class="brand"><div class="logo">{ }</div><div><b>DataAnalyzer</b><small>Integrador · Dados</small></div></div>
     <div class="nav-t">Trabalho</div>
     ${it('gerenciador', 'flow', 'Gerenciador')}${it('processos', 'layers', 'Processos', S.processos.length)}${it('conexoes', 'plug', 'Conexões', S.conexoes.length)}${it('historico', 'history', 'Histórico')}
-    <button class="acct ${S.page === 'conta' ? 'on' : ''}" id="accountChip" type="button" data-act="go" data-p="conta"><div class="av">${esc(iniciais(S.perfil?.nome)) || ic('user', 16)}</div><div class="at"><b>Minha conta</b><small>${esc(S.perfil?.nome || 'Complete o cadastro')}</small></div></button>
+    <button class="acct ${S.page === 'conta' ? 'on' : ''}" id="accountChip" type="button" data-act="go" data-p="conta" title="Minha conta"><div class="av">${esc(iniciais(S.perfil?.nome)) || ic('user', 16)}</div><div class="at"><b>Minha conta</b><small>${esc(S.perfil?.nome || 'Complete o cadastro')}</small></div></button>
     <div class="ver"><span>Versão</span><span>${esc(S.info.versao || '')}</span></div>`;
 }
-function go(p) { S.page = p; renderSide(); ({ gerenciador: viewGer, processos: viewProc, conexoes: viewCon, historico: viewHist, conta: viewConta })[p](); }
+function go(p) { S.cheio = false; document.querySelector('.app')?.classList.remove('cheio'); S.page = p; renderSide(); ({ gerenciador: viewGer, processos: viewProc, conexoes: viewCon, historico: viewHist, conta: viewConta })[p](); }
 const head = (t, sub, extra = '') => `<div class="head"><div><h1>${t}</h1><p>${sub}</p></div><div class="sp"></div>${extra}</div>`;
 
-/* ---------------------------------------------------------------- Gerenciador */
+/* ---------------------------------------------------------------- Gerenciador (editor estilo planilha) */
+const colLetra = i => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+const RBT = [['inicio', 'Início'], ['correcoes', 'Correções'], ['cubo', 'Cubo'], ['destino', 'Destino'], ['exibir', 'Exibir']];
+const MODO_CURTO = { append: 'Adicionar', replace: 'Substituir', upsert: 'Atualizar / Inserir' };
+const CONT_NOME = { dados: 'Dados corrigidos', cubo: 'Cubo', ambos: 'Dados e cubo' };
+const RW = 52;   // largura da coluna de números de linha
+
 function viewGer() {
-  $('#view').innerHTML = head('Gerenciador de processos', 'Origem → correções → cubo → destino. Configure, valide e execute o processo completo.') +
-    `<div class="work"><div class="col" id="left"></div><div class="col-r" id="right"></div></div><div class="foot" id="foot"></div>`;
-  renderLeft(); renderRight(); renderFoot();
+  $('#view').innerHTML = `<div class="xlapp ${S.pane ? '' : 'nopane'}" id="xlapp">
+    <div class="abas" id="abas"></div>
+    <div class="xl-title" id="ttl"></div>
+    <div class="rb ${S.rbMin ? 'min' : ''}" id="rb"></div>
+    <div class="fbar"><div class="namebox" id="nbox"></div><span class="fx-ic">fx</span>
+      <div class="fx-val" id="fxval" data-ph="Selecione colunas ou células na grade — as abas Correções e Cubo atuam sobre a seleção."></div><span id="fxorig"></span></div>
+    <div id="msgbar"></div>
+    <div class="xl-body"><div class="xl-main" id="right"></div><aside class="pane" id="left"></aside></div>
+    <div class="sbar" id="foot"></div></div>`;
+  document.querySelector('.app')?.classList.toggle('cheio', S.cheio);
+  renderAbas(); renderTitle(); renderRibbon(); renderLeft(); renderRight(); renderFoot();
 }
 const connBox = alvo => {
   const c = conn(S.atual[alvo].conexaoId);
@@ -91,49 +106,26 @@ const connBox = alvo => {
 };
 const bind = (path, extra = '') => `data-bind="${path}" ${extra}`;
 
-function renderLeft() {
-  const el = $('#left'); if (!el) return; const top = el.scrollTop, p = S.atual, oc = conn(p.origem.conexaoId);
-  const regras = p.correcoes.map((r, i) => `<div class="rule ${r.ativa === false ? 'off' : ''}"><span class="n">${i + 1}</span>
-    <div class="t"><b>${esc(REGRAS[r.regra]?.n || r.regra)}</b><small>${r.regra === 'dedupe' ? 'Chave: ' : 'Coluna: '}${esc(r.coluna || '(todas)')}${r.params && Object.values(r.params).some(Boolean) ? ' · ' + esc(Object.values(r.params).join(' → ')) : ''}</small></div>
-    <label class="switch" title="Ativar/desativar"><input type="checkbox" ${r.ativa !== false ? 'checked' : ''} data-act="togr" data-i="${i}"><i></i></label>
-    <button class="ibtn" data-act="delr" data-i="${i}" title="Remover">${ic('trash', 15)}</button></div>`).join('');
-  const meds = p.cubo.medidas.map((m, i) => `<div class="rule"><div class="t"><b>${AGG[m.agg]}${m.coluna ? ' de ' + esc(m.coluna) : ''}</b></div><button class="ibtn" data-act="delm" data-i="${i}">${ic('x', 15)}</button></div>`).join('');
-  el.innerHTML = `
-  <datalist id="cols">${S.colunas.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-  <div class="card"><h3>Processo</h3>
-    <label class="lbl">Nome</label><input ${bind('nome')} value="${esc(p.nome)}">
-    <div class="row" style="margin-top:10px"><select data-change="abrirproc"><option value="">${p.id ? '— trocar de processo —' : '(novo, não salvo)'}</option>${S.processos.map(x => `<option value="${x.id}">${esc(x.nome)}</option>`).join('')}</select>
-    <button class="btn fit" data-act="novo">${ic('plus', 15)} Novo</button><button class="btn fit pri" data-act="salvar">${ic('save', 15)} Salvar</button></div></div>
-
-  <div class="card"><h3><span class="num">1</span>Origem</h3>
-    <label class="lbl">Conexão</label>${connBox('origem')}
-    ${oc?.tipo === 'db' ? `<label class="lbl">Tabela, view ou SELECT</label><input ${bind('origem.objeto')} value="${esc(p.origem.objeto)}" placeholder="Ex.: CLIENTES  ou  SELECT * FROM CLIENTES WHERE ATIVO = 1">` : oc ? `<p class="hint" style="margin-top:10px">Arquivo: ${esc(oc.arquivo)}</p>` : ''}</div>
-
-  <div class="card"><h3><span class="num">2</span>Correções</h3>
-    <p class="hint">${p.correcoes.length ? 'Aplicadas na ordem abaixo, linha a linha.' : 'Sem correções: os dados passam sem alteração.'}</p>${regras}
-    <button class="btn" data-act="addr">${ic('plus', 15)} Adicionar correção</button></div>
-
-  <div class="card"><h3><span class="num">3</span>Cubo de informações
-    <label class="switch sw"><input type="checkbox" ${bind('cubo.ativo')} data-rr="1" ${p.cubo.ativo ? 'checked' : ''}><i></i></label></h3>
-    ${p.cubo.ativo ? `<p class="hint">Agrupa os dados corrigidos por dimensões e calcula as medidas.</p>
-      <label class="lbl">Dimensões (colunas, separadas por vírgula)</label><input data-csv="cubo.dimensoes" list="cols" value="${esc(p.cubo.dimensoes.join(', '))}" placeholder="Ex.: UF, Cidade">
-      <label class="lbl">Medidas</label>${meds}
-      <div class="row"><select id="medAgg">${Object.entries(AGG).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><input id="medCol" list="cols" placeholder="Coluna (vazio = linhas)"><button class="btn fit" data-act="addm">${ic('plus', 15)}</button></div>`
-      : '<p class="hint" style="margin:0">Desligado. Ative para consolidar os dados em um cubo (soma, média, contagem…).</p>'}</div>
-
-  <div class="card"><h3><span class="num">4</span>Destino</h3>
-    <label class="lbl">Conexão</label>${connBox('destino')}
-    ${(() => { const dc = conn(p.destino.conexaoId), o = objDestino(dc);
-      return o ? `<label class="lbl">${o.lbl}</label><input ${bind('destino.objeto')} value="${esc(p.destino.objeto)}" placeholder="${esc(o.ph)}">`
-        : dc ? `<p class="hint" style="margin-top:10px">Arquivo: ${esc(dc.arquivo || '(não definido)')}</p>` : ''; })()}
-    <div class="row"><div><label class="lbl">Gravar</label><select ${bind('destino.conteudo')}>${[['dados', 'Dados corrigidos'], ['cubo', 'Cubo'], ['ambos', 'Dados e cubo']].map(([k, v]) => `<option value="${k}" ${p.destino.conteudo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div><label class="lbl">Lote</label><input type="number" min="1" ${bind('destino.lote')} data-num="1" value="${p.destino.lote}"></div></div>
-    ${p.destino.conteudo === 'ambos' ? '<p class="hint">Dados e cubo: o cubo vai para “tabela_CUBO” (banco), “aba_CUBO” (Excel) ou “arquivo_cubo” (CSV/TXT/JSON/XML).</p>' : ''}
-    <label class="lbl">Modo</label><select ${bind('destino.modo')} data-rr="1">${Object.entries(MODOS).map(([k, v]) => `<option value="${k}" ${p.destino.modo === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-    ${p.destino.modo === 'upsert' ? `<label class="lbl">Coluna(s)-chave (separadas por vírgula)</label><input ${bind('destino.chave')} list="cols" value="${esc(p.destino.chave || '')}" placeholder="Ex.: CODIGO">
-      <p class="hint">Atualiza a linha com a mesma chave; se não existir, insere. Só para banco de dados.</p>` : ''}
-    ${p.destino.modo === 'replace' ? '<p class="hint">A tabela/arquivo/aba é esvaziado e regravado. No banco, tudo na mesma transação: se falhar, nada é perdido.</p>' : ''}</div>`;
-  el.scrollTop = top;
+/* ---- barra de título: nome do processo + andamento das 4 etapas */
+function renderTitle() {
+  const el = $('#ttl'); if (!el) return;
+  el.innerHTML = `<div class="ttl-ic">${ic('flow', 16)}</div>
+    <input class="ttl-name" ${bind('nome')} value="${esc(S.atual.nome)}" title="Nome do processo" spellcheck="false" autocomplete="off">
+    <span class="ttl-st" id="ttlst"></span><span class="sp"></span><div class="pipe" id="pipe"></div>`;
+  updTitle();
+}
+function updTitle() {
+  renderAbas();
+  const t = $('#ttlst'); if (!t) return;
+  t.className = 'ttl-st' + (S.dirty ? ' dirty' : '');
+  t.textContent = S.dirty ? '● Alterações não salvas' : !S.atual.id ? 'Novo — ainda não salvo' : '✓ Salvo';
+}
+function renderPipe() {
+  const el = $('#pipe'); if (!el) return;
+  el.innerHTML = [['origem', 'Origem'], ['correcoes', 'Correções'], ['cubo', 'Cubo'], ['destino', 'Destino']].map(([k, n], i) => {
+    const [c, t] = nodeState(i);
+    return `${i ? '<span class="pp-a">›</span>' : ''}<button class="pp ${c}" data-act="secgo" data-k="${k}" title="${n}: ${t}"><i></i>${n}</button>`;
+  }).join('');
 }
 
 function validar() {
@@ -160,73 +152,185 @@ function nodeState(i) {
   return [S.ran ? 'ok' : '', S.ran ? 'Aplicadas' : 'Configuradas'];
 }
 
-function renderRight() {
-  const el = $('#right'); if (!el) return; const p = S.atual, pv = S.preview;
-  const T = (k, i, t) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${ic(i, 15)}${t}</button>`;
+/* ---- faixa de opções */
+const rbB = (act, ico, lbl, o = {}) => `<button class="rb-b ${o.big ? 'big' : 'sm'}${o.wide ? ' wide' : ''}${o.on ? ' on' : ''}${o.chk ? ' chk' : ''}${o.pri ? ' pri' : ''}" data-act="${act}" ${o.a || ''} ${o.dis ? 'disabled' : ''} ${o.tip ? `title="${esc(o.tip)}"` : ''}>${
+  o.chk ? `<span class="tk">${o.on ? ic('check', 11) : ''}</span>` : o.g ? `<span class="gl">${o.g}</span>` : ico ? ic(ico, o.big ? 22 : 15) : ''}<span class="lb">${lbl}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`;
+const rbM = (ico, lbl, itens, o = {}) => `<div class="xl-dd rb-dd"><button class="rb-b ${o.big ? 'big' : 'sm'}" data-act="xlmenu" ${o.dis ? 'disabled' : ''}>${ico ? ic(ico, o.big ? 22 : 15) : ''}<span class="lb">${lbl} ${ic('caret', 10)}</span></button><div class="xl-menu">${itens}</div></div>`;
+const rbG = (t, ...c) => `<div class="rb-g"><div class="rb-gi">${c.join('')}</div><div class="rb-gt">${t}</div></div>`;
+const rbC = (...c) => `<div class="rb-col">${c.join('')}</div>`;
+const rbExec = () => S.busy === 'exec' ? rbB('cancelar', 'stop', 'Cancelar', { big: 1 }) : rbB('executar', 'play', 'Executar processo', { big: 1, pri: 1, dis: !!S.busy, tip: 'Salva e roda o processo completo' });
+const SEL = 'data-needsel';
+
+const RIB = {
+  inicio() {
+    const p = S.atual, oc = conn(p.origem.conexaoId), pv = S.preview, busy = !!S.busy;
+    const abrir = S.processos.length ? S.processos.map(x => `<button class="xl-mi ${x.id === p.id ? 'cur' : ''}" data-act="abrirmenu" data-id="${x.id}">${ic('flow', 14)}${esc(x.nome)}</button>`).join('') : '<div class="xl-mi" style="opacity:.6">Nenhum processo salvo</div>';
+    return rbG('Processo', rbB('novo', 'plus', 'Novo', { big: 1 }), rbB('salvar', 'save', 'Salvar', { big: 1, tip: 'Ctrl+S' }), rbM('folder', 'Abrir', abrir, { big: 1 }))
+      + rbG('Origem', rbB('pickcon', 'plug', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="origem"', sub: oc?.nome || 'Selecionar…' }))
+      + rbG('Dados', rbB('preview', 'refresh', 'Atualizar dados', { big: 1, dis: busy, tip: 'F5' }),
+          rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv })))
+      + rbG('Executar', rbExec())
+      + rbG('Editar', rbC(rbB('xlcopy', 'copy', 'Copiar', { a: 'data-needcopy', dis: 1, tip: 'Ctrl+C' }), rbB('xlfind', 'search', 'Pesquisar', { a: 'data-needgrid', dis: 1, tip: 'Ctrl+F' })));
+  },
+  correcoes() {
+    const p = S.atual, tot = p.correcoes.length, ativ = p.correcoes.filter(r => r.ativa !== false).length;
+    const op = (k, g, l) => rbB('xlop', '', l, { g, a: `data-op="${k}" ${SEL}`, dis: 1, tip: XL_OPS[k] });
+    return rbG('Texto', rbC(op('trim', '‹A›', 'Remover espaços'), op('upper', 'AB', 'MAIÚSCULAS')), rbC(op('lower', 'ab', 'minúsculas'), op('title', 'Ab', 'Nome Próprio')))
+      + rbG('Números e datas', rbC(op('digits', '123', 'Somente dígitos'), op('numberbr', '1,5', 'Número pt-BR → decimal'), op('date', '31/12', 'Data → yyyy-MM-dd')))
+      + rbG('Limpeza', rbB('xlrm', 'trash', 'Remover duplicados', { big: 1, a: `data-t="dup" ${SEL}`, dis: 1 }), rbB('xlmais', 'wand', 'Mais correções…', { big: 1, a: SEL, dis: 1 }))
+      + rbG('Regras do processo', rbC(`<span class="rb-note">${ativ} ativa(s) de ${tot}</span>`, rbB('secgo', 'list', 'Ver regras', { a: 'data-k="correcoes"' }), rbB('limparr', 'trash', 'Limpar todas', { dis: !tot })));
+  },
+  cubo() { return CB.ribbon(); },
+  destino() {
+    const d = S.atual.destino, dc = conn(d.conexaoId);
+    const it = (k, v, l, cur) => `<button class="xl-mi ${cur === v ? 'cur' : ''}" data-act="setd" data-k="${k}" data-v="${v}"><span class="ck">${cur === v ? ic('check', 13) : ''}</span>${l}</button>`;
+    return rbG('Destino', rbB('pickcon', 'db', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="destino"', sub: dc?.nome || 'Selecionar…' }))
+      + rbG('Gravar', rbM('wand', CONT_NOME[d.conteudo] || 'Dados', Object.entries(CONT_NOME).map(([k, v]) => it('conteudo', k, v, d.conteudo)).join(''), { big: 1 }))
+      + rbG('Modo de gravação', rbM('refresh', MODO_CURTO[d.modo] || d.modo, Object.entries(MODOS).map(([k, v]) => it('modo', k, v, d.modo)).join(''), { big: 1 }))
+      + rbG('Executar', rbExec());
+  },
+  exibir() {
+    const f = XL.fmt, tg = (k, l) => rbB('xlfmt', '', l, { a: `data-k="${k}"`, chk: 1, on: f[k] });
+    return rbG('Planilha', rbC(tg('zebra', 'Linhas zebradas'), tg('grade', 'Mostrar grade')), rbC(tg('compacto', 'Linhas compactas'), tg('quebra', 'Quebrar texto')))
+      + rbG('Colunas', rbC(rbB('xlaj', 'resize', 'Ajustar todas', { a: 'data-t="todas" data-needgrid', dis: 1 }), rbB('xlaj', 'resize', 'Largura padrão', { a: 'data-t="padrao" data-needgrid', dis: 1 })),
+          rbC(rbB('xlrm', 'x', 'Ocultar selecionadas', { a: `data-t="ocultar" ${SEL}`, dis: 1 }), rbB('xlrm', 'eye', 'Mostrar todas', { a: 'data-t="mostrar" data-needgrid', dis: 1 })))
+      + rbG('Classificação', rbB('xlaj', 'sort', 'Limpar classificação', { big: 1, a: 'data-t="ordem" data-needgrid', dis: 1 }))
+      + rbG('Janela', rbB('panetog', 'list', 'Painel do processo', { big: 1, on: S.pane }), rbB('cheiotog', 'resize', 'Tela cheia', { big: 1, on: S.cheio, tip: 'Esconde o menu lateral (Esc volta)' }));
+  },
+};
+function renderRibbon() {
+  const el = $('#rb'); if (!el) return;
+  el.className = 'rb' + (S.rbMin ? ' min' : '');
+  el.innerHTML = `<div class="rb-tabs">${RBT.map(([k, n]) => `<button class="rb-tab ${S.rb === k ? 'on' : ''}" data-act="rbtab" data-t="${k}">${n}</button>`).join('')}<span class="sp"></span>
+    <button class="ibtn" data-act="rbmin" title="${S.rbMin ? 'Expandir' : 'Recolher'} a faixa de opções">${ic('caret', 14)}</button></div>
+    ${S.rbMin ? '' : `<div class="rb-body">${RIB[S.rb]()}</div>`}`;
+  renderPipe(); xlSyncRibbon();
+}
+
+/* ---- painel do processo (lado direito) */
+function renderLeft() {
+  const el = $('#left'); if (!el) return; const top = el.scrollTop, p = S.atual, oc = conn(p.origem.conexaoId);
+  const regras = p.correcoes.map((r, i) => `<div class="rule ${r.ativa === false ? 'off' : ''}"><span class="n">${i + 1}</span>
+    <div class="t"><b>${esc(REGRAS[r.regra]?.n || r.regra)}</b><small>${r.regra === 'dedupe' ? 'Chave: ' : 'Coluna: '}${esc(r.coluna || '(todas)')}${r.params && Object.values(r.params).some(Boolean) ? ' · ' + esc(Object.values(r.params).join(' → ')) : ''}</small></div>
+    <label class="switch" title="Ativar/desativar"><input type="checkbox" ${r.ativa !== false ? 'checked' : ''} data-act="togr" data-i="${i}"><i></i></label>
+    <button class="ibtn" data-act="delr" data-i="${i}" title="Remover">${ic('trash', 15)}</button></div>`).join('');
+  const sec = (k, i, nome, corpo, extra = '') => { const open = S.sec[k] !== false, [c, t] = nodeState(i);
+    return `<section class="pn-s ${open ? 'open' : ''}"><div class="pn-sh"><button class="pn-sb-btn" data-act="sec" data-k="${k}">${ic('caret', 13)}<span class="num">${i + 1}</span><b>${nome}</b><span class="chip ${c}">${t}</span></button>${extra}</div>${open ? `<div class="pn-sb">${corpo}</div>` : ''}</section>`; };
+  const dc = conn(p.destino.conexaoId), od = objDestino(dc);
+  el.innerHTML = `<datalist id="cols">${S.colunas.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+  <div class="pn-h"><b>${ic('flow', 15)} Painel do processo</b><span class="sp"></span><button class="ibtn" data-act="panetog" title="Fechar painel">${ic('x', 16)}</button></div>
+
+  ${sec('origem', 0, 'Origem', `<label class="lbl">Conexão</label>${connBox('origem')}
+    ${oc?.tipo === 'db' ? `<label class="lbl">Tabela, view ou SELECT</label><input ${bind('origem.objeto')} value="${esc(p.origem.objeto)}" placeholder="Ex.: CLIENTES  ou  SELECT * FROM CLIENTES WHERE ATIVO = 1">` : oc ? `<p class="hint" style="margin:10px 0 0">Arquivo: ${esc(oc.arquivo)}</p>` : ''}`)}
+
+  ${sec('correcoes', 1, 'Correções', `<p class="hint">${p.correcoes.length ? 'Aplicadas na ordem abaixo, linha a linha. Para criar uma, selecione colunas na grade e use a aba Correções.' : 'Sem correções: os dados passam sem alteração.'}</p>${regras}
+    <button class="btn" data-act="addr">${ic('plus', 15)} Adicionar correção</button>`)}
+
+  ${sec('cubo', 2, 'Cubo', CB.painel(),
+    `<label class="switch sw" title="Ligar/desligar o cubo"><input type="checkbox" ${bind('cubo.ativo')} data-rr="1" ${p.cubo.ativo ? 'checked' : ''}><i></i></label>`)}
+
+  ${sec('destino', 3, 'Destino', `<label class="lbl">Conexão</label>${connBox('destino')}
+    ${od ? `<label class="lbl">${od.lbl}</label><input ${bind('destino.objeto')} value="${esc(p.destino.objeto)}" placeholder="${esc(od.ph)}">`
+        : dc ? `<p class="hint" style="margin:10px 0 0">Arquivo: ${esc(dc.arquivo || '(não definido)')}</p>` : ''}
+    <div class="row"><div><label class="lbl">Gravar</label><select ${bind('destino.conteudo')} data-rr="1">${Object.entries(CONT_NOME).map(([k, v]) => `<option value="${k}" ${p.destino.conteudo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div><label class="lbl">Lote</label><input type="number" min="1" ${bind('destino.lote')} data-num="1" value="${p.destino.lote}"></div></div>
+    ${p.destino.conteudo === 'ambos' ? '<p class="hint" style="margin-top:8px">Dados e cubo: o cubo vai para “tabela_CUBO” (banco), “aba_CUBO” (Excel) ou “arquivo_cubo” (CSV/TXT/JSON/XML).</p>' : ''}
+    <label class="lbl">Modo</label><select ${bind('destino.modo')} data-rr="1">${Object.entries(MODOS).map(([k, v]) => `<option value="${k}" ${p.destino.modo === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    ${p.destino.modo === 'upsert' ? `<label class="lbl">Coluna(s)-chave (separadas por vírgula)</label><input ${bind('destino.chave')} list="cols" value="${esc(p.destino.chave || '')}" placeholder="Ex.: CODIGO">
+      <p class="hint" style="margin-top:8px">Atualiza a linha com a mesma chave; se não existir, insere. Só para banco de dados.</p>` : ''}
+    ${p.destino.modo === 'replace' ? '<p class="hint" style="margin-top:8px">A tabela/arquivo/aba é esvaziado e regravado. No banco, tudo na mesma transação: se falhar, nada é perdido.</p>' : ''}`)}`;
+  el.scrollTop = top;
+}
+
+/* ---- planilha: abas de baixo + conteúdo de cada aba */
+const blankSheet = (i, t, d, b) => {
+  const L = Array.from({ length: 18 }, (_, k) => colLetra(k));
+  return `<div class="xl-blank"><table class="xl"><colgroup><col style="width:${RW}px">${L.map(() => '<col style="width:104px">').join('')}</colgroup>
+    <thead><tr class="xl-l"><th class="xl-corner"></th>${L.map(l => `<th class="xl-ch">${l}</th>`).join('')}</tr></thead>
+    <tbody>${Array.from({ length: 60 }, (_, r) => `<tr><th class="xl-rn">${r + 1}</th>${L.map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table>
+    <div class="blank-msg"><div class="blank-card">${ic(i, 30)}<h4>${t}</h4><p>${d}</p>${b ? `<button class="btn pri" data-act="${b[0]}" ${b[3] || ''}>${ic(b[1], 15)} ${b[2]}</button>` : ''}</div></div></div>`;
+};
+function renderRight(keep = true) {
+  const el = $('#right'); if (!el) return; const p = S.atual, pv = S.preview, oc = conn(p.origem.conexaoId);
+  const sv = $('.xl-scroll'); if (keep && sv) XL.scroll = { t: sv.scrollTop, l: sv.scrollLeft }; if (!keep) XL.scroll = null;
   let body = '';
-  if (S.tab === 'fluxo') {
-    const oc = conn(p.origem.conexaoId), dc = conn(p.destino.conexaoId);
+  if (S.tab === 'previa') {
+    if (!pv) body = blankSheet('eye', 'Nenhum dado carregado', oc ? 'Leia a origem para ver os dados. As células alteradas pelas correções ficam destacadas.' : 'Escolha a conexão de origem para começar.',
+      oc ? ['preview', 'refresh', 'Atualizar dados'] : ['pickcon', 'plug', 'Escolher origem', 'data-alvo="origem"']);
+    else {
+      const dados = S.modo === 'original' ? pv.original : pv.corrigido;
+      body = xlHtml('previa', pv.colunas, dados, { chg: (r, c) => S.modo === 'corrigido' && dados[r][c] !== pv.original[r][c], tip: (r, c) => 'Original: ' + (pv.original[r][c] ?? '(nulo)') });
+    }
+  } else if (S.tab === 'cubo') {
+    body = CB.html();
+  } else if (S.tab === 'fluxo') {
+    const dc = conn(p.destino.conexaoId);
     const nodes = [['db', 'Origem', oc ? `${oc.nome}${p.origem.objeto ? ' · ' + p.origem.objeto : ''}` : 'Nenhuma conexão'],
       ['wand', 'Correções', `${p.correcoes.filter(r => r.ativa !== false).length} regra(s) ativa(s)`],
       ['cube', 'Cubo', p.cubo.ativo ? `${p.cubo.dimensoes.length} dim. · ${p.cubo.medidas.length} medida(s)` : 'Não será gerado'],
       ['db', 'Destino', destTxt(p)]];
-    body = `<div class="panel"><div class="flow">${nodes.map((n, i) => { const [c, t] = nodeState(i);
+    body = `<div class="doc"><div class="panel"><div class="flow">${nodes.map((n, i) => { const [c, t] = nodeState(i);
       return (i ? `<span class="arr">${ic('arrow', 18)}</span>` : '') + `<div class="node ${t === 'Desativado' ? 'off' : ''}"><div class="ico">${ic(n[0], 22)}</div><b>${n[1]}</b><small>${esc(n[2])}</small><span class="chip ${c}">${t}</span></div>`; }).join('')}</div>
-      <ul class="todo">${validar().map(v => `<li class="${v.ok ? 'ok' : ''}">${ic(v.ok ? 'check' : 'alert', 16)}<span>${esc(v.t)}</span></li>`).join('')}</ul></div>`;
-  } else if (S.tab === 'previa') {
-    if (!pv) body = empty('eye', 'Veja os dados antes de executar', 'Escolha a conexão e clique em “Pré-visualizar”. As células alteradas pelas correções ficam destacadas.');
-    else {
-      const A = S.modo === 'original' ? pv.original : pv.corrigido;
-      body = `<div class="panel"><div class="stats"><span class="chip">${pv.lidas.toLocaleString('pt-BR')} lidas</span><span class="chip warn">${pv.alteracoes} células corrigidas</span><span class="chip">${pv.removidas} duplicadas removidas</span>
-        ${pv.avisos.map(a => `<span class="chip err">${esc(a)}</span>`).join('')}
-        <div class="seg sp" style="width:230px"><button class="${S.modo === 'corrigido' ? 'on' : ''}" data-act="modo" data-m="corrigido">Corrigido</button><button class="${S.modo === 'original' ? 'on' : ''}" data-act="modo" data-m="original">Original</button></div></div>
-        <div class="grid"><table><thead><tr>${pv.colunas.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${A.map((l, r) => `<tr>${l.map((v, c) => {
-          const ch = S.modo === 'corrigido' && v !== pv.original[r][c];
-          return `<td class="${ch ? 'chg' : ''} ${v == null ? 'nul' : ''}" ${ch ? `title="Original: ${esc(pv.original[r][c] ?? '(nulo)')}"` : ''}>${v == null ? 'nulo' : esc(v)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>`;
-    }
-  } else if (S.tab === 'cubo') {
-    const cb = pv?.cubo;
-    if (!cb) body = empty('cube', 'Cubo de informações', p.cubo.ativo ? 'Clique em “Pré-visualizar” para calcular o cubo com os dados corrigidos.' : 'Ative o cubo na etapa 3 e defina dimensões e medidas.');
-    else { const nd = p.cubo.dimensoes.length;
-      body = `<div class="panel"><div class="stats"><span class="chip ok">${cb.linhas.length} linhas no cubo</span></div><div class="grid"><table><thead><tr>${cb.colunas.map((c, i) => `<th class="${i >= nd ? 'num' : ''}">${esc(c)}</th>`).join('')}</tr></thead>
-        <tbody>${cb.linhas.map(l => `<tr>${l.map((v, c) => c >= nd ? `<td class="num">${esc(fmtN(v) ?? '')}</td>` : `<td>${esc(v ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`; }
+      <ul class="todo">${validar().map(v => `<li class="${v.ok ? 'ok' : ''}">${ic(v.ok ? 'check' : 'alert', 16)}<span>${esc(v.t)}</span></li>`).join('')}</ul></div></div>`;
   } else {
-    body = `<div class="panel">${S.log.length ? `<div class="log">${S.log.map(l => `<div class="${l.nivel}"><time>${l.hora}</time>${esc(l.msg)}</div>`).join('')}</div>` : empty('list', 'Nenhuma execução ainda', 'O andamento do processo aparece aqui em tempo real.')}</div>`;
+    body = `<div class="doc"><div class="panel">${S.log.length ? `<div class="log">${S.log.map(l => `<div class="${l.nivel}"><time>${l.hora}</time>${esc(l.msg)}</div>`).join('')}</div>` : empty('list', 'Nenhuma execução ainda', 'O andamento do processo aparece aqui em tempo real.')}</div></div>`;
   }
-  el.innerHTML = `<div class="tabs">${T('fluxo', 'flow', 'Fluxo')}${T('previa', 'eye', 'Prévia')}${T('cubo', 'cube', 'Cubo')}${T('log', 'list', 'Log')}</div>${body}`;
+  const n = { previa: pv?.corrigido?.length, cubo: CB.contagem(), log: S.log.length };
+  const T = (k, i, t) => `<button class="stab ${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${ic(i, 14)}${t}${n[k] ? `<span class="n">${n[k].toLocaleString('pt-BR')}</span>` : ''}</button>`;
+  el.innerHTML = `<div class="sheet">${body}</div><div class="stabs">${T('previa', 'eye', 'Prévia')}${T('cubo', 'cube', 'Cubo')}${T('fluxo', 'flow', 'Fluxo')}${T('log', 'list', 'Log')}</div>`;
+  const av = S.tab === 'previa' && pv?.avisos?.length ? pv.avisos : [];
+  $('#msgbar').innerHTML = av.map(a => `<div class="msg">${ic('alert', 15)}${esc(a)}</div>`).join('');
+  xlMontar();
 }
 const empty = (i, t, d) => `<div class="empty">${ic(i, 30)}<h4>${t}</h4><p>${d}</p></div>`;
 
-function renderFoot() {
-  const el = $('#foot'); if (!el) return; const run = S.busy === 'exec';
-  const st = run ? (S.log.at(-1)?.msg || 'Executando…') : S.busy === 'prev' ? 'Lendo dados…' : S.dirty ? 'Alterações não salvas.' : !S.atual.id ? 'Processo novo — ainda não salvo.' : 'Pronto.';
-  el.innerHTML = `<span class="st ${S.dirty && !S.busy ? 'dirty' : ''}">${esc(st)}</span>${run ? `<div class="bar"><i style="width:${S.pct}%"></i></div>` : ''}
-    <button class="btn" data-act="preview" ${S.busy ? 'disabled' : ''}>${ic('eye')} Pré-visualizar</button>
-    ${run ? `<button class="btn danger" data-act="cancelar">${ic('stop')} Cancelar</button>` : `<button class="btn pri" data-act="executar" ${S.busy ? 'disabled' : ''}>${ic('play')} Executar processo</button>`}`;
+/* ---- barra de fórmulas: referência da seleção (A2, B3:D10) e conteúdo da célula ativa */
+function renderFormula() {
+  const nb = $('#nbox'), fx = $('#fxval'), fo = $('#fxorig'); if (!nb) return;
+  const s = $('.xl-wrap') ? xlSelRange() : null;
+  if (!s) { nb.textContent = ''; fx.textContent = ''; fx.title = ''; fo.innerHTML = ''; return; }
+  const ref = (r, c) => colLetra(XL.vis[c]) + (r + 2);
+  nb.textContent = s.r1 === s.r2 && s.c1 === s.c2 ? ref(s.r1, s.c1) : `${ref(s.r1, s.c1)}:${ref(s.r2, s.c2)}`;
+  const ri = XL.ord[XL.f.r], ci = XL.vis[XL.f.c], v = XL.rows[ri]?.[ci];
+  fx.textContent = v == null ? '' : xlTxt(ri, ci); fx.title = XL.cols[ci] || '';
+  fo.innerHTML = XL.opt.chg?.(ri, ci) ? `<span class="chip warn">${esc(XL.opt.tip(ri, ci))}</span>` : `<span class="chip">${esc(XL.cols[ci] || '')}</span>`;
 }
-const dirty = () => { S.dirty = true; renderFoot(); };
+
+function renderFoot() {
+  const el = $('#foot'); if (!el) return; const run = S.busy === 'exec', pv = S.preview;
+  const st = run ? (S.log.at(-1)?.msg || 'Executando…') : S.busy === 'prev' ? 'Lendo dados…' : S.dirty ? 'Alterações não salvas.' : !S.atual.id ? 'Processo novo — ainda não salvo.' : 'Pronto';
+  el.innerHTML = `<span class="st ${S.dirty && !S.busy ? 'dirty' : ''}">${esc(st)}</span>${run ? `<div class="bar"><i style="width:${S.pct}%"></i></div>` : ''}<span class="sp"></span><span id="xlstatus"></span>
+    ${pv ? `<span class="chip">${pv.lidas.toLocaleString('pt-BR')} lidas</span><span class="chip warn">${pv.alteracoes} células corrigidas</span><span class="chip">${pv.removidas} duplicadas removidas</span>` : ''}`;
+  xlStatus(); updTitle();
+}
+function setCheio(v) {
+  S.cheio = !!v;
+  document.querySelector('.app')?.classList.toggle('cheio', S.cheio);
+  renderRibbon();
+}
+const dirty = () => { S.dirty = true; renderFoot(); renderRibbon(); };
 
 /* ---------------------------------------------------------------- ações do processo */
 async function salvarProc() {
   S.atual = await call('processos.save', S.atual); S.processos = await call('processos.list'); S.dirty = false;
-  renderSide(); renderLeft(); renderFoot(); toast('Processo salvo.');
+  renderSide(); renderLeft(); renderFoot(); renderRibbon(); toast('Processo salvo.');
 }
 function falhaOrigem() { const v = validar().find(x => x.req && !x.ok); return v?.t; }
 async function preview() {
   const f = falhaOrigem(); if (f) { S.tab = 'fluxo'; renderRight(); return toast(f, 'err'); }
-  S.busy = 'prev'; renderFoot();
-  try { S.preview = await call('run.preview', { processo: S.atual }); S.colunas = S.preview.colunas; S.tab = 'previa'; }
-  catch { /* toast já exibido */ } finally { S.busy = ''; renderLeft(); renderRight(); renderFoot(); }
+  S.busy = 'prev'; renderFoot(); renderRibbon();
+  try { S.preview = await call('run.preview', { processo: S.atual }); S.colunas = S.preview.colunas; if (S.tab !== 'cubo') S.tab = 'previa'; }
+  catch { /* toast já exibido */ } finally { S.busy = ''; renderLeft(); renderRight(); renderFoot(); renderRibbon(); }
 }
 async function executar() {
   const f = falhaOrigem(); if (f) { S.tab = 'fluxo'; renderRight(); return toast(f, 'err'); }
   if (S.dirty || !S.atual.id) await salvarProc();
-  S.busy = 'exec'; S.pct = 0; S.log = []; S.ran = false; S.tab = 'log'; renderRight(); renderFoot();
+  S.busy = 'exec'; S.pct = 0; S.log = []; S.ran = false; S.tab = 'log'; XL.a = XL.f = null; renderRight(false); renderFoot(); renderRibbon();
   try { S.preview = await call('run.execute', { processo: S.atual }); S.colunas = S.preview.colunas; S.ran = true; toast('Processo concluído.'); }
   catch { S.log.push({ hora: new Date().toLocaleTimeString('pt-BR'), msg: 'Execução interrompida.', nivel: 'erro' }); }
-  finally { S.busy = ''; S.historico = await call('historico.list'); renderRight(); renderFoot(); }
+  finally { S.busy = ''; S.historico = await call('historico.list'); renderRight(); renderFoot(); renderRibbon(); renderLeft(); }
 }
-Bridge.on('run.progress', d => { S.pct = d.pct; S.log.push(d); if (S.page === 'gerenciador') { renderFoot(); if (S.tab === 'log' || S.tab === 'fluxo') renderRight(); const l = $('.log'); if (l) l.scrollTop = l.scrollHeight; } });
+Bridge.on('run.progress', d => { S.pct = d.pct; S.log.push(d); if (S.page === 'gerenciador') { renderFoot(); renderPipe(); if (S.tab === 'log' || S.tab === 'fluxo') renderRight(); const l = $('.log'); if (l) l.scrollTop = l.scrollHeight; } });
 
 /* ---------------------------------------------------------------- Processos / Conexões / Histórico */
 function viewProc() {
@@ -296,8 +400,8 @@ function modalCon(c) {
   renderModal();
 }
 
-function modalRegra() {
-  const ed = { coluna: '', regra: 'trim', params: {}, ativa: true };
+function modalRegra(col = '') {
+  const ed = { coluna: typeof col === 'string' ? col : '', regra: 'trim', params: {}, ativa: true };
   M = { ed, title: 'Adicionar correção',
     body: () => `<label class="lbl">${ed.regra === 'dedupe' ? 'Colunas-chave' : 'Coluna(s)'}</label><input data-m="coluna" list="cols" value="${esc(ed.coluna)}" placeholder="Nome da coluna — várias separadas por vírgula, * = todas">
       <label class="lbl">Regra</label><select data-m="regra" data-rr="1">${Object.entries(REGRAS).map(([k, v]) => `<option value="${k}" ${ed.regra === k ? 'selected' : ''}>${v.n}</option>`).join('')}</select>
@@ -314,15 +418,16 @@ function modalPick(alvo) {
 async function recarregar() { S.conexoes = await call('conexoes.list'); renderSide(); }
 const A = {
   go: b => go(b.dataset.p),
-  tab: b => { S.tab = b.dataset.t; renderRight(); },
-  modo: b => { S.modo = b.dataset.m; renderRight(); },
-  novo: async () => { if (S.dirty && !await confirmar('Descartar as alterações não salvas?', 'Descartar')) return; S.atual = novoProc(); S.dirty = false; S.preview = null; S.ran = false; S.log = []; S.tab = 'fluxo'; closeModal(); go('gerenciador'); },
+  tab: b => { S.tab = b.dataset.t; XL.a = XL.f = null; renderRight(false); },
+  modo: b => { S.modo = b.dataset.m; renderRight(); renderRibbon(); },
+  novo: () => { closeModal(); abaNova(); },
   salvar: salvarProc, preview, executar, cancelar: () => call('run.cancel'),
-  abrir: b => { S.atual = structuredClone(S.processos.find(p => p.id === b.dataset.id)); S.dirty = false; S.preview = null; S.ran = false; S.tab = 'fluxo'; go('gerenciador'); },
+  abrir: b => abrirProc(b.dataset.id),
+  abair: b => abaTrocar(+b.dataset.i), abafechar: (b, e) => { e.stopPropagation(); abaFechar(+b.dataset.i); },
   dup: async b => { const p = structuredClone(S.processos.find(x => x.id === b.dataset.id)); p.id = ''; p.nome += ' (cópia)'; await call('processos.save', p); S.processos = await call('processos.list'); go('processos'); },
-  delp: async b => { if (!await confirmar('Excluir este processo?', 'Excluir')) return; await call('processos.delete', { id: b.dataset.id }); S.processos = await call('processos.list'); if (S.atual.id === b.dataset.id) S.atual = novoProc(); go('processos'); },
-  addr: modalRegra, addm: () => { const col = $('#medCol').value.trim(), agg = $('#medAgg').value; if (!col && agg !== 'contagem') return toast('Informe a coluna da medida.', 'err'); S.atual.cubo.medidas.push({ coluna: col, agg }); dirty(); renderLeft(); },
-  delm: b => { S.atual.cubo.medidas.splice(+b.dataset.i, 1); dirty(); renderLeft(); },
+  delp: async b => { if (!await confirmar('Excluir este processo?', 'Excluir')) return; await call('processos.delete', { id: b.dataset.id }); S.processos = await call('processos.list'); for (let k = S.abas.length - 1; k >= 0; k--) if (abaProc(k).id === b.dataset.id) await abaFechar(k, true); go('processos'); },
+  cheioOn: () => setCheio(true), cheioOff: () => setCheio(false),
+  addr: () => modalRegra(),
   delr: b => { S.atual.correcoes.splice(+b.dataset.i, 1); dirty(); renderLeft(); renderRight(); },
   togr: b => { const r = S.atual.correcoes[+b.dataset.i]; r.ativa = b.checked; dirty(); renderLeft(); renderRight(); },
   pickcon: b => modalPick(b.dataset.alvo),
@@ -340,12 +445,27 @@ const A = {
   mtest: async () => { M.status = 'Testando…'; M.statusCls = ''; renderModal();
     try { M.status = (await Bridge.call('conexoes.test', M.ed)).mensagem; M.statusCls = 'ok'; } catch (e) { M.status = e.message; M.statusCls = 'err'; } renderModal(); },
   msave: async () => { if (!M.ed.nome?.trim()) return toast('Informe o nome da conexão.', 'err');
-    const novo = await call('conexoes.save', M.ed); await recarregar(); delete S.testes[novo.id]; closeModal(); toast('Conexão salva.'); if (S.page === 'conexoes') viewCon(); else if (S.page === 'gerenciador') renderLeft(); },
+    const novo = await call('conexoes.save', M.ed); await recarregar(); delete S.testes[novo.id]; closeModal(); toast('Conexão salva.'); if (S.page === 'conexoes') viewCon(); else if (S.page === 'gerenciador') { renderLeft(); renderRibbon(); } },
   msaver: () => { const e = M.ed;
     if (e.regra === 'dedupe' && !e.coluna.trim()) return toast('Informe as colunas-chave (ou * para a linha inteira).', 'err');
     const r = { id: Math.random().toString(36).slice(2, 8), coluna: e.coluna.trim(), regra: e.regra, params: e.params, ativa: true };
     S.atual.correcoes.push(r); closeModal(); dirty(); renderLeft(); renderRight(); },
 };
+Object.assign(A, {
+  rbtab: b => { S.rb = b.dataset.t; S.rbMin = false; renderRibbon(); },
+  rbmin: () => { S.rbMin = !S.rbMin; renderRibbon(); },
+  sec: b => { S.sec[b.dataset.k] = S.sec[b.dataset.k] === false; renderLeft(); },
+  secgo: b => { S.sec[b.dataset.k] = true; if (!S.pane) A.panetog(); renderLeft(); },
+  panetog: () => { S.pane = !S.pane; try { localStorage.setItem('da.pane', S.pane ? '1' : '0'); } catch (e) { } $('#xlapp')?.classList.toggle('nopane', !S.pane); renderRibbon(); },
+  cheiotog: () => setCheio(!S.cheio),
+  cubotog: () => { const c = S.atual.cubo; c.ativo = !c.ativo; dirty(); renderLeft(); renderRight(); },
+  cubover: () => { S.tab = 'cubo'; XL.a = XL.f = null; renderRight(false); },
+  cubolimpar: async () => { if (!await confirmar('Limpar linhas, colunas, filtros e valores do cubo?', 'Limpar')) return; CB.limpar(); dirty(); renderLeft(); renderRight(); },
+  limparr: async () => { if (!await confirmar('Remover todas as correções do processo?', 'Remover')) return; S.atual.correcoes = []; dirty(); renderLeft(); renderRight(); },
+  setd: b => { xlFechaMenus(); S.atual.destino[b.dataset.k] = b.dataset.v; dirty(); renderLeft(); renderRight(); },
+  abrirmenu: b => { xlFechaMenus(); abrirProc(b.dataset.id); },
+  xlcopy: () => xlCopiar(),
+});
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && b.type !== 'checkbox') A[b.dataset.act]?.(b, e); });
 document.addEventListener('change', async e => {
   const el = e.target;
@@ -363,7 +483,17 @@ document.addEventListener('input', e => {
   if (el.dataset.csv) { setP(S.atual, el.dataset.csv, el.value.split(',').map(s => s.trim()).filter(Boolean)); dirty(); return renderRight(); }
   if (el.dataset.bind && el.tagName !== 'SELECT' && el.type !== 'checkbox') { setP(S.atual, el.dataset.bind, el.dataset.num ? Number(el.value) : el.value); dirty(); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && M) A.mclose(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (M) A.mclose();
+  else if (S.cheio && !document.querySelector('.xl-dd.open') && e.target.id !== 'xlq') setCheio(false);
+});
+
+document.addEventListener('keydown', e => {
+  if (S.page !== 'gerenciador' || M) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); salvarProc(); }
+  else if (e.key === 'F5') { e.preventDefault(); if (!S.busy) preview(); }
+});
 
 /* ---------------------------------------------------------------- conta / licença (mesmo padrão do GenerateJS) */
 function h(tag, attrs, ...kids) {
@@ -1085,6 +1215,339 @@ function licenseView() {
   return { resumo: [aviso, stats, barra], detalhe: [detalhes, modelos] };
 }
 
+
+/* ---------------------------------------------------------------- grade estilo planilha (Prévia e Cubo) */
+const XL = {
+  kind: '', cols: [], rows: [], opt: {}, vis: [], ord: [], cells: [], ro: false,
+  a: null, f: null, arrasto: false, redim: null, scroll: null,
+  hidden: { previa: [], cubo: [] }, larg: { previa: {}, cubo: {} }, sort: { previa: null, cubo: null },
+  fmt: { zebra: false, grade: true, compacto: false, quebra: false },
+  busca: { aberta: false, q: '', hits: [], i: -1 },
+};
+try { Object.assign(XL.fmt, JSON.parse(localStorage.getItem('da.xl') || '{}')); } catch (e) { }
+const XL_OPS = {
+  trim: 'Remover espaços das pontas', upper: 'MAIÚSCULAS', lower: 'minúsculas', title: 'Nome Próprio',
+  digits: 'Manter somente dígitos', numberbr: 'Número pt-BR → decimal', date: 'Data dd/MM/yyyy → yyyy-MM-dd',
+};
+Object.assign(IC, { resize: '<path d="M21 3l-7 7M3 21l7-7M14 3h7v7M10 21H3v-7"/>', caret: '<path d="M6 9l6 6 6-6"/>', sort: '<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>' });
+
+const xlNum = v => {
+  if (v == null) return null;
+  const s = String(v).trim(); if (!s) return null;
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) return parseFloat(s.replace(/\./g, '').replace(',', '.'));
+  if (/^-?\d+,\d+$/.test(s)) return parseFloat(s.replace(',', '.'));
+  if (/^-?\d+(\.\d+)?$/.test(s)) return parseFloat(s);
+  return null;
+};
+const xlTxt = (ri, ci) => { const v = XL.rows[ri][ci]; if (v == null) return ''; return XL.opt.fmt ? String(XL.opt.fmt(v, ci) ?? '') : String(v); };
+
+function xlOrdenar() {
+  const n = XL.rows.length, ord = Array.from({ length: n }, (_, i) => i), s = XL.sort[XL.kind];
+  if (s) {
+    ord.sort((x, y) => {
+      const a = XL.rows[x][s.ci], b = XL.rows[y][s.ci];
+      if (a == null || a === '') return (b == null || b === '') ? 0 : 1;   // vazios sempre no fim
+      if (b == null || b === '') return -1;
+      const na = xlNum(a), nb = xlNum(b);
+      const r = na != null && nb != null ? na - nb : String(a).localeCompare(String(b), 'pt-BR', { numeric: true, sensitivity: 'base' });
+      return s.dir === 'asc' ? r : -r;
+    });
+  }
+  XL.ord = ord;
+}
+
+function xlHtml(kind, cols, rows, opt = {}) {
+  XL.kind = kind; XL.cols = cols; XL.rows = rows; XL.opt = opt; XL.ro = !!opt.somenteLeitura;
+  XL.vis = cols.map((_, i) => i).filter(i => !XL.hidden[kind].includes(cols[i]));
+  if (XL.sort[kind] && !XL.vis.includes(XL.sort[kind].ci)) XL.sort[kind] = null;
+  xlOrdenar();
+  const w = ci => XL.larg[kind][cols[ci]] || 140;
+  const total = RW + XL.vis.reduce((s, ci) => s + w(ci), 0);
+  const busca = `<div class="xl-find" ${XL.busca.aberta ? '' : 'hidden'}>${ic('search', 14)}<input type="text" id="xlq" placeholder="Pesquisar nos dados…" value="${esc(XL.busca.q)}" autocomplete="off">
+    <span class="xl-hits" id="xlhits"></span><button class="ibtn" data-act="xlprev" title="Anterior (Shift+Enter)">▲</button><button class="ibtn" data-act="xlnext" title="Próximo (Enter)">▼</button><button class="ibtn" data-act="xlclose">${ic('x', 15)}</button></div>`;
+  const letras = XL.vis.map(ci => `<th class="xl-ch" data-ci="${ci}">${colLetra(ci)}<i class="xl-rs" data-ci="${ci}"></i></th>`).join('');
+  const nomes = XL.vis.map(ci => {
+    const s = XL.sort[kind], num = opt.numFrom != null && ci >= opt.numFrom;
+    return `<th class="xl-hd ${num ? 'num' : ''}" data-ci="${ci}" title="${esc(cols[ci])}"><span class="xl-ct">${esc(cols[ci])}</span>
+      <button class="xl-so ${s && s.ci === ci ? 'on' : ''}" data-act="xlsort" data-ci="${ci}" title="Classificar">${s && s.ci === ci ? (s.dir === 'asc' ? '▲' : '▼') : ic('sort', 12)}</button></th>`;
+  }).join('');
+  const corpo = XL.ord.map((ri, r) => `<tr><th class="xl-rn" data-r="${r}">${r + 2}</th>${XL.vis.map((ci, c) => {
+    const v = rows[ri][ci], ch = opt.chg && opt.chg(ri, ci), num = opt.numFrom != null ? ci >= opt.numFrom : v != null && xlNum(v) != null;
+    return `<td data-r="${r}" data-c="${c}" class="${ch ? 'chg' : ''} ${v == null ? 'nul' : ''} ${num ? 'num' : ''}" ${ch && opt.tip ? `title="${esc(opt.tip(ri, ci))}"` : ''}>${v == null ? 'nulo' : esc(opt.fmt ? opt.fmt(v, ci) : v)}</td>`;
+  }).join('')}</tr>`).join('');
+  return `<div class="xl-wrap" data-xl="${kind}">${busca}<div class="xl-scroll" tabindex="0">
+    <table class="xl ${XL.fmt.zebra ? 'zebra' : ''} ${XL.fmt.grade ? '' : 'nogrid'} ${XL.fmt.compacto ? 'compact' : ''} ${XL.fmt.quebra ? 'wrap' : ''}" style="width:${total}px">
+      <colgroup><col style="width:${RW}px">${XL.vis.map(ci => `<col data-ci="${ci}" style="width:${w(ci)}px">`).join('')}</colgroup>
+      <thead><tr class="xl-l"><th class="xl-corner" data-act="xlall" title="Selecionar tudo"></th>${letras}</tr>
+        <tr class="xl-h"><th class="xl-rn1">1</th>${nomes}</tr></thead><tbody>${corpo}</tbody></table></div></div>`;
+}
+
+/* chamado depois de renderRight(): liga as células, restaura rolagem/seleção */
+function xlMontar() {
+  const sc = $('.xl-scroll'); if (!sc) { XL.cells = []; XL.a = XL.f = null; xlSyncRibbon(); renderFormula(); xlStatus(); return; }
+  XL.cells = [...sc.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('td')]);
+  if (XL.scroll) { sc.scrollTop = XL.scroll.t; sc.scrollLeft = XL.scroll.l; }
+  const nr = XL.ord.length, nc = XL.vis.length;
+  if (XL.a && (XL.a.r >= nr || XL.a.c >= nc || XL.f.r >= nr || XL.f.c >= nc)) XL.a = XL.f = null;
+  xlPintar(); xlBuscar(true);
+}
+function xlSelRange() {
+  if (!XL.a) return null;
+  return { r1: Math.min(XL.a.r, XL.f.r), r2: Math.max(XL.a.r, XL.f.r), c1: Math.min(XL.a.c, XL.f.c), c2: Math.max(XL.a.c, XL.f.c) };
+}
+function xlColsSel() { const s = xlSelRange(); if (!s) return []; const n = []; for (let c = s.c1; c <= s.c2; c++) n.push(XL.cols[XL.vis[c]]); return n; }
+/* liga/desliga os botões da faixa de opções conforme a seleção na grade */
+function xlSyncRibbon() {
+  const g = $('.xl-wrap'), s = g ? xlSelRange() : null, busy = !!S.busy;
+  document.querySelectorAll('#rb [data-needsel]').forEach(b => { b.disabled = busy || !g || XL.ro || !s; });
+  document.querySelectorAll('#rb [data-needcopy]').forEach(b => { b.disabled = !g || !s; });
+  document.querySelectorAll('#rb [data-needgrid]').forEach(b => { b.disabled = !g; });
+}
+function xlPintar() {
+  const wrap = $('.xl-wrap'); xlSyncRibbon(); if (!wrap) return;
+  wrap.querySelectorAll('.sel,.sel-a,.hl').forEach(e => e.classList.remove('sel', 'sel-a', 'hl'));
+  const s = xlSelRange();
+  if (s) {
+    for (let r = s.r1; r <= s.r2; r++) { const row = XL.cells[r]; if (!row) continue; for (let c = s.c1; c <= s.c2; c++) row[c]?.classList.add('sel'); }
+    XL.cells[XL.f.r]?.[XL.f.c]?.classList.add('sel-a');
+    const ths = wrap.querySelectorAll('thead .xl-ch'), nms = wrap.querySelectorAll('thead .xl-hd'), rns = wrap.querySelectorAll('tbody .xl-rn');
+    for (let c = s.c1; c <= s.c2; c++) { ths[c]?.classList.add('hl'); nms[c]?.classList.add('hl'); }
+    for (let r = s.r1; r <= s.r2; r++) rns[r]?.classList.add('hl');
+  }
+  xlStatus(); renderFormula();
+}
+function xlStatus() {
+  const el = $('#xlstatus'); if (!el) return;
+  if (!$('.xl-wrap')) { el.innerHTML = ''; return; }
+  const s = xlSelRange(), nr = XL.ord.length, ocultas = XL.hidden[XL.kind].length;
+  let t = `<span>${nr.toLocaleString('pt-BR')} linha(s) · ${XL.vis.length} coluna(s)${ocultas ? ` · ${ocultas} oculta(s)` : ''}</span>`;
+  if (s) {
+    const nl = s.r2 - s.r1 + 1, nc = s.c2 - s.c1 + 1;
+    if (nl * nc > 1) {
+      let n = 0, soma = 0, cont = 0;
+      for (let r = s.r1; r <= s.r2; r++) for (let c = s.c1; c <= s.c2; c++) { const ri = XL.ord[r], ci = XL.vis[c]; if (XL.rows[ri][ci] != null && String(XL.rows[ri][ci]).trim() !== '') cont++; const v = xlNum(XL.rows[ri][ci]); if (v != null) { n++; soma += v; } }
+      const f = x => x.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+      t += `<span>Seleção: ${nl} × ${nc}</span><span>Contagem: ${cont}</span>` + (n ? `<span>Soma: ${f(soma)}</span><span>Média: ${f(soma / n)}</span>` : '');
+    }
+  }
+  el.innerHTML = t;
+}
+function xlVer(r, c) {
+  const sc = $('.xl-scroll'), td = XL.cells[r]?.[c]; if (!sc || !td) return;
+  const hd = sc.querySelector('thead').offsetHeight, lw = RW;
+  if (td.offsetTop - hd < sc.scrollTop) sc.scrollTop = td.offsetTop - hd;
+  else if (td.offsetTop + td.offsetHeight > sc.scrollTop + sc.clientHeight) sc.scrollTop = td.offsetTop + td.offsetHeight - sc.clientHeight;
+  if (td.offsetLeft - lw < sc.scrollLeft) sc.scrollLeft = td.offsetLeft - lw;
+  else if (td.offsetLeft + td.offsetWidth > sc.scrollLeft + sc.clientWidth) sc.scrollLeft = td.offsetLeft + td.offsetWidth - sc.clientWidth;
+}
+function xlSel(a, f, rolar = true) { XL.a = a; XL.f = f; xlPintar(); if (rolar) xlVer(f.r, f.c); }
+
+/* ---- pesquisar */
+function xlBuscar(manter) {
+  const B = XL.busca, q = B.q.trim().toLowerCase();
+  XL.cells.forEach(row => row.forEach(td => td.classList.remove('hit', 'hit-cur')));
+  B.hits = [];
+  if (q) XL.ord.forEach((ri, r) => XL.vis.forEach((ci, c) => { if (xlTxt(ri, ci).toLowerCase().includes(q)) { B.hits.push([r, c]); XL.cells[r][c].classList.add('hit'); } }));
+  if (!manter || B.i >= B.hits.length) B.i = B.hits.length ? 0 : -1;
+  xlHit(false);
+}
+function xlHit(ir) {
+  const B = XL.busca, el = $('#xlhits');
+  XL.cells.forEach(row => row.forEach(td => td.classList.remove('hit-cur')));
+  if (el) el.textContent = B.q.trim() ? (B.hits.length ? `${B.i + 1} de ${B.hits.length}` : 'nada encontrado') : '';
+  if (B.i < 0 || !B.hits[B.i]) return;
+  const [r, c] = B.hits[B.i]; XL.cells[r][c].classList.add('hit-cur');
+  if (ir) xlSel({ r, c }, { r, c });
+}
+function xlPasso(d) { const B = XL.busca; if (!B.hits.length) return; B.i = (B.i + d + B.hits.length) % B.hits.length; xlHit(true); }
+function xlAbrirBusca() {
+  if (!$('.xl-wrap')) return;
+  XL.busca.aberta = true; $('.xl-find').hidden = false;
+  const i = $('#xlq'); i.focus(); i.select();
+}
+
+/* ---- largura das colunas */
+let _cv; const xlMedir = (txt, fonte) => { _cv ??= document.createElement('canvas').getContext('2d'); _cv.font = fonte; return _cv.measureText(txt).width; };
+function xlAutoLargura(ci) {
+  let m = xlMedir(XL.cols[ci], '600 12px "Segoe UI",sans-serif') + 44;
+  for (let r = 0; r < Math.min(XL.rows.length, 300); r++) m = Math.max(m, xlMedir(xlTxt(r, ci), '13px "Segoe UI",sans-serif') + 24);
+  return Math.round(Math.max(60, Math.min(420, m)));
+}
+function xlLargura(ci, px) {
+  XL.larg[XL.kind][XL.cols[ci]] = px;
+  const col = $(`.xl col[data-ci="${ci}"]`); if (col) col.style.width = px + 'px';
+  const t = $('table.xl'); if (t) t.style.width = (RW + XL.vis.reduce((s, i) => s + (XL.larg[XL.kind][XL.cols[i]] || 140), 0)) + 'px';
+}
+
+/* ---- ações que viram Correções / Cubo do processo */
+async function xlCorrecao(regra, params = {}) {
+  const cols = xlColsSel(); if (!cols.length) return toast('Selecione uma ou mais colunas.', 'err');
+  if (!S.atual.origem.conexaoId) return toast('Selecione a conexão de origem.', 'err');
+  S.atual.correcoes.push({ id: Math.random().toString(36).slice(2, 8), coluna: cols.join(', '), regra, params, ativa: true });
+  dirty(); renderLeft(); await preview();
+  toast(`${REGRAS[regra]?.n || regra}: ${cols.join(', ')}`, 'ok');
+}
+async function xlAgrupar(tipo) {
+  const cols = tipo === 'contagem' ? [] : xlColsSel(); if (tipo !== 'contagem' && !cols.length) return toast('Selecione uma ou mais colunas.', 'err');
+  CB.agrupar(tipo, cols);
+  dirty(); renderLeft(); S.tab = 'cubo'; XL.a = XL.f = null; renderRight(false);   // o cubo é calculado aqui no navegador: não precisa reler a origem
+}
+function xlCopiar() {
+  const s = xlSelRange(); if (!s) return;
+  const linhas = [];
+  if (s.r1 === 0 && s.r2 === XL.ord.length - 1) linhas.push(XL.vis.slice(s.c1, s.c2 + 1).map(ci => XL.cols[ci]).join('\t'));   // colunas inteiras: leva o cabeçalho
+  for (let r = s.r1; r <= s.r2; r++) { const l = []; for (let c = s.c1; c <= s.c2; c++) l.push(xlTxt(XL.ord[r], XL.vis[c]).replace(/[\t\r\n]+/g, ' ')); linhas.push(l.join('\t')); }
+  copiarTexto(linhas.join('\r\n')).then(() => toast(`${(s.r2 - s.r1 + 1) * (s.c2 - s.c1 + 1)} célula(s) copiada(s).`, 'ok'));
+}
+const xlFechaMenus = () => document.querySelectorAll('.xl-dd.open').forEach(e => e.classList.remove('open'));
+
+Object.assign(A, {
+  xlmenu: b => { const dd = b.closest('.xl-dd'), abre = !dd.classList.contains('open'); xlFechaMenus(); if (abre && dd.querySelector('.xl-menu')) dd.classList.add('open'); },
+  xlop: b => { xlFechaMenus(); xlCorrecao(b.dataset.op, b.dataset.op === 'date' ? { formato: 'dd/MM/yyyy' } : {}); },
+  xlmais: () => { xlFechaMenus(); modalRegra(xlColsSel().join(', ')); },
+  xlagr: b => { xlFechaMenus(); xlAgrupar(b.dataset.t); },
+  xlfind: () => { xlFechaMenus(); xlAbrirBusca(); },
+  xlprev: () => xlPasso(-1), xlnext: () => xlPasso(1),
+  xlclose: () => { XL.busca.aberta = false; $('.xl-find').hidden = true; },
+  xlall: () => { if (XL.vis.length && XL.ord.length) xlSel({ r: 0, c: 0 }, { r: XL.ord.length - 1, c: XL.vis.length - 1 }, false); },
+  xlsort: b => {
+    const ci = +b.dataset.ci, s = XL.sort[XL.kind];
+    XL.sort[XL.kind] = !s || s.ci !== ci ? { ci, dir: 'asc' } : s.dir === 'asc' ? { ci, dir: 'desc' } : null;
+    XL.a = XL.f = null; renderRight();
+  },
+  xlfmt: b => { XL.fmt[b.dataset.k] = !XL.fmt[b.dataset.k]; try { localStorage.setItem('da.xl', JSON.stringify(XL.fmt)); } catch (e) { } XL.scroll = { t: $('.xl-scroll')?.scrollTop || 0, l: $('.xl-scroll')?.scrollLeft || 0 }; renderRight(); renderRibbon(); },
+  xlaj: b => {
+    xlFechaMenus(); const t = b.dataset.t;
+    if (t === 'todas') XL.vis.forEach(ci => xlLargura(ci, xlAutoLargura(ci)));
+    else if (t === 'sel') { const s = xlSelRange(); if (s) for (let c = s.c1; c <= s.c2; c++) xlLargura(XL.vis[c], xlAutoLargura(XL.vis[c])); }
+    else if (t === 'padrao') { XL.larg[XL.kind] = {}; renderRight(); }
+    else if (t === 'ordem') { XL.sort[XL.kind] = null; XL.a = XL.f = null; renderRight(); }
+  },
+  xlrm: b => {
+    xlFechaMenus(); const t = b.dataset.t;
+    if (t === 'dup') xlCorrecao('dedupe');
+    else if (t === 'ocultar') { XL.hidden[XL.kind].push(...xlColsSel()); XL.a = XL.f = null; renderRight(); }
+    else if (t === 'mostrar') { XL.hidden[XL.kind] = []; XL.a = XL.f = null; renderRight(); }
+  },
+});
+
+/* ---- mouse e teclado da grade */
+document.addEventListener('mousedown', e => {
+  if (!e.target.closest('.xl-dd')) xlFechaMenus();
+  const rs = e.target.closest('.xl-rs');
+  if (rs) { const ci = +rs.dataset.ci; XL.redim = { ci, x: e.clientX, w: XL.larg[XL.kind][XL.cols[ci]] || 140 }; e.preventDefault(); return; }
+  const sc = e.target.closest('.xl-scroll'); if (!sc) return;
+  if (e.target.closest('.xl-so')) return;
+  const sh = e.shiftKey && XL.a;
+  const td = e.target.closest('td[data-r]'), ch = e.target.closest('.xl-ch,.xl-hd'), rn = e.target.closest('.xl-rn');
+  if (td) { const p = { r: +td.dataset.r, c: +td.dataset.c }; xlSel(sh ? XL.a : p, p, false); XL.arrasto = 'cel'; }
+  else if (ch) { const c = XL.vis.indexOf(+ch.dataset.ci), last = XL.ord.length - 1; if (last < 0) return; xlSel(sh ? { r: 0, c: XL.a.c } : { r: 0, c }, { r: last, c }, false); XL.arrasto = 'col'; }
+  else if (rn) { const r = +rn.dataset.r, last = XL.vis.length - 1; xlSel(sh ? { r: XL.a.r, c: 0 } : { r, c: 0 }, { r, c: last }, false); XL.arrasto = 'lin'; }
+  else return;
+  sc.focus({ preventScroll: true }); e.preventDefault();
+});
+document.addEventListener('mouseover', e => {
+  if (!XL.arrasto || XL.redim) return;
+  const td = e.target.closest('td[data-r]'), ch = e.target.closest('.xl-ch,.xl-hd'), rn = e.target.closest('.xl-rn');
+  if (XL.arrasto === 'cel' && td) xlSel(XL.a, { r: +td.dataset.r, c: +td.dataset.c }, false);
+  else if (XL.arrasto === 'col' && ch) xlSel(XL.a, { r: XL.ord.length - 1, c: XL.vis.indexOf(+ch.dataset.ci) }, false);
+  else if (XL.arrasto === 'lin' && rn) xlSel(XL.a, { r: +rn.dataset.r, c: XL.vis.length - 1 }, false);
+});
+document.addEventListener('mousemove', e => { if (XL.redim) xlLargura(XL.redim.ci, Math.max(50, Math.round(XL.redim.w + e.clientX - XL.redim.x))); });
+document.addEventListener('mouseup', () => { XL.arrasto = false; XL.redim = null; });
+document.addEventListener('dblclick', e => { const rs = e.target.closest('.xl-rs'); if (rs) xlLargura(+rs.dataset.ci, xlAutoLargura(+rs.dataset.ci)); });
+document.addEventListener('input', e => { if (e.target.id === 'xlq') { XL.busca.q = e.target.value; xlBuscar(false); if (XL.busca.hits.length) xlHit(true); } });
+document.addEventListener('keydown', e => {
+  if (S.page !== 'gerenciador' || !$('.xl-wrap') || M) return;
+  const alvo = e.target, digitando = alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA';
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && (S.tab === 'previa' || S.tab === 'cubo')) { e.preventDefault(); return xlAbrirBusca(); }
+  if (alvo.id === 'xlq') {
+    if (e.key === 'Enter') { e.preventDefault(); xlPasso(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'Escape') A.xlclose();
+    return;
+  }
+  if (digitando) return;
+  if (e.key === 'Escape') { xlFechaMenus(); return; }
+  if (!XL.a && !['a'].includes(e.key.toLowerCase())) { if (e.key.startsWith('Arrow') && XL.ord.length && XL.vis.length && alvo.closest?.('.xl-scroll')) { xlSel({ r: 0, c: 0 }, { r: 0, c: 0 }); e.preventDefault(); } return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { if (alvo.closest?.('.xl-scroll')) { e.preventDefault(); A.xlall(); } return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') { if (XL.a) { e.preventDefault(); xlCopiar(); } return; }
+  const nr = XL.ord.length - 1, nc = XL.vis.length - 1; let { r, c } = XL.f, d = true;
+  if (e.key === 'ArrowDown') r = Math.min(nr, r + 1); else if (e.key === 'ArrowUp') r = Math.max(0, r - 1);
+  else if (e.key === 'ArrowRight') c = Math.min(nc, c + 1); else if (e.key === 'ArrowLeft') c = Math.max(0, c - 1);
+  else if (e.key === 'PageDown') r = Math.min(nr, r + 15); else if (e.key === 'PageUp') r = Math.max(0, r - 15);
+  else if (e.key === 'Home') c = 0; else if (e.key === 'End') c = nc; else d = false;
+  if (!d) return;
+  if (e.ctrlKey && e.key === 'Home') { r = 0; c = 0; } else if (e.ctrlKey && e.key === 'End') { r = nr; c = nc; }
+  e.preventDefault(); xlSel(e.shiftKey ? XL.a : { r, c }, { r, c });
+});
+
+
+/* ---------------------------------------------------------------- abas de processos (vários processos abertos ao mesmo tempo) */
+/* O estado da aba ATIVA vive em S (S.atual, S.preview…); as inativas guardam um instantâneo em abas[i].snap. */
+let uidSeq = 0; const novoUid = () => 'a' + (++uidSeq);
+S.abas = [{ uid: novoUid(), snap: null }]; S.ai = 0;
+const vazioAba = () => ({ atual: novoProc(), dirty: false, preview: null, ran: false, log: [], tab: 'previa', colunas: [], modo: 'corrigido', fech: new Set() });
+const guardarAba = () => ({ atual: S.atual, dirty: S.dirty, preview: S.preview, ran: S.ran, log: S.log, tab: S.tab, colunas: S.colunas, modo: S.modo, fech: CB.fech() });
+function restaurarAba(n) {
+  S.atual = n.atual; S.dirty = n.dirty; S.preview = n.preview; S.ran = n.ran; S.log = n.log; S.tab = n.tab; S.colunas = n.colunas; S.modo = n.modo;
+  CB.fech(n.fech); CB.fecharPop(); XL.a = XL.f = null; XL.scroll = null;
+}
+const abaProc = i => (i === S.ai ? S.atual : S.abas[i].snap.atual);
+const abaSuja = i => (i === S.ai ? S.dirty : S.abas[i].snap.dirty);
+const abaOcupado = () => { if (S.busy) { toast('Aguarde o término da leitura/execução para trocar de aba.', 'err'); return true; } return false; };
+function renderAbas() {
+  const el = $('#abas'); if (!el) return;
+  el.innerHTML = S.abas.map((a, i) => `<div class="aba ${i === S.ai ? 'on' : ''}" data-act="abair" data-i="${i}" title="${esc(abaProc(i).nome)}">${abaSuja(i) ? '<i class="ad" title="Alterações não salvas"></i>' : ''}<span class="t">${esc(abaProc(i).nome || 'Sem nome')}</span><button type="button" class="ax" data-act="abafechar" data-i="${i}" title="Fechar aba">${ic('x', 12)}</button></div>`).join('')
+    + `<button type="button" class="aba-mais" data-act="novo" title="Novo processo (nova aba)">${ic('plus', 15)}</button>`;
+}
+function abaTrocar(i) {
+  if (i === S.ai) return go('gerenciador');
+  if (abaOcupado()) return;
+  S.abas[S.ai].snap = guardarAba(); S.ai = i; restaurarAba(S.abas[i].snap); S.abas[i].snap = null; go('gerenciador');
+}
+function abaNova(snap) {
+  if (abaOcupado()) return;
+  S.abas[S.ai].snap = guardarAba(); S.abas.push({ uid: novoUid(), snap: null }); S.ai = S.abas.length - 1; restaurarAba(snap || vazioAba()); go('gerenciador');
+}
+function abrirProc(id) {
+  const k = S.abas.findIndex((_, j) => abaProc(j).id === id);
+  if (k >= 0) return abaTrocar(k);
+  const orig = S.processos.find(p => p.id === id); if (!orig) return;
+  const sn = { ...vazioAba(), atual: structuredClone(orig) };
+  if (!S.atual.id && !S.dirty && !S.preview) { restaurarAba(sn); go('gerenciador'); }   // aba nova e intocada: reaproveita
+  else abaNova(sn);
+}
+async function abaFechar(i, forcar) {
+  if (i === S.ai && abaOcupado()) return;
+  if (abaSuja(i) && !forcar && !await confirmar(`Fechar “${abaProc(i).nome}” sem salvar as alterações?`, 'Fechar')) return;
+  if (S.abas.length === 1) restaurarAba(vazioAba());
+  else {
+    const ativa = i === S.ai; S.abas.splice(i, 1);
+    if (ativa) { S.ai = Math.min(i, S.abas.length - 1); restaurarAba(S.abas[S.ai].snap); S.abas[S.ai].snap = null; }
+    else if (i < S.ai) S.ai--;
+  }
+  if (S.page === 'gerenciador') go('gerenciador'); else renderAbas();
+}
+document.addEventListener('auxclick', e => { if (e.button === 1) { const a = e.target.closest('.aba'); if (a) { e.preventDefault(); abaFechar(+a.dataset.i); } } });
+
+/* ---------------------------------------------------------------- menu lateral: recolher para só ícones (lembra a escolha; Ctrl+B) */
+Object.assign(IC, { painelEsq: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>' });
+const CHAVE_LAT = 'da.lateral';
+function aplicarLateral(rec, gravar = true) {
+  S.latRec = rec; document.querySelector('.app')?.classList.toggle('lateral-recolhida', rec);
+  const b = $('#latAlt'); if (b) { b.title = `${rec ? 'Expandir' : 'Recolher'} menu (Ctrl+B)`; b.setAttribute('aria-expanded', String(!rec)); }
+  if (gravar) { try { localStorage.setItem(CHAVE_LAT, rec ? 'recolhida' : 'expandida'); } catch (e) { } }
+}
+try { S.latRec = localStorage.getItem(CHAVE_LAT) === 'recolhida'; } catch (e) { S.latRec = false; }
+aplicarLateral(S.latRec, false);
+A.latalt = () => aplicarLateral(!S.latRec);
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'b' || M) return;
+  e.preventDefault(); A.latalt();
+});
+
+/* ---------------------------------------------------------------- cubo dinâmico (js/cubo.js) */
+const CB = CuboDinamico({ S, A, XL, $, esc, ic, IC, xlNum, toast, dirty, renderLeft, renderRight, renderRibbon, openModal, copiarTexto, rbB, rbG, rbC, rbM, SEL, blankSheet });
 
 /* ---------------------------------------------------------------- start */
 (async () => {
