@@ -58,3 +58,8 @@
 .cq-map .cq-f i{width:12px;height:12px;border-radius:50%;border:2px solid var(--pri);flex:none}
 .cq-map .cq-f.on i{background:var(--pri)}
 .cq-d{cursor:default}
+.cq-topo{display:flex;justify-content:flex-end;flex:none}
+.cq-q.recolhida{grid-template-columns:60px minmax(0,1fr)}
+.cq-q.recolhida .cq-side{padding:14px 8px;align-items:center;overflow:hidden}
+.cq-q.recolhida .cq-side>input,.cq-q.recolhida .cq-lista,.cq-q.recolhida .conn .t,.cq-q.recolhida .conn .btn,.cq-q.recolhida .empty-pick{display:none}
+.cq-q.recolhida .conn{padding:0;border:0;background:none;justify-content:center}

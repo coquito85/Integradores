@@ -7,6 +7,8 @@ const OPS = [['=', '='], ['<>', '≠'], ['>', '>'], ['>=', '≥'], ['<', '<'], [
 const JOINS = [['inner', 'INNER'], ['left', 'LEFT'], ['right', 'RIGHT'], ['full', 'FULL']];
 const V = { passo: 'consulta', aba: 'campos', busca: '', tabO: {}, tabD: {}, sql: '', res: null, carregando: false };
 let arrasto = null;
+const CHAVE_LATERAL = 'cq.lateral';
+try { V.recolhida = localStorage.getItem(CHAVE_LATERAL) === '1'; } catch { }
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 const full = t => (t.esquema ? t.esquema + '.' : '') + t.nome;
@@ -127,8 +129,9 @@ function telaConsulta() {
       <header>${banco() ? `<input type="checkbox" data-q="todos" data-t="${t.id}" ${marcados === t.cols.length ? 'checked' : ''}>` : ''}<b>${esc(full(t))}</b><small>${esc(t.alias)}</small><button class="ibtn" data-q="deltab" data-t="${t.id}">${ic('x', 13)}</button></header>
       ${t.cols.map(c => `<div class="cq-f" data-port="q" data-t="${t.id}" data-c="${esc(c.nome)}" title="${esc(c.nativo || c.tipo)}">${banco() ? `<input type="checkbox" data-q="campo" data-t="${t.id}" data-c="${esc(c.nome)}" ${q.campos.some(x => x.t === t.id && x.c === c.nome) ? 'checked' : ''}>` : ''}<span>${esc(c.nome)}</span>${tipo(c.tipo)}</div>`).join('')}</div>`;
   }).join('');
-  return `<div class="cq-q">
-    <aside class="cq-side">${caixaCon(oc(), 'origem')}
+  const dica = V.recolhida ? 'Expandir painel de tabelas' : 'Recolher painel de tabelas';
+  return `<div class="cq-q ${V.recolhida ? 'recolhida' : ''}">
+    <aside class="cq-side"><div class="cq-topo"><button type="button" class="lat-alt" data-q="lateral" aria-expanded="${!V.recolhida}" title="${dica}">${ic('painelEsq', 19)}</button></div>${caixaCon(oc(), 'origem')}
       <input data-q="busca" placeholder="Filtrar tabelas…" value="${esc(V.busca)}">
       <div class="cq-lista">${itens || `<p class="hint">${oc() ? 'Nenhuma tabela.' : 'Escolha a conexão de origem.'}</p>`}</div></aside>
     <section class="cq-main">
@@ -243,6 +246,11 @@ async function atualizarAba() {
 }
 
 const acoes = {
+  lateral: () => {
+    V.recolhida = !V.recolhida;
+    try { localStorage.setItem(CHAVE_LATERAL, V.recolhida ? '1' : '0'); } catch { }
+    render();
+  },
   passo: b => { V.passo = b.dataset.v; render(); },
   aba: b => { V.aba = b.dataset.v; render(); atualizarAba(); },
   executar: () => {
