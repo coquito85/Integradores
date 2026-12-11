@@ -1,5 +1,4 @@
-using GenerateJS.Gerenciador;
-
+ 
 namespace GenerateJS
 {
     internal static class Program
@@ -15,7 +14,7 @@ namespace GenerateJS
             ApplicationConfiguration.Initialize();
             Application.ThreadException += (_, e) =>
                 MessageBox.Show(e.Exception.Message, "GeneratorJS", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            Application.Run(new frmTelaGeneratorJS());
+            Application.Run(new Gerenciador.frmTelaGeneratorJS());
         }
     }
 }

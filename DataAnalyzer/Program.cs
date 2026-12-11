@@ -1,11 +1,15 @@
-namespace DataAnalyzer;
-
-internal static class Program
+ 
+namespace DataAnalyzer
 {
-    [STAThread]
-    static void Main()
+    internal static class Program
     {
-        ApplicationConfiguration.Initialize();
-        Application.Run(new frmTelaDataAnalyzer());
+        [STAThread]
+        static void Main()
+        {
+            ApplicationConfiguration.Initialize();
+            Application.Run(new Gerenciador.frmTelaDataAnalyzer());
+        }
     }
+
 }
+

@@ -52,7 +52,7 @@ namespace DataAnalyzer.Gerenciador
 
         private async void frmTelaDataAnalyzer_Load(object sender, EventArgs e)
         {
-            base.OnLoad(e);
+          
             try { await IniciarAsync(); }
             catch (WebView2RuntimeNotFoundException)
             {

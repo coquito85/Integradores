@@ -29,7 +29,7 @@ namespace ExecutorService.Controller
         public static string PastaWebView => Path.Combine(AppPaths.GeneratorJs, "WebView2");
 
         private readonly IDialogosGenerator _ui;
-        private readonly ClienteStore _cartorio;
+        private readonly ClienteStore _cliente;
         private readonly LayoutCatalog _layouts;
         private readonly ProfileStore _profiles;
         private readonly GeneratorEngine _engine;
@@ -44,8 +44,8 @@ namespace ExecutorService.Controller
         {
             _ui = dialogos;
             Directory.CreateDirectory(AppPaths.GeneratorJs);
-            _cartorio = new ClienteStore(AppPaths.GeneratorJs);
-            _layouts = new LayoutCatalog(_cartorio);
+            _cliente = new ClienteStore(AppPaths.GeneratorJs);
+            _layouts = new LayoutCatalog(_cliente);
             _profiles = new ProfileStore(AppPaths.GeneratorJs);
             _engine = new GeneratorEngine(_layouts, _profiles);
             _historico = new HistoricoStore(AppPaths.GeneratorJs);
@@ -90,7 +90,7 @@ namespace ExecutorService.Controller
         // ================================================================== comandos
         private async Task<object?> DespacharAsync(string cmd, ArgsTela a)
         {
-            if (!LivreSemLicenca(cmd) && !_cartorio.Status.Valid)
+            if (!LivreSemLicenca(cmd) && !_cliente.Status.Valid)
                 throw new GeneratorException("Aplicativo bloqueado: importe a licenca do cliente (.lic) para continuar.");
 
             switch (cmd)
@@ -222,14 +222,14 @@ namespace ExecutorService.Controller
 
                 case "license.get":
                     {
-                        var st = _cartorio.Status;
+                        var st = _cliente.Status;
                         _licencas.Registrar(st);
                         return GeneratorJsDtos.Licenca(st);
                     }
 
                 case "license.history":
                     {
-                        var st = _cartorio.Status;
+                        var st = _cliente.Status;
                         _licencas.Registrar(st);
                         return _licencas.Listar(st);
                     }
@@ -275,7 +275,7 @@ namespace ExecutorService.Controller
                     {
                         var arquivo = _ui.EscolherArquivo("Importar licenca do cliente", "Licenca (*.lic)|*.lic|Todos os arquivos (*.*)|*.*", null);
                         if (arquivo is null) return null;
-                        var importada = _cartorio.Import(arquivo, LerPerfil().ClienteId);   // confere o identificador
+                        var importada = _cliente.Import(arquivo, LerPerfil().ClienteId);   // confere o identificador
                         _licencas.Registrar(importada);
                         return GeneratorJsDtos.Licenca(importada);
                     }
