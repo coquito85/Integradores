@@ -6,22 +6,24 @@ namespace DataAnalyzer.Services;
 /// <summary>Ponte JS &lt;-&gt; C#: só transporta mensagens. A regra está no <see cref="DataAnalyzerController"/>.</summary>
 public sealed class WebBridge
 {
-    private readonly CoreWebView2 _wv;
-    private readonly SynchronizationContext? _ui;
-    private readonly DataAnalyzerController _controller = new(new HostDataAnalyzer());
+    private readonly CoreWebView2 _core;
+    private readonly Form _ui;
+    private readonly DataAnalyzerController _controller;
 
-    public WebBridge(CoreWebView2 wv)
+    public WebBridge(CoreWebView2 core, Form ui, DataAnalyzerController controller)
     {
-        _wv = wv;
-        _ui = SynchronizationContext.Current;
-        _controller.Mensagem += Enviar;
+        _core = core;
+        _ui = ui;
+        _controller = controller;
+        _controller.Mensagem += Enviar;   // progresso vem de thread de trabalho
     }
 
-    public async Task ReceberAsync(string json) => Enviar(await _controller.ProcessarAsync(json));
+    public async Task HandleAsync(string message) => Enviar(await _controller.ProcessarAsync(message));
 
     private void Enviar(string json)
     {
-        if (_ui is not null) _ui.Post(_ => _wv.PostWebMessageAsJson(json), null);
-        else _wv.PostWebMessageAsJson(json);
+        if (_ui.IsDisposed) return;       // janela fechada com execução em andamento
+        if (_ui.InvokeRequired) _ui.BeginInvoke(new Action(() => Enviar(json)));
+        else _core.PostWebMessageAsJson(json);
     }
 }

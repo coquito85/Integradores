@@ -13,6 +13,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- DPAPI e OleDb sao so Windows (mesma decisao do ReferenciaFactory) -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <Platforms>AnyCPU;x86</Platforms>
   </PropertyGroup>
 
   <ItemGroup>

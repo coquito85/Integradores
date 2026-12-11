@@ -8,23 +8,26 @@ internal sealed class HostDataAnalyzer : IHostDataAnalyzer
 {
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
     private readonly ContaService _conta = new();
+    private readonly IWin32Window _dono;
+
+    public HostDataAnalyzer(IWin32Window dono) => _dono = dono;
 
     public string? EscolherArquivo(string filtro)
     {
         using var d = new OpenFileDialog { Filter = filtro, CheckFileExists = true };
-        return d.ShowDialog() == DialogResult.OK ? d.FileName : null;
+        return d.ShowDialog(_dono) == DialogResult.OK ? d.FileName : null;
     }
 
     public string? SalvarArquivo(string filtro)
     {
         using var d = new SaveFileDialog { Filter = filtro, OverwritePrompt = false };
-        return d.ShowDialog() == DialogResult.OK ? d.FileName : null;
+        return d.ShowDialog(_dono) == DialogResult.OK ? d.FileName : null;
     }
 
     public string? EscolherPasta()
     {
         using var d = new FolderBrowserDialog();
-        return d.ShowDialog() == DialogResult.OK ? d.SelectedPath : null;
+        return d.ShowDialog(_dono) == DialogResult.OK ? d.SelectedPath : null;
     }
 
     public JsonNode? ObterConta() => JsonSerializer.SerializeToNode(_conta.Obter(), _json);

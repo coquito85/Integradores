@@ -9,13 +9,13 @@ namespace GenerateJS.Classes
     /// <see cref="GeneratorJsController"/> (projeto ExecutorService).
     ///   JS -> C#: { id, cmd, args }      C# -> JS: { id, ok, data | error }  ou  { event, data }
     /// </summary>
-    internal sealed class Bridge
+    internal sealed class WebBridge
     {
         private readonly CoreWebView2 _core;
         private readonly frmTelaGeneratorJS _ui;
         private readonly GeneratorJsController _controller;
 
-        public Bridge(CoreWebView2 core, frmTelaGeneratorJS ui, GeneratorJsController controller)
+        public WebBridge(CoreWebView2 core, frmTelaGeneratorJS ui, GeneratorJsController controller)
         {
             _core = core;
             _ui = ui;
