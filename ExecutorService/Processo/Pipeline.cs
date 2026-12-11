@@ -7,7 +7,7 @@ namespace ExecutorService.Processo;
 public sealed class ResultadoPipeline
 {
     public List<string> Colunas { get; init; } = new();
-    public List<string?[]> Original { get; init; } = new();   // mesma ordem/tamanho de Corrigido
+    public List<string?[]> Original { get; init; } = new();
     public List<string?[]> Corrigido { get; init; } = new();
     public int Lidas { get; set; }
     public int Removidas { get; set; }
@@ -36,7 +36,6 @@ public sealed class ResultadoPipeline
     }
 }
 
-/// <summary>Aplica as correções (em ordem) e monta o cubo de informações.</summary>
 public static class Pipeline
 {
     public static ResultadoPipeline Executar(Tabela t, JsonObject processo)
@@ -48,7 +47,6 @@ public static class Pipeline
         for (int i = 0; i < t.Colunas.Count; i++) idx.TryAdd(t.Colunas[i], i);
         var regras = (processo["correcoes"] as JsonArray)?.OfType<JsonObject>().Where(r => r["ativa"]?.ToString() != "false").ToList() ?? new();
 
-        // 1) correções célula a célula (alvos resolvidos uma única vez por regra)
         var plano = regras.Where(r => r["regra"]?.ToString() != "dedupe")
             .Select(r => (tipo: r["regra"]?.ToString() ?? "",
                           alvos: Alvos(r["coluna"]?.ToString(), idx, res, t.Colunas.Count).ToArray(),
@@ -65,7 +63,6 @@ public static class Pipeline
             res.Corrigido.Add(linha);
         }
 
-        // 2) remoção de duplicados (regra "dedupe": colunas-chave separadas por vírgula; "*" = linha inteira)
         foreach (var r in regras.Where(x => x["regra"]?.ToString() == "dedupe"))
         {
             var chaves = Alvos(r["coluna"]?.ToString(), idx, res, t.Colunas.Count).ToArray();
@@ -86,14 +83,12 @@ public static class Pipeline
             for (int c = 0; c < res.Colunas.Count; c++)
                 if (res.Corrigido[i][c] != res.Original[i][c]) res.Alteracoes++;
 
-        // 3) cubo
         if (processo["cubo"] is JsonObject cubo && cubo["ativo"]?.ToString().Equals("true", StringComparison.OrdinalIgnoreCase) == true)
             MontarCubo(res, cubo, idx);
 
         return res;
     }
 
-    // ------------------------------------------------------------------ correções
     private static IEnumerable<int> Alvos(string? colunas, Dictionary<string, int> idx, ResultadoPipeline res, int total)
     {
         if (string.IsNullOrWhiteSpace(colunas) || colunas.Trim() == "*") return Enumerable.Range(0, total);
@@ -125,7 +120,6 @@ public static class Pipeline
             case "digits":
                 return v is null ? null : new string(v.Where(char.IsDigit).ToArray());
             case "numberbr":
-                // "1.234,56" -> "1234.56"  (formato invariável, pronto para gravar)
                 if (v is null) return null;
                 var s = v.Trim().Replace("R$", "").Replace(" ", "");
                 return decimal.TryParse(s, NumberStyles.Number, new CultureInfo("pt-BR"), out var d)
@@ -139,7 +133,6 @@ public static class Pipeline
         }
     }
 
-    // ------------------------------------------------------------------ cubo
     private static void MontarCubo(ResultadoPipeline res, JsonObject cubo, Dictionary<string, int> idx)
     {
         var dims = (cubo["dimensoes"] as JsonArray)?.Select(x => x?.ToString() ?? "").Where(x => x.Length > 0).ToList() ?? new();

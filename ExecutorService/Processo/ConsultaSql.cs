@@ -54,12 +54,14 @@ public static class ConsultaSql
         var select = new List<string>();
         var grupo = new List<string>();
         var ordem = new List<string>();
+        var nomes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var c in campos)
         {
             var expr = Col(S(c, "t"), S(c, "c"));
             var agg = S(c, "agg");
             var final = Agg(agg, expr);
             var nome = S(c, "alias").Length > 0 ? S(c, "alias") : S(c, "c");
+            if (!nomes.Add(nome)) throw new InvalidOperationException($"Há dois campos com o nome '{nome}'. Altere o apelido de um deles.");
             select.Add($"{final} AS {Q(nome)}");
             if (agrupa && (agg.Length == 0 || agg == "agrupar")) grupo.Add(expr);
             if (S(c, "ordem") is "asc" or "desc") ordem.Add($"{final} {S(c, "ordem").ToUpperInvariant()}");

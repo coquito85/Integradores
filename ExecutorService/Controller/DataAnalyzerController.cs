@@ -12,16 +12,6 @@ using ReferenciaStandard.Repository;
 
 namespace ExecutorService.Controller
 {
-    /// <summary>
-    /// Ponto único do DataAnalyzer. A tela (projeto DataAnalyzer) só hospeda o WebView2, abre as janelas
-    /// nativas (<see cref="IDialogosGenerator"/>) e repassa as mensagens para <see cref="ProcessarAsync"/>:
-    /// toda a regra passa por aqui (conexões, processos, licença, perfil, execução, histórico, arquivos).
-    /// A tela nunca acessa banco, layout, licença ou disco diretamente.
-    ///
-    ///   tela -> C#:  { id, cmd, args }
-    ///   C# -> tela:  { id, ok, data | error }        (resposta de ProcessarAsync)
-    ///                { event, data }                  (evento <see cref="Mensagem"/>: "run.progress")
-    /// </summary>
     public sealed class DataAnalyzerController
     {
         public static readonly string RaizDataAnalyzer = AppPaths.RaizDataAnalyzer;
@@ -35,8 +25,14 @@ namespace ExecutorService.Controller
         private readonly LicencasHistorico _licencas;
         private CancellationTokenSource? _cts;
 
-        /// <summary>Mensagem pronta (JSON) para a tela. Pode vir de thread de trabalho: quem assina sincroniza com a UI.</summary>
         public event Action<string>? Mensagem;
+
+        // Logs: o controller só dispara os eventos; quem grava em arquivo é o aplicativo (ArquivoLogExecucao).
+        public event Action<string>? Log;
+        public event Action<string>? Diagnostico;
+        public event Action<string>? ExecucaoIniciada;
+        public event Action? ExecucaoEncerrada;
+        public Func<string?>? ArquivoLogAtual { get; set; }
 
         public bool EmExecucao { get; private set; }
 
@@ -46,34 +42,38 @@ namespace ExecutorService.Controller
             Directory.CreateDirectory(AppPaths.GeneratorJs);
             _cliente = new ClienteStore(AppPaths.GeneratorJs);
             _licencas = new LicencasHistorico(AppPaths.GeneratorJs);
+            DestinationWriter.Log = m => Log?.Invoke(m);   // detalhe da linha/coluna que o banco recusou
         }
 
-        // ================================================================== mensagens
-        /// <summary>Recebe a mensagem da tela, executa o comando e devolve a resposta (JSON) para a tela.</summary>
         public async Task<string> ProcessarAsync(string mensagemJson)
         {
             int id = 0;
+            string cmd = "?";
             try
             {
-                var comando = JsonHelper.LerComandoTela(mensagemJson);   // { id, cmd, args }
+                var comando = JsonHelper.LerComandoTela(mensagemJson);
                 id = comando.Id;
+                cmd = comando.Cmd;
 
                 var data = await DespacharAsync(comando.Cmd, comando.Args);
-                // SerializarTela usa Newtonsoft, que não entende JsonNode (loop em "Parent"): envia o JSON já pronto.
                 if (data is JsonNode no) data = new JRaw(no.ToJsonString());
                 return JsonHelper.SerializarTela(new { id, ok = true, data });
             }
-            catch (GeneratorException ex) { return Erro(id, ex.Message); }
             catch (OperationCanceledException) { return Erro(id, "Operação cancelada."); }
-            // Erros de validação do pipeline: a mensagem já é própria para o usuário.
-            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FileNotFoundException)
+            catch (GeneratorException ex) { return Erro(id, ex.Message, cmd, ex); }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FileNotFoundException or NotSupportedException)
             {
-                return Erro(id, ex.Message);
+                return Erro(id, ex.Message, cmd, ex);
             }
-            catch (Exception ex) { return Erro(id, "Erro inesperado: " + ex.Message); }
+            catch (Exception ex) { return Erro(id, "Erro inesperado: " + ex.Message, cmd, ex); }
         }
 
-        private static string Erro(int id, string mensagem) => JsonHelper.SerializarTela(new { id, ok = false, error = mensagem });
+        private string Erro(int id, string mensagem, string cmd = "", Exception? ex = null)
+        {
+            // a tela recebe só a mensagem; o stack trace completo vai para o diagnóstico
+            if (ex is not null) Diagnostico?.Invoke($"Comando '{cmd}': {ex}");
+            return JsonHelper.SerializarTela(new { id, ok = false, error = mensagem });
+        }
 
         private void Emitir(string nome, object data) =>
             Mensagem?.Invoke(JsonHelper.SerializarTela(new { @event = nome, data }));
@@ -81,19 +81,17 @@ namespace ExecutorService.Controller
         private static bool LivreSemLicenca(string cmd) =>
             cmd is "app.info" or "license.get" or "license.import" or "license.request" or "license.saveRequest"
                 or "license.history" or "profile.get" or "profile.save"
-                or "processos.list" or "conexoes.list" or "janela.cores";   // a tela carrega antes de mostrar o bloqueio
+                or "processos.list" or "conexoes.list" or "janela.cores";
 
         private static string VersaoApp() =>
             (Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()).GetName().Version?.ToString(3) ?? "";
 
-        // Os argumentos são lidos com System.Text.Json: o Newtonsoft não monta JsonObject.
         private static JsonObject Objeto(ArgsTela a) =>
             JsonNode.Parse(a.Raiz.ToString()!) as JsonObject ?? throw new GeneratorException("Dados inválidos enviados pela tela.");
 
         private static JsonObject Processo(ArgsTela a) =>
             Objeto(a)["processo"] as JsonObject ?? throw new GeneratorException("Processo não informado.");
 
-        // ================================================================== comandos
         private async Task<object?> DespacharAsync(string cmd, ArgsTela a)
         {
             if (!LivreSemLicenca(cmd) && !_cliente.Status.Valid)
@@ -110,16 +108,15 @@ namespace ExecutorService.Controller
                         mock = false,
                         arquitetura = Environment.Is64BitProcess ? "x64" : "x86",
                         sistema64 = Environment.Is64BitOperatingSystem,
+                        providersDesativados = ProvidersDesativados.ToArray(),
                     };
 
-                // ---- processos
                 case "processos.list": return ListarProcessos();
                 case "processos.save": return _processos.Salvar(Objeto(a));
                 case "processos.delete":
                     _processos.Remover(JsonHelper.ArgTexto(a, "id"));
                     return null;
 
-                // ---- conexões
                 case "conexoes.list": return ListarConexoes();
                 case "conexoes.save": return Publica(_conexoes.Salvar(PrepararConexao(Objeto(a))));
                 case "conexoes.delete":
@@ -131,7 +128,6 @@ namespace ExecutorService.Controller
                     return await ListarColunasAsync(JsonHelper.ArgTexto(a, "conexaoId"), JsonHelper.ArgTexto(a, "esquema"), JsonHelper.ArgTexto(a, "nome"));
                 case "consulta.sql": return MontarSql(Processo(a));
 
-                // ---- janelas nativas
                 case "janela.cores":
                     {
                         var hex = JsonHelper.ArgTexto(a, "fundo", "#000000").TrimStart('#');
@@ -144,7 +140,6 @@ namespace ExecutorService.Controller
                     return _ui.SalvarArquivo("Salvar como", JsonHelper.ArgTexto(a, "filtro", "Todos os arquivos|*.*"), "");
                 case "dialog.pasta": return _ui.EscolherPasta("Selecionar pasta", null);
 
-                // ---- perfil do cliente
                 case "profile.get":
                     return GeneratorJsDtos.Perfil(LerPerfil());
 
@@ -152,7 +147,7 @@ namespace ExecutorService.Controller
                     {
                         var p = new PerfilUsuario
                         {
-                            ClienteId = LerPerfil().ClienteId ?? "",   // preserva o identificador do cliente
+                            ClienteId = LerPerfil().ClienteId ?? "",
                             Nome = JsonHelper.ArgTexto(a, "nome").Trim(),
                             Cns_cnpj = JsonHelper.ArgTexto(a, "cns").Trim(),
                             Responsavel = JsonHelper.ArgTexto(a, "responsavel").Trim(),
@@ -165,7 +160,6 @@ namespace ExecutorService.Controller
                         return GeneratorJsDtos.Perfil(p);
                     }
 
-                // ---- licença
                 case "license.get":
                     {
                         var st = _cliente.Status;
@@ -185,7 +179,6 @@ namespace ExecutorService.Controller
                 case "license.saveRequest":
                     return await SalvarSolicitacaoAsync(JsonHelper.ArgTexto(a, "name", "solicitacao-licenca.req"), JsonHelper.ArgTexto(a, "content"));
 
-                // ---- execução
                 case "run.preview": return await PreviaAsync(Processo(a), 200);
                 case "cubo.dados":
                     {
@@ -197,7 +190,6 @@ namespace ExecutorService.Controller
                     Cancelar();
                     return null;
 
-                // ---- histórico
                 case "historico.list": return ListarHistorico();
                 case "historico.clear":
                     _historicoProcessos.Limpar();
@@ -208,7 +200,6 @@ namespace ExecutorService.Controller
             }
         }
 
-        // ================================================================== perfil do cliente
         private static string CaminhoPerfil() => Path.Combine(AppPaths.GeneratorJs, "perfil.json");
 
         private static PerfilUsuario LerPerfil() => JsonHelper.LerArquivo(CaminhoPerfil(), new PerfilUsuario());
@@ -219,8 +210,6 @@ namespace ExecutorService.Controller
                 throw new GeneratorException("Nao foi possivel salvar o perfil: " + erro);
         }
 
-        // ================================================================== licença
-        // Identificador único do cadastro (64 bits aleatórios), ex.: CLI-7F3A-91C2-B8D4-0E55
         private static string NovoClienteId()
         {
             var hex = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
@@ -231,14 +220,13 @@ namespace ExecutorService.Controller
         {
             var arquivo = _ui.EscolherArquivo("Importar licenca do cliente", "Licenca (*.lic)|*.lic|Todos os arquivos (*.*)|*.*", null);
             if (arquivo is null) return null;
-            var importada = _cliente.Import(arquivo, LerPerfil().ClienteId);   // confere o identificador
+            var importada = _cliente.Import(arquivo, LerPerfil().ClienteId);
             _licencas.Registrar(importada);
             return GeneratorJsDtos.Licenca(importada);
         }
 
         private object SolicitarLicenca(string? nome, string? cns, string? responsavel, string? email)
         {
-            // O identificador do cliente nasce na primeira solicitação e nunca mais muda.
             var perfil = LerPerfil();
             if (string.IsNullOrWhiteSpace(perfil.ClienteId))
             {
@@ -271,14 +259,11 @@ namespace ExecutorService.Controller
             return destino;
         }
 
-        // ================================================================== Access (thread STA)
-        // Mesma regra do GeneratorJsController: Access só em processo de 32 bits.
         private static readonly HashSet<string> ProvidersDesativados =
             Environment.Is64BitProcess
                 ? new(StringComparer.OrdinalIgnoreCase) { "access" }
                 : new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Para a ponte/tela desabilitar o provedor na lista.</summary>
         public static bool ProviderDisponivel(string chave) => !ProvidersDesativados.Contains(chave);
 
         private static bool UsaAccess(JsonObject? c) =>
@@ -291,7 +276,6 @@ namespace ExecutorService.Controller
                 throw new GeneratorException("O Access só está disponível na versão x86 (32 bits) do aplicativo.");
         }
 
-        // O Access fica sempre na mesma thread STA (uma própria, para a janela não travar).
         private static readonly Lazy<BlockingCollection<Action>> FilaAccess = new(() =>
         {
             var fila = new BlockingCollection<Action>();
@@ -322,7 +306,6 @@ namespace ExecutorService.Controller
             return tcs.Task;
         }
 
-        // ================================================================== processos, conexões e histórico
         private JsonArray ListarProcessos() => Lista(_processos.Todos());
         private JsonArray ListarConexoes() => Lista(_conexoes.Todos().Select(Publica));
         private JsonArray ListarHistorico() => Lista(_historicoProcessos.Todos().AsEnumerable().Reverse().Take(200));
@@ -342,7 +325,14 @@ namespace ExecutorService.Controller
             if (tipo == "db")
             {
                 using var db = SourceReader.Abrir(c);
-                return $"Conectado · {db.Provider.DisplayName} {db.Connection.ServerVersion}";
+                var tabelas = db.ListTablesAsync().GetAwaiter().GetResult().Count;
+                var fonte = db.Connection.DataSource;
+                if (File.Exists(fonte))
+                {
+                    var info = new FileInfo(fonte);
+                    fonte = $"{info.FullName} ({info.Length / 1048576.0:N1} MB, alterado em {info.LastWriteTime:dd/MM/yyyy HH:mm})";
+                }
+                return $"Conectado · {db.Provider.DisplayName} {db.Connection.ServerVersion} · {tabelas} tabela(s) em {fonte}";
             }
 
             var arq = SourceReader.S(c, "arquivo");
@@ -357,7 +347,6 @@ namespace ExecutorService.Controller
             return $"Arquivo ok · {t.Colunas.Count} colunas detectadas";
         }
 
-        /// <summary>Senha nova é protegida; em branco, reaproveita a da conexão já salva.</summary>
         private JsonObject PrepararConexao(JsonObject c)
         {
             var antiga = _conexoes.Obter(JsonHelper.ObterId(c));
@@ -368,7 +357,6 @@ namespace ExecutorService.Controller
             return c;
         }
 
-        /// <summary>Versão da conexão que pode ir para a tela (sem a senha).</summary>
         private static JsonObject Publica(JsonObject c)
         {
             var o = JsonHelper.Clonar(c)!;
@@ -401,11 +389,9 @@ namespace ExecutorService.Controller
             return ConsultaSql.Montar(consulta, SourceReader.S(con, "provider"));
         }
 
-        // ================================================================== execução
         private Task<JsonObject> PreviaAsync(JsonObject processo, int limite)
             => Rodar(OrigemAccess(processo), () => Processar(processo, limite).ParaJson(limite));
 
-        /// <summary>Pública para a tela poder interromper a execução ao fechar a janela.</summary>
         public void Cancelar() => _cts?.Cancel();
 
         private async Task<JsonObject> ExecutarAsync(JsonObject processo)
@@ -417,11 +403,14 @@ namespace ExecutorService.Controller
             var ct = _cts.Token;
 
             var inicio = DateTime.Now;
+            ExecucaoIniciada?.Invoke(JsonHelper.ObterTexto(processo, "nome") ?? "");
+            Log?.Invoke($"[INFO ] Execução iniciada · processo '{JsonHelper.ObterTexto(processo, "nome")}' · app {VersaoApp()} · {(Environment.Is64BitProcess ? "x64" : "x86")}");
             var hist = new JsonObject
             {
                 ["processoId"] = JsonHelper.ObterId(processo),
                 ["nome"] = JsonHelper.ObterTexto(processo, "nome"),
                 ["inicio"] = inicio.ToString("s"),
+                ["log"] = ArquivoLogAtual?.Invoke(),
             };
 
             try
@@ -442,13 +431,22 @@ namespace ExecutorService.Controller
                 Notificar(100, "Concluído.", "ok");
                 return res.ParaJson(200);
             }
-            catch (OperationCanceledException) { hist["status"] = "cancelado"; hist["mensagem"] = "Cancelado pelo usuário."; throw; }
-            catch (Exception ex) { hist["status"] = "erro"; hist["mensagem"] = ex.Message; throw; }
+            catch (OperationCanceledException) { hist["status"] = "cancelado"; hist["mensagem"] = "Cancelado pelo usuário."; Log?.Invoke("[AVISO] Cancelado pelo usuário."); throw; }
+            catch (Exception ex)
+            {
+                hist["status"] = "erro"; hist["mensagem"] = ex.Message;
+                Log?.Invoke("[ERRO ] " + ex.Message);
+                Log?.Invoke("[ERRO ] " + ex);                       // tipo, inner exceptions e stack trace
+                Diagnostico?.Invoke($"Erro na execução '{JsonHelper.ObterTexto(processo, "nome")}': {ex}");
+                throw;
+            }
             finally
             {
+                Log?.Invoke($"[INFO ] Execução encerrada · {hist["status"]} · {(DateTime.Now - inicio).TotalSeconds:N1} s");
+                try { ExecucaoEncerrada?.Invoke(); } catch { }
                 hist["fim"] = DateTime.Now.ToString("s");
                 hist["duracaoMs"] = (long)(DateTime.Now - inicio).TotalMilliseconds;
-                try { _historicoProcessos.Salvar(hist); } catch { /* histórico é opcional */ }
+                try { _historicoProcessos.Salvar(hist); } catch { }
                 EmExecucao = false;
             }
         }
@@ -467,6 +465,7 @@ namespace ExecutorService.Controller
             var objeto = SourceReader.S(con, "tipo") == "db" && ConsultaSql.Definida(proc)
                 ? ConsultaSql.Montar((JsonObject)proc["consulta"]!, SourceReader.S(con, "provider"))
                 : JsonHelper.ObterTexto(proc, "origem", "objeto") ?? "";
+            Log?.Invoke($"[INFO ] Origem: conexão '{SourceReader.S(con, "nome")}' ({SourceReader.S(con, "provider")}) · objeto/SQL: {objeto}");
             var tabela = SourceReader.Ler(con, objeto, limite, ct);
             return Pipeline.Executar(tabela, proc);
         }
@@ -492,6 +491,7 @@ namespace ExecutorService.Controller
             bool dados = conteudo is "dados" or "ambos", cubo = conteudo is "cubo" or "ambos";
             if (cubo && !res.TemCubo) throw new GeneratorException("O destino pede o cubo, mas o cubo está desligado ou sem dimensões/medidas.");
 
+            Log?.Invoke($"[INFO ] Destino: conexão '{SourceReader.S(con, "nome")}' ({SourceReader.S(con, "provider")}) · objeto '{objeto}' · modo '{modo}' · chave '{chave}' · lote {lote}");
             int total = 0, feitas = 0;
             int alvo = (dados ? res.Corrigido.Count : 0) + (cubo ? res.LinhasCubo.Count : 0);
 
@@ -512,6 +512,8 @@ namespace ExecutorService.Controller
             if (dados)
             {
                 var (colunas, linhas) = Mapear(dest, res);
+                if (dest["mapa"] is JsonArray { Count: > 0 } && ReferenceEquals(colunas, res.Colunas))
+                    Notificar(80, "O mapeamento foi ignorado porque o destino mudou. Os campos serão casados pelo nome.", "aviso");
                 Grava("dados corrigidos", con, objeto, colunas, linhas);
             }
             if (cubo)
@@ -556,6 +558,9 @@ namespace ExecutorService.Controller
         }
 
         private void Notificar(int pct, string msg, string nivel = "info")
-            => Emitir("run.progress", new { pct, msg, nivel, hora = DateTime.Now.ToString("HH:mm:ss") });
+        {
+            Log?.Invoke($"[{nivel.ToUpperInvariant(),-5}] {msg}");
+            Emitir("run.progress", new { pct, msg, nivel, hora = DateTime.Now.ToString("HH:mm:ss") });
+        }
     }
 }

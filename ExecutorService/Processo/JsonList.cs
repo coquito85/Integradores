@@ -5,12 +5,6 @@ using System.Text.Json.Nodes;
 
 namespace ExecutorService.Processo;
 
-/// <summary>
-/// Gerenciador (ExecutorService) da lista de objetos JSON (cada um com "id") persistida em %AppData%.
-/// Cuida do cache em memória, do lock e das regras de salvar/remover; a leitura/gravação do arquivo
-/// e o tratamento do "id" ficam no <see cref="JsonHelper"/> (ReferenciaStandard.Helpers).
-/// Deliberadamente sem classes de modelo: a UI evolui sem exigir recompilar o contrato.
-/// </summary>
 public sealed class JsonList
 {
     private readonly string _path;

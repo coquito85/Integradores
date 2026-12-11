@@ -61,7 +61,7 @@
     };
     const destTxt = p => { const dc = conn(p.destino.conexaoId); return dc ? `${dc.nome}${p.destino.objeto && objDestino(dc) ? ' → ' + p.destino.objeto : ''}` : 'Nenhuma conexão'; };
     const sig = c => c.tipo === 'db' ? (PROV[c.provider]?.sig || 'DB') : c.tipo.toUpperCase();
-    const descCon = c => c.tipo === 'db' ? `${PROV[c.provider]?.nome || 'Banco'} · ${c.servidor || c.arquivo || (c.stringConexao ? 'string de conexão personalizada' : '')}` : `${c.tipo.toUpperCase()} · ${c.arquivo || ''}`;
+    const descCon = c => c.tipo === 'db' ? `${PROV[c.provider]?.nome || 'Banco'} · ${c.stringConexao ? 'string de conexão personalizada' : c.servidor || c.arquivo || ''}` : `${c.tipo.toUpperCase()} · ${c.arquivo || ''}`;
     const getP = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
     const setP = (o, p, v) => { const k = p.split('.'); const l = k.pop(); k.reduce((a, x) => a[x], o)[l] = v; };
     const fmtN = v => { const n = Number(v); return v !== '' && v != null && isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 4 }) : v; };
@@ -367,9 +367,9 @@
     async function viewHist() {
         S.historico = await call('historico.list');
         const cs = { concluido: 'ok', erro: 'err', cancelado: 'warn' };
-        $('#view').innerHTML = head('Histórico', 'Execuções anteriores.', S.historico.length ? `<button class="btn" data-act="limparh">${ic('trash')} Limpar</button>` : '') +
-            `<div class="body">${S.historico.length ? `<div class="panel"><div class="grid"><table><thead><tr><th>Início</th><th>Processo</th><th>Status</th><th>Lidas</th><th>Corrigidas</th><th>Duplicadas</th><th>Duração</th><th>Mensagem</th></tr></thead><tbody>${S.historico.map(h =>
-                `<tr><td>${esc(new Date(h.inicio).toLocaleString('pt-BR'))}</td><td>${esc(h.nome)}</td><td><span class="chip ${cs[h.status] || ''}">${esc(h.status)}</span></td><td class="num">${h.lidas ?? '-'}</td><td class="num">${h.alteracoes ?? '-'}</td><td class="num">${h.removidas ?? '-'}</td><td>${h.duracaoMs != null ? (h.duracaoMs / 1000).toFixed(1) + ' s' : ''}</td><td>${esc(h.mensagem || '')}</td></tr>`).join('')}</tbody></table></div></div>` : empty('history', 'Sem execuções', 'As execuções aparecem aqui.')}</div>`;
+        $('#view').innerHTML = head('Histórico', 'Execuções anteriores.', `<button class="btn" data-act="logabrir" data-alvo="ultimo">${ic('search')} Último log</button><button class="btn" data-act="logabrir" data-alvo="execucao">${ic('folder')} Logs de execução</button><button class="btn" data-act="logabrir" data-alvo="diagnostico">${ic('alert')} Diagnóstico</button>` + (S.historico.length ? `<button class="btn" data-act="limparh">${ic('trash')} Limpar</button>` : '')) +
+            `<div class="body">${S.historico.length ? `<div class="panel"><div class="grid"><table><thead><tr><th>Início</th><th>Processo</th><th>Status</th><th>Lidas</th><th>Corrigidas</th><th>Duplicadas</th><th>Duração</th><th>Mensagem</th><th>Log</th></tr></thead><tbody>${S.historico.map(h =>
+                `<tr><td>${esc(new Date(h.inicio).toLocaleString('pt-BR'))}</td><td>${esc(h.nome)}</td><td><span class="chip ${cs[h.status] || ''}">${esc(h.status)}</span></td><td class="num">${h.lidas ?? '-'}</td><td class="num">${h.alteracoes ?? '-'}</td><td class="num">${h.removidas ?? '-'}</td><td>${h.duracaoMs != null ? (h.duracaoMs / 1000).toFixed(1) + ' s' : ''}</td><td>${esc(h.mensagem || '')}</td><td>${h.log ? `<button class="btn sm" data-act="logabrir" data-alvo="arquivo" data-arq="${esc(h.log)}" title="${esc(h.log)}">${ic('search', 14)} Ver</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : empty('history', 'Sem execuções', 'As execuções aparecem aqui.')}</div>`;
     }
 
     /* ---------------------------------------------------------------- modais */
@@ -395,7 +395,7 @@
                 const tipos = [['db', 'Banco de dados'], ['xl', 'Excel'], ['csv', 'CSV'], ['txt', 'TXT'], ['json', 'JSON'], ['xml', 'XML']];
                 let h = f('nome', 'Nome', 'Ex.: Cliente — produção') + `<label class="lbl">Tipo</label><div class="seg">${tipos.map(([k, v, soon]) => `<button data-act="mtipo" data-v="${k}" class="${ed.tipo === k ? 'on' : ''}" ${soon ? 'disabled' : ''}>${v}${soon ? '<small>EM BREVE</small>' : ''}</button>`).join('')}</div>`;
                 if (ed.tipo === 'db') {
-                    h += `<label class="lbl">Provider</label><div class="prov">${Object.entries(PROV).map(([k, v]) => `<button data-act="mprov" data-v="${k}" class="${ed.provider === k ? 'on' : ''}"><b>${v.sig}</b><small>${v.nome}</small></button>`).join('')}</div>`;
+                    h += `<label class="lbl">Provider</label><div class="prov">${Object.entries(PROV).map(([k, v]) => `<button data-act="mprov" data-v="${k}" class="${ed.provider === k ? 'on' : ''}" ${S.info.providersDesativados?.includes(k) ? 'disabled title="Disponível somente na versão de 32 bits (x86)"' : ''}><b>${v.sig}</b><small>${v.nome}</small></button>`).join('')}</div>`;
                     if (ed.provider === 'sqlite') h += arq('Arquivo do banco', 'Bancos SQLite|*.db;*.sqlite;*.sqlite3|Todos|*.*', true);
                     else if (ed.provider === 'access') h += arq('Arquivo do banco (.mdb / .accdb)', 'Access|*.mdb;*.accdb|Todos|*.*') + f('stringConexao', 'ou string de conexão personalizada', 'Provider=Microsoft.ACE.OLEDB.12.0;Data Source=…');
                     else {
@@ -462,7 +462,8 @@
             const c = conn(b.dataset.id); S.testes[c.id] = { ok: true, msg: 'Testando…' }; viewCon();
             try { S.testes[c.id] = { ok: true, msg: (await Bridge.call('conexoes.test', c)).mensagem }; } catch (e) { S.testes[c.id] = { ok: false, msg: e.message }; } viewCon();
         },
-        limparh: async () => { if (await confirmar('Apagar todo o histórico?', 'Apagar')) { await call('historico.clear'); viewHist(); } },
+        logabrir: async b => { try { await Bridge.call('logs.abrir', { alvo: b.dataset.alvo, arquivo: b.dataset.arq || '' }); } catch (e) { toast(e.message, 'err'); } },
+        limparh: async () => { if (await confirmar('Apagar todo o histórico e os arquivos de log?', 'Apagar')) { await call('historico.clear'); await call('logs.limpar'); viewHist(); } },
         mclose: () => { M?.cancel?.(); closeModal(); }, mok: () => M?.ok?.(),
         mtipo: b => { M.ed.tipo = b.dataset.v; renderModal(); }, mprov: b => { M.ed.provider = b.dataset.v; renderModal(); },
         arq: async b => { const r = await call('dialog.arquivo', { filtro: b.dataset.f }); if (r) { M.ed.arquivo = r; renderModal(); } },

@@ -6,8 +6,6 @@ using System.IO;
 
 namespace DataAnalyzer.Gerenciador
 {
-
-    /// <summary>Janela única: hospeda o WebView2 com a interface (wwwroot) e liga a ponte JS &lt;-&gt; C#.</summary>
     public sealed partial class frmTelaDataAnalyzer : Form
     {
         private const string Host = "app.local";
@@ -15,10 +13,8 @@ namespace DataAnalyzer.Gerenciador
 
         public frmTelaDataAnalyzer()
         {
-            InitializeComponent();   // controles e propriedades da janela: MainForm.Designer.cs
+            InitializeComponent();
         }
-
-
 
         private void Falhar(string mensagem)
         {
@@ -39,12 +35,19 @@ namespace DataAnalyzer.Gerenciador
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsGeneralAutofillEnabled = false;
 
-            // https://app.local/ -> pasta wwwroot ao lado do .exe; só a própria tela navega nela
             core.SetVirtualHostNameToFolderMapping(Host, Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.Deny);
             core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) e.Cancel = true; };
             core.NewWindowRequested += (_, e) => e.Handled = true;
 
-            _bridge = new WebBridge(core, this, new DataAnalyzerController(new HostDataAnalyzer(this)));
+            var controller = new DataAnalyzerController(new HostDataAnalyzer(this));
+            // como no Orion: o controller só dispara os eventos; o aplicativo grava em logs\
+            controller.Log += ArquivoLogExecucao.Gravar;
+            controller.Diagnostico += ArquivoLogExecucao.GravarDiagnostico;
+            controller.ExecucaoIniciada += ArquivoLogExecucao.NovaExecucao;
+            controller.ExecucaoEncerrada += ArquivoLogExecucao.EncerrarExecucao;
+            controller.ArquivoLogAtual = () => ArquivoLogExecucao.ArquivoAtual;
+
+            _bridge = new WebBridge(core, this, controller);
             core.WebMessageReceived += (_, e) => _ = _bridge.HandleAsync(e.WebMessageAsJson);
 
             core.Navigate($"https://{Host}/index.html");
@@ -52,7 +55,6 @@ namespace DataAnalyzer.Gerenciador
 
         private async void frmTelaDataAnalyzer_Load(object sender, EventArgs e)
         {
-          
             try { await IniciarAsync(); }
             catch (WebView2RuntimeNotFoundException)
             {

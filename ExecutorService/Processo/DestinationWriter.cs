@@ -24,6 +24,9 @@ public static class DestinationWriter
 {
     private static readonly Regex NomeTabela = new(@"^[\w\.\- ]+$", RegexOptions.Compiled);
 
+    /// <summary>Detalhes de diagnóstico (ligado ao log pelo controller). Não grava arquivo aqui.</summary>
+    public static Action<string>? Log { get; set; }
+
     public static ResultadoGravacao Gravar(
         JsonObject con, string objeto, string modo, string chave, int lote,
         IReadOnlyList<string> colunas, IReadOnlyList<string?[]> linhas,
@@ -130,6 +133,16 @@ public static class DestinationWriter
             update = Novo($"UPDATE {nomeSql} SET {set} WHERE {where}", k);
         }
 
+        // Tipo do parâmetro = tipo da coluna do destino (e não o do valor): NULL também vai tipado.
+        // No Access/OLE DB um NULL sem tipo vira texto e dá "Tipo de dados incompatível".
+        for (int i = 0; i < mapa.Count; i++) DefinirTipo(insert.Parameters[i], esquema[mapa[i].Dst].Tipo);
+        if (update is not null)
+        {
+            int q = 0;
+            foreach (var i in posValor) DefinirTipo(update.Parameters[q++], esquema[mapa[i].Dst].Tipo);
+            foreach (var i in posChave) DefinirTipo(update.Parameters[q++], esquema[mapa[i].Dst].Tipo);
+        }
+
         DbTransaction tx = cn.BeginTransaction();
         void Usar(DbTransaction t) { foreach (var c in cmds) c.Transaction = t; }
         Usar(tx);
@@ -152,21 +165,39 @@ public static class DestinationWriter
                 for (int i = 0; i < mapa.Count; i++)
                     valores[i] = Converter(linha[mapa[i].Src], esquema[mapa[i].Dst].Tipo, colunas[mapa[i].Src], n);
 
-                bool atualizou = false;
-                if (update is not null && posChave.All(i => valores[i] != DBNull.Value))
+                string operacao = "gravar";
+                try
                 {
-                    int k = 0;
-                    foreach (var i in posValor) Atribuir(update.Parameters[k++], valores[i]);
-                    foreach (var i in posChave) Atribuir(update.Parameters[k++], valores[i]);
-                    atualizou = update.ExecuteNonQuery() > 0;
-                }
+                    bool atualizou = false;
+                    if (update is not null && posChave.All(i => valores[i] != DBNull.Value))
+                    {
+                        operacao = "atualizar";
+                        int k = 0;
+                        foreach (var i in posValor) Atribuir(update.Parameters[k++], valores[i]);
+                        foreach (var i in posChave) Atribuir(update.Parameters[k++], valores[i]);
+                        atualizou = update.ExecuteNonQuery() > 0;
+                    }
 
-                if (atualizou) res.Atualizadas++;
-                else
+                    if (atualizou) res.Atualizadas++;
+                    else
+                    {
+                        operacao = "inserir";
+                        for (int i = 0; i < mapa.Count; i++) Atribuir(insert.Parameters[i], valores[i]);
+                        insert.ExecuteNonQuery();
+                        res.Inseridas++;
+                    }
+                }
+                catch (DbException ex)
                 {
-                    for (int i = 0; i < mapa.Count; i++) Atribuir(insert.Parameters[i], valores[i]);
-                    insert.ExecuteNonQuery();
-                    res.Inseridas++;
+                    // diz exatamente qual linha/coluna/valor o banco recusou (vai para o log de execução)
+                    var det = new StringBuilder($"Falha ao {operacao} a linha {n} da origem: {ex.Message}");
+                    for (int i = 0; i < mapa.Count; i++)
+                    {
+                        var v = valores[i] is DBNull ? "NULL" : valores[i] is string sv ? "\"" + (sv.Length > 80 ? sv[..80] + "…" : sv) + "\"" : Convert.ToString(valores[i], CultureInfo.InvariantCulture);
+                        det.Append($"{Environment.NewLine}    {colunas[mapa[i].Src]} → {esquema[mapa[i].Dst].Nome} ({esquema[mapa[i].Dst].Tipo.Name}) = {v}");
+                    }
+                    Log?.Invoke("[ERRO ] " + det);
+                    throw new InvalidOperationException($"Linha {n} da origem: {ex.Message} (veja o log para o valor de cada coluna)", ex);
                 }
 
                 if (n % lote == 0)
@@ -226,15 +257,38 @@ public static class DestinationWriter
         _ => "TEXT",
     };
 
+    private static void DefinirTipo(DbParameter p, Type t)
+    {
+        DbType? dt =
+            t == typeof(int) ? DbType.Int32 :
+            t == typeof(long) ? DbType.Int64 :
+            t == typeof(short) ? DbType.Int16 :
+            t == typeof(byte) ? DbType.Byte :
+            t == typeof(decimal) ? DbType.Decimal :
+            t == typeof(double) ? DbType.Double :
+            t == typeof(float) ? DbType.Single :
+            t == typeof(bool) ? DbType.Boolean :
+            t == typeof(DateTime) ? DbType.DateTime :
+            t == typeof(Guid) ? DbType.Guid : null;
+        if (dt.HasValue) p.DbType = dt.Value;
+    }
+
     private static void Atribuir(DbParameter p, object valor)
     {
         p.Value = valor;
         if (valor is string or DBNull) return;
         p.DbType = valor switch
         {
-            int => DbType.Int32, long => DbType.Int64, short => DbType.Int16, byte => DbType.Byte,
-            decimal => DbType.Decimal, double => DbType.Double, float => DbType.Single,
-            bool => DbType.Boolean, DateTime => DbType.DateTime, Guid => DbType.Guid,
+            int => DbType.Int32,
+            long => DbType.Int64,
+            short => DbType.Int16,
+            byte => DbType.Byte,
+            decimal => DbType.Decimal,
+            double => DbType.Double,
+            float => DbType.Single,
+            bool => DbType.Boolean,
+            DateTime => DbType.DateTime,
+            Guid => DbType.Guid,
             _ => p.DbType,
         };
     }

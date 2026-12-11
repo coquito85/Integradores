@@ -142,13 +142,14 @@
             return [{ id: 'a1', importadoEm: '2026-11-29', nome: 'DESENVOLVIMENTO', cns: '166546546546', competencia: '2026-11', solicitadoEm: '2026-11-29', emitidoEm: '2026-11-29', validoDe: '2026-11-29', validade: '2027-11-29', dias: 366, prestadora: pr, layouts: ['DATAANALYZER'], tipoServico: 'Anual', valorMensal: 150, valorMensalFuturo: 180, pagamento: 'pago', vencimentoPagamento: '2026-11-30', pagoEm: '2026-11-29', status: 'ativa' },
             { id: 'a2', importadoEm: '2026-10-28', nome: 'DESENVOLVIMENTO', cns: '166546546546', competencia: '2026-10', solicitadoEm: '2026-10-27', emitidoEm: '2026-10-28', validoDe: '2026-10-28', validade: '2026-11-27', dias: 31, prestadora: pr, layouts: ['DATAANALYZER'], tipoServico: 'Teste', valorMensal: 0, valorMensalFuturo: 150, pagamento: 'isento', status: 'expirada' }];
         },
-        'app.info': () => ({ versao: '1.0.0', ambiente: 'DEMONSTRAÇÃO', usuario: 'mock', mock: true, arquitetura: 'x64', sistema64: true }),
+        'app.info': () => ({ versao: '1.0.0', ambiente: 'DEMONSTRAÇÃO', usuario: 'mock', mock: true, arquitetura: 'x64', sistema64: true, providersDesativados: ['access'] }),
         'processos.list': () => proc,
         'processos.save': p => { if (!p.id) p.id = uid(); const i = proc.findIndex(x => x.id === p.id); i < 0 ? proc.push(p) : proc[i] = p; save('proc', proc); return p; },
         'processos.delete': p => { proc = proc.filter(x => x.id !== p.id); save('proc', proc); },
         'conexoes.list': () => con,
         'conexoes.save': c => { if (!c.id) c.id = uid(); if (c.senhaNova) c.temSenha = true; delete c.senhaNova; const i = con.findIndex(x => x.id === c.id); i < 0 ? con.push(c) : con[i] = c; save('con', con); return c; },
         'conexoes.delete': p => { con = con.filter(x => x.id !== p.id); save('con', con); },
+        'logs.abrir': () => null, 'logs.limpar': () => ({ apagados: 0 }), 'logs.info': () => ({}),
         'conexoes.tabelas': () => ['CLIENTES', 'PEDIDOS', 'CIDADES'].map(nome => ({ esquema: '', nome })),
         'conexoes.colunas': a => ({
             CLIENTES: [['ID', 'numero'], ['NOME', 'texto'], ['CIDADE_ID', 'numero'], ['CADASTRO', 'data'], ['ATIVO', 'logico']],

@@ -2,7 +2,6 @@
 
 namespace DataAnalyzer.Services;
 
-/// <summary>Janelas nativas que os controllers pedem à tela.</summary>
 internal sealed class HostDataAnalyzer : IDialogosGenerator
 {
     private readonly IWin32Window _dono;
@@ -18,7 +17,6 @@ internal sealed class HostDataAnalyzer : IDialogosGenerator
 
     public string? SalvarArquivo(string titulo, string filtro, string nomePadrao)
     {
-        // Sem nome padrão = só escolher o destino de uma gravação, sem perguntar sobre substituir.
         using var d = new SaveFileDialog { Title = titulo, Filter = filtro, FileName = nomePadrao, OverwritePrompt = nomePadrao.Length > 0 };
         return d.ShowDialog(_dono) == DialogResult.OK ? d.FileName : null;
     }
@@ -30,5 +28,5 @@ internal sealed class HostDataAnalyzer : IDialogosGenerator
         return d.ShowDialog(_dono) == DialogResult.OK ? d.SelectedPath : null;
     }
 
-    public void AplicarTema(bool escuro, int corRgb) { }   // o DataAnalyzer não muda a barra de título
+    public void AplicarTema(bool escuro, int corRgb) { }
 }

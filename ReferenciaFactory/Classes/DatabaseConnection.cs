@@ -431,7 +431,7 @@ namespace ReferenciaFactory.Classes
                 foreach (DataRow r in dt.Rows)
                 {
                     var type = Convert.ToString(r["TABLE_TYPE"]) ?? "";
-                    if (type is "TABLE" or "VIEW")
+                    if (type is "TABLE" or "VIEW" or "LINK" or "PASS-THROUGH")
                         result.Add(new TableRef(null, Convert.ToString(r["TABLE_NAME"]) ?? ""));
                 }
                 return result.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToList();
