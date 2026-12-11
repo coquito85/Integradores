@@ -1,37 +1,34 @@
-﻿using System.Text.Json;
-using System.Text.Json.Nodes;
-using ExecutorService.Controller;
+﻿using ExecutorService.GeneratorJs;
 
 namespace DataAnalyzer.Services;
 
-internal sealed class HostDataAnalyzer : IHostDataAnalyzer
+/// <summary>Janelas nativas que os controllers pedem à tela.</summary>
+internal sealed class HostDataAnalyzer : IDialogosGenerator
 {
-    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
-    private readonly ContaService _conta = new();
     private readonly IWin32Window _dono;
 
     public HostDataAnalyzer(IWin32Window dono) => _dono = dono;
 
-    public string? EscolherArquivo(string filtro)
+    public string? EscolherArquivo(string titulo, string filtro, string? caminhoInicial)
     {
-        using var d = new OpenFileDialog { Filter = filtro, CheckFileExists = true };
+        using var d = new OpenFileDialog { Title = titulo, Filter = filtro, CheckFileExists = true };
+        if (!string.IsNullOrEmpty(caminhoInicial)) d.FileName = caminhoInicial;
         return d.ShowDialog(_dono) == DialogResult.OK ? d.FileName : null;
     }
 
-    public string? SalvarArquivo(string filtro)
+    public string? SalvarArquivo(string titulo, string filtro, string nomePadrao)
     {
-        using var d = new SaveFileDialog { Filter = filtro, OverwritePrompt = false };
+        // Sem nome padrão = só escolher o destino de uma gravação, sem perguntar sobre substituir.
+        using var d = new SaveFileDialog { Title = titulo, Filter = filtro, FileName = nomePadrao, OverwritePrompt = nomePadrao.Length > 0 };
         return d.ShowDialog(_dono) == DialogResult.OK ? d.FileName : null;
     }
 
-    public string? EscolherPasta()
+    public string? EscolherPasta(string descricao, string? caminhoInicial)
     {
-        using var d = new FolderBrowserDialog();
+        using var d = new FolderBrowserDialog { Description = descricao };
+        if (!string.IsNullOrEmpty(caminhoInicial)) d.SelectedPath = caminhoInicial;
         return d.ShowDialog(_dono) == DialogResult.OK ? d.SelectedPath : null;
     }
 
-    public JsonNode? ObterConta() => JsonSerializer.SerializeToNode(_conta.Obter(), _json);
-
-    public JsonNode? SalvarConta(JsonNode? dados) =>
-        JsonSerializer.SerializeToNode(_conta.Salvar(dados.Deserialize<CadastroDto>(_json)!), _json);
+    public void AplicarTema(bool escuro, int corRgb) { }   // o DataAnalyzer não muda a barra de título
 }
