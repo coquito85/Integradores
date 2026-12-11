@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Data;
 using System.Data.Common;
 using System.Data.OleDb;
@@ -21,24 +22,16 @@ namespace ReferenciaFactory.Classes
 
     public sealed record ColumnRef(string Name, string Type);
 
-    /// <summary>Opcao de provider OLE DB oferecida na tela (o usuario ainda pode digitar qualquer outro).</summary>
     public sealed record OleDbOption(string Value, string Label, bool Installed);
 
-    /// <summary>Nomes reais (como o banco os conhece) para a tabela e colunas do layout.</summary>
     public sealed class SchemaMap
     {
         public required TableRef Table { get; init; }
-        /// <summary>nome no layout (case-insensitive) -> nome real no banco. Nulo se as colunas nao puderam ser lidas.</summary>
         public Dictionary<string, string>? Columns { get; init; }
     }
 
     #endregion
 
-    /// <summary>
-    /// Uma conexao aberta + dialeto. O gerador so executa SELECT.
-    /// Reune: fabrica ADO.NET, montagem da string de conexao, providers OLE DB (Access),
-    /// abertura/teste, execucao em streaming e leitura de schema.
-    /// </summary>
     public sealed class DatabaseConnection : IDisposable
     {
         #region Campos e construtor
@@ -72,7 +65,6 @@ namespace ReferenciaFactory.Classes
                 "mysql" => MySqlConnector.MySqlConnectorFactory.Instance,
                 "oracle" => Oracle.ManagedDataAccess.Client.OracleClientFactory.Instance,
                 "firebird" => FirebirdSql.Data.FirebirdClient.FirebirdClientFactory.Instance,
-                // Excel/CSV/TXT sao carregados numa base SQLite em memoria (FileSourceLoader)
                 "sqlite" or "excel" or "csv" or "txt" => Microsoft.Data.Sqlite.SqliteFactory.Instance,
                 "access" => System.Data.OleDb.OleDbFactory.Instance,
                 _ => throw new GeneratorException($"Provedor '{providerKey}' nao suportado.")
@@ -98,7 +90,6 @@ namespace ReferenciaFactory.Classes
             return BuildFromFields(p.Key, profile.Fields);
         }
 
-        /// <summary>Campos do formulario -> string de conexao do provedor. Para um banco novo, inclua um case aqui.</summary>
         public static string BuildFromFields(string providerKey, IReadOnlyDictionary<string, string> f)
         {
             var b = Start(f);
@@ -169,7 +160,7 @@ namespace ReferenciaFactory.Classes
 
                 case "sqlite":
                     b["Data Source"] = F(f, "file");
-                    if (!b.ContainsKey("Mode")) b["Mode"] = "ReadOnly";   // o gerador so le
+                    if (!b.ContainsKey("Mode")) b["Mode"] = "ReadOnly";
                     break;
 
                 case "access":
@@ -181,7 +172,7 @@ namespace ReferenciaFactory.Classes
                 case "excel":
                 case "csv":
                 case "txt":
-                    return "Data Source=:memory:";   // arquivo lido por FileSourceLoader
+                    return "Data Source=:memory:";
 
                 default:
                     throw new GeneratorException($"Provedor '{providerKey}' nao suportado para montagem da string de conexao.");
@@ -190,14 +181,12 @@ namespace ReferenciaFactory.Classes
             return b.ConnectionString;
         }
 
-        // ---- helpers de leitura dos campos
         private static string F(IReadOnlyDictionary<string, string> f, string key) =>
             f.TryGetValue(key, out var v) ? v.Trim() : "";
 
         private static bool B(IReadOnlyDictionary<string, string> f, string key, bool def = false) =>
             f.TryGetValue(key, out var v) && bool.TryParse(v, out var b) ? b : def;
 
-        /// <summary>Tri-estado: ausente = padrao do driver.</summary>
         private static bool? OptBool(IReadOnlyDictionary<string, string> f, string key) =>
             f.TryGetValue(key, out var v) && bool.TryParse(v, out var b) ? b : null;
 
@@ -211,7 +200,6 @@ namespace ReferenciaFactory.Classes
             if (value.HasValue) b[key] = value.Value ? "true" : "false";
         }
 
-        /// <summary>So grava numeros &gt; 0.</summary>
         private static void SetPositive(DbConnectionStringBuilder b, IReadOnlyDictionary<string, string> f, string field, string key)
         {
             if (int.TryParse(F(f, field), out var n) && n > 0) b[key] = n.ToString();
@@ -221,7 +209,7 @@ namespace ReferenciaFactory.Classes
         {
             var b = new DbConnectionStringBuilder();
             var extra = F(f, "extra");
-            if (extra.Length > 0) b.ConnectionString = extra;   // opcoes avancadas vem primeiro; o formulario prevalece
+            if (extra.Length > 0) b.ConnectionString = extra;
             return b;
         }
 
@@ -231,7 +219,6 @@ namespace ReferenciaFactory.Classes
 
         private const string OleDbFallback = "Microsoft.ACE.OLEDB.12.0";
 
-        // Ordem = preferencia no modo automatico.
         private static readonly (string Name, string Desc)[] OleDbConhecidos =
         {
             ("Microsoft.ACE.OLEDB.16.0", ".accdb e .mdb"),
@@ -239,7 +226,6 @@ namespace ReferenciaFactory.Classes
             ("Microsoft.Jet.OLEDB.4.0",  ".mdb, somente 32 bits"),
         };
 
-        /// <summary>Providers OLE DB registrados para a arquitetura deste processo.</summary>
         public static IReadOnlyList<string> OleDbInstalados()
         {
             var lista = new List<string>();
@@ -252,7 +238,7 @@ namespace ReferenciaFactory.Classes
                     if (!string.IsNullOrEmpty(nome)) lista.Add(nome);
                 }
             }
-            catch { /* sem enumerador: segue so com a lista conhecida */ }
+            catch { }
             return lista;
         }
 
@@ -265,7 +251,6 @@ namespace ReferenciaFactory.Classes
                 .Select(k => new OleDbOption(k.Name, $"{k.Name} ({k.Desc}) - {(Tem(k.Name) ? "instalado" : "nao instalado")}", Tem(k.Name)))
                 .ToList();
 
-            // qualquer outro ACE/Jet registrado (ex.: ACE 15.0) tambem aparece
             foreach (var n in instalados)
                 if ((n.Contains("ACE.OLEDB", StringComparison.OrdinalIgnoreCase) || n.Contains("Jet.OLEDB", StringComparison.OrdinalIgnoreCase))
                     && !opcoes.Any(o => o.Value.Equals(n, StringComparison.OrdinalIgnoreCase)))
@@ -274,7 +259,6 @@ namespace ReferenciaFactory.Classes
             return opcoes;
         }
 
-        /// <summary>Melhor provider instalado (modo automatico).</summary>
         public static string OleDbAutomatico() =>
             OleDbOpcoes().FirstOrDefault(o => o.Installed)?.Value ?? OleDbFallback;
 
@@ -286,10 +270,6 @@ namespace ReferenciaFactory.Classes
             return $"Aplicativo em {bits} bits. Detectados: {lista}. Pode digitar outro provider; em branco usa o automatico.";
         }
 
-        /// <summary>
-        /// Para bancos OLE DB (Access), o erro "provider is not registered" quase sempre e de arquitetura:
-        /// o driver instalado (ACE/Jet) nao e da mesma arquitetura (32/64 bits) do aplicativo.
-        /// </summary>
         private static string DriverHint(ProviderInfo provider, Exception ex)
         {
             if (!provider.Key.Equals("access", StringComparison.OrdinalIgnoreCase)) return "";
@@ -346,6 +326,40 @@ namespace ReferenciaFactory.Classes
             }
         }
 
+        public static DatabaseConnection Open(ConnectionProfile profile) =>
+            OpenAsync(profile).GetAwaiter().GetResult();
+
+        public static ConnectionProfile CriarPerfil(JsonNode conexao, string senha, bool escrita = false)
+        {
+            string S(string chave) => conexao[chave]?.ToString() ?? "";
+
+            var chaveProvider = S("provider").ToLowerInvariant();
+            if (!ProviderCatalog.TryGet(chaveProvider, out var provider) || provider.IsFile)
+                throw new NotSupportedException($"Provider '{chaveProvider}' não suportado para banco de dados.");
+
+            var perfil = new ConnectionProfile { ProviderKey = provider.Key };
+            var raw = S("stringConexao");
+            if (raw.Length > 0 && provider.SupportsRaw)
+            {
+                perfil.Mode = "raw";
+                perfil.RawConnectionString = raw;
+                return perfil;
+            }
+
+            var campos = perfil.Fields;
+            campos["server"] = S("servidor");
+            campos["port"] = S("porta");
+            campos["database"] = S("banco");
+            campos["user"] = S("usuario");
+            campos["password"] = senha;
+            campos["dbpassword"] = senha;
+            campos["file"] = S("arquivo");
+            campos["integrated"] = string.Equals(S("winauth"), "true", StringComparison.OrdinalIgnoreCase) ? "true" : "false";
+            campos["connectTimeout"] = "10";
+            if (provider.Key == "sqlite" && escrita) campos["extra"] = "Mode=ReadWriteCreate";
+            return perfil;
+        }
+
         public static async Task<TestResult> TestAsync(ConnectionProfile profile, CancellationToken ct = default)
         {
             var sw = Stopwatch.StartNew();
@@ -353,7 +367,7 @@ namespace ReferenciaFactory.Classes
             {
                 using var s = await OpenAsync(profile, ct).ConfigureAwait(false);
                 string? version = null;
-                try { version = s.Connection.ServerVersion; } catch { /* alguns drivers nao expõem */ }
+                try { version = s.Connection.ServerVersion; } catch { }
                 return new TestResult(true, "Conexao estabelecida.", version, sw.ElapsedMilliseconds);
             }
             catch (GeneratorException ex)
@@ -382,7 +396,6 @@ namespace ReferenciaFactory.Classes
             return cmd;
         }
 
-        /// <summary>Le linha a linha (streaming): memoria constante mesmo com milhoes de registros.</summary>
         public async IAsyncEnumerable<object?[]> QueryAsync(string sql, IReadOnlyList<QueryParam>? ps = null,
             [EnumeratorCancellation] CancellationToken ct = default)
         {
@@ -454,10 +467,6 @@ namespace ReferenciaFactory.Classes
             return result;
         }
 
-        /// <summary>
-        /// Casa o nome da tabela e das colunas do layout com os nomes reais do banco (ignorando maiusculas/minusculas)
-        /// e falha ANTES de rodar o SELECT se algo estiver faltando, listando exatamente o que.
-        /// </summary>
         public async Task<SchemaMap?> ResolveAsync(string requestedTable, IEnumerable<string> layoutColumns, CancellationToken ct = default)
         {
             var tables = await ListTablesAsync(ct).ConfigureAwait(false);

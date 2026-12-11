@@ -1,4 +1,6 @@
-﻿using System.IO;
+﻿using System.Collections.Concurrent;
+using System.IO;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using ExecutorService.Processo;
 using ReferenciaStandard.Helpers;
@@ -6,17 +8,10 @@ using ReferenciaStandard.Repository;
 
 namespace ExecutorService.Controller
 {
-    /// <summary>Andamento de uma execução (vira o evento "run.progress" na interface).</summary>
-    public sealed record ProgressoProcesso(int Pct, string Msg, string Nivel, string Hora);
-
     /// <summary>
-    /// Ponto único do processo de dados (Origem → Correções → Cubo → Destino).
-    /// A interface (ponte WebView2) só traduz JSON e chama este controller; toda a regra passa por aqui:
-    /// cadastros (processos, conexões, histórico), teste de conexão, prévia, execução, gravação no destino e cancelamento.
-    ///
-    /// Não depende de interface: o evento <see cref="Progresso"/> é disparado da thread que executa
-    /// (quem assina é quem sincroniza com a thread de UI). Os dados trafegam como JSON (JsonObject),
-    /// sem classes de modelo, para a interface evoluir sem recompilar o contrato.
+    /// Ponto único do DataAnalyzer. A tela só hospeda o WebView2 e repassa as mensagens para <see cref="ProcessarAsync"/>.
+    ///   tela -> C#:  { id, action, payload }
+    ///   C# -> tela:  { id, ok, data | error }  ou  { event, data }
     /// </summary>
     public sealed class DataAnalyzerController
     {
@@ -25,12 +20,154 @@ namespace ExecutorService.Controller
         private readonly JsonList _historico = new("historico.json");
         public readonly static string RaizDataAnalyzer = AppPaths.RaizDataAnalyzer;
         private CancellationTokenSource? _cts;
+        private readonly IHostDataAnalyzer _host;
 
-        public event Action<ProgressoProcesso>? Progresso;
+        // Mesma regra do GeneratorJsController: Access só em processo de 32 bits.
+        private static readonly HashSet<string> ProvidersDesativados =
+            Environment.Is64BitProcess
+                ? new(StringComparer.OrdinalIgnoreCase) { "access" }
+                : new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Para a ponte/tela desabilitar o provedor na lista.</summary>
+        public static bool ProviderDisponivel(string chave) => !ProvidersDesativados.Contains(chave);
+
+        private static bool UsaAccess(JsonObject? c) =>
+            c is not null && SourceReader.S(c, "tipo") == "db" &&
+            string.Equals(SourceReader.S(c, "provider"), "access", StringComparison.OrdinalIgnoreCase);
+
+        private static void GarantirProvider(JsonObject c)
+        {
+            if (UsaAccess(c) && !ProviderDisponivel("access"))
+                throw new InvalidOperationException("O Access só está disponível na versão x86 (32 bits) do aplicativo.");
+        }
+
+        // Como no GeneratorJS, o Access fica sempre na mesma thread STA (lá é a da tela;
+        // aqui é uma própria, para a janela não travar).
+        private static readonly Lazy<BlockingCollection<Action>> FilaAccess = new(() =>
+        {
+            var fila = new BlockingCollection<Action>();
+            var thread = new Thread(() => { foreach (var acao in fila.GetConsumingEnumerable()) acao(); })
+            {
+                IsBackground = true,
+                Name = "Access STA",
+            };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            return fila;
+        });
+
+        private static Task<T> Rodar<T>(bool access, Func<T> acao, CancellationToken ct = default)
+        {
+            if (!access) return Task.Run(acao, ct);
+
+            var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            FilaAccess.Value.Add(() =>
+            {
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    tcs.SetResult(acao());
+                }
+                catch (Exception ex) { tcs.SetException(ex); }
+            });
+            return tcs.Task;
+        }
+
+        /// <summary>Mensagem pronta (JSON) para a tela. Pode vir de thread de trabalho.</summary>
+        public event Action<string>? Mensagem;
+
+        public DataAnalyzerController(IHostDataAnalyzer host) => _host = host;
 
         public bool EmExecucao { get; private set; }
 
-        // ================================================================== cadastros
+        // ================================================================== mensagens
+        public async Task<string> ProcessarAsync(string mensagemJson)
+        {
+            string? id = null;
+            try
+            {
+                var msg = JsonNode.Parse(mensagemJson)!;
+                id = msg["id"]?.ToString();
+                var dados = await DespacharAsync(msg["action"]?.ToString() ?? "", msg["payload"]);
+                return new JsonObject { ["id"] = id, ["ok"] = true, ["data"] = dados }.ToJsonString();
+            }
+            catch (OperationCanceledException) { return Erro(id, "Operação cancelada."); }
+            catch (Exception ex) { return Erro(id, ex.Message); }
+        }
+
+        private static string Erro(string? id, string mensagem) =>
+            new JsonObject { ["id"] = id, ["ok"] = false, ["error"] = mensagem }.ToJsonString();
+
+        private async Task<JsonNode?> DespacharAsync(string acao, JsonNode? p)
+        {
+            switch (acao)
+            {
+                case "app.info":
+                    return new JsonObject
+                    {
+                        ["versao"] = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.0.0",
+                        ["ambiente"] = "DESENVOLVIMENTO",
+                        ["usuario"] = Environment.UserName,
+                        ["mock"] = false,
+                        ["arquitetura"] = Environment.Is64BitProcess ? "x64" : "x86",
+                        ["sistema64"] = Environment.Is64BitOperatingSystem,
+                    };
+
+                case "processos.list": return ListarProcessos();
+                case "processos.save": return SalvarProcesso((JsonObject)p!);
+                case "processos.delete": ExcluirProcesso(p!["id"]!.ToString()); return null;
+
+                case "conexoes.list": return ListarConexoes();
+                case "conexoes.save": return SalvarConexao((JsonObject)p!);
+                case "conexoes.delete": ExcluirConexao(p!["id"]!.ToString()); return null;
+                case "conexoes.test":
+                    return new JsonObject { ["mensagem"] = await TestarConexaoAsync((JsonObject)p!) };
+
+                case "conexoes.tabelas": return await ListarTabelasAsync(p!["conexaoId"]!.ToString());
+                case "conexoes.colunas":
+                    return await ListarColunasAsync(p!["conexaoId"]!.ToString(), p["esquema"]?.ToString() ?? "", p["nome"]?.ToString() ?? "");
+                case "consulta.sql": return MontarSql((JsonObject)p!["processo"]!);
+
+                case "dialog.arquivo": return _host.EscolherArquivo(p?["filtro"]?.ToString() ?? "Todos os arquivos|*.*");
+                case "dialog.salvar": return _host.SalvarArquivo(p?["filtro"]?.ToString() ?? "Todos os arquivos|*.*");
+                case "dialog.pasta": return _host.EscolherPasta();
+
+                case "conta.get":
+                case "profile.get": return _host.ObterConta();
+                case "conta.save":
+                case "profile.save": return _host.SalvarConta(p);
+
+                case "license.get":
+                    return new JsonObject
+                    {
+                        ["valid"] = true,
+                        ["bypass"] = true,
+                        ["message"] = "Modo desenvolvimento: licença não verificada.",
+                        ["layouts"] = new JsonArray(),
+                    };
+                case "license.history": return new JsonArray();
+                case "license.import":
+                case "license.request":
+                case "license.saveRequest":
+                    throw new NotSupportedException("Licença ainda não implementada no DataAnalyzer.");
+
+                case "run.preview": return await PreviaAsync((JsonObject)p!["processo"]!, 200);
+                case "cubo.dados":
+                    {
+                        int limite = p!["limite"]?.GetValue<int>() ?? 1_000_000;
+                        return await PreviaAsync((JsonObject)p["processo"]!, limite);
+                    }
+                case "run.execute": return await ExecutarAsync((JsonObject)p!["processo"]!);
+                case "run.cancel": Cancelar(); return null;
+
+                case "historico.list": return ListarHistorico();
+                case "historico.clear": LimparHistorico(); return null;
+
+                default: throw new NotSupportedException("Ação desconhecida: " + acao);
+            }
+        }
+
+        // ================================================================== processos e conexões
         public JsonArray ListarProcessos() => Lista(_processos.Todos());
         public JsonObject SalvarProcesso(JsonObject processo) => _processos.Salvar(processo);
         public void ExcluirProcesso(string id) => _processos.Remover(id);
@@ -44,12 +181,11 @@ namespace ExecutorService.Controller
 
         private static JsonArray Lista(IEnumerable<JsonObject> itens) => JsonHelper.ParaArray(itens);
 
-        // ================================================================== conexões
-        /// <summary>Testa uma conexão (banco: abre e lê a versão; arquivo: confere que existe e detecta colunas).</summary>
         public Task<string> TestarConexaoAsync(JsonObject conexao)
         {
             var c = PrepararConexao(conexao);
-            return Task.Run(() => TestarConexao(c));
+            GarantirProvider(c);
+            return Rodar(UsaAccess(c), () => TestarConexao(c));
         }
 
         private static string TestarConexao(JsonObject c)
@@ -57,16 +193,14 @@ namespace ExecutorService.Controller
             var tipo = SourceReader.S(c, "tipo");
             if (tipo == "db")
             {
-                using var cn = FabricaConexao.Criar(c);
-                cn.Open();
-                return $"Conectado · {cn.GetType().Name.Replace("Connection", "")} {cn.ServerVersion}";
+                using var db = SourceReader.Abrir(c);
+                return $"Conectado · {db.Provider.DisplayName} {db.Connection.ServerVersion}";
             }
 
             var arq = SourceReader.S(c, "arquivo");
             if (string.IsNullOrWhiteSpace(arq)) throw new ArgumentException("Informe o arquivo.");
             if (!File.Exists(arq))
             {
-                // destino novo: o arquivo é criado na primeira gravação
                 if (Directory.Exists(Path.GetDirectoryName(Path.GetFullPath(arq))))
                     return "O arquivo ainda não existe e será criado na primeira gravação (serve como destino).";
                 throw new FileNotFoundException("Arquivo não encontrado: " + arq);
@@ -77,7 +211,6 @@ namespace ExecutorService.Controller
 
         private JsonObject PrepararConexao(JsonObject c)
         {
-            // senha nova -> criptografa; vazia -> mantém a já gravada; já protegida passa direto
             var antiga = _conexoes.Obter(JsonHelper.ObterId(c));
             var senha = JsonHelper.ObterTexto(c, "senha") ?? "";
             if (JsonHelper.ObterTexto(c, "senhaNova") is { Length: > 0 } nova) c["senha"] = Segredos.Proteger(nova);
@@ -86,7 +219,6 @@ namespace ExecutorService.Controller
             return c;
         }
 
-        /// <summary>Versão da conexão que vai para a interface: nunca leva a senha.</summary>
         private static JsonObject Publica(JsonObject c)
         {
             var o = JsonHelper.Clonar(c)!;
@@ -95,17 +227,18 @@ namespace ExecutorService.Controller
             return o;
         }
 
-        // ================================================================== esquema e consulta
         public Task<JsonArray> ListarTabelasAsync(string conexaoId)
         {
             var con = Conexao(conexaoId);
-            return Task.Run(() => EsquemaBanco.Tabelas(con));
+            GarantirProvider(con);
+            return Rodar(UsaAccess(con), () => EsquemaBanco.Tabelas(con));
         }
 
         public Task<JsonArray> ListarColunasAsync(string conexaoId, string esquema, string nome)
         {
             var con = Conexao(conexaoId);
-            return Task.Run(() => EsquemaBanco.Colunas(con, esquema, nome));
+            GarantirProvider(con);
+            return Rodar(UsaAccess(con), () => EsquemaBanco.Colunas(con, esquema, nome));
         }
 
         public string MontarSql(JsonObject processo)
@@ -118,14 +251,11 @@ namespace ExecutorService.Controller
         private JsonObject Conexao(string? id) =>
             _conexoes.Obter(id) ?? throw new InvalidOperationException("Selecione a conexão.");
 
-        // ================================================================== execução
-        /// <summary>Lê (até <paramref name="limite"/> linhas), corrige e monta o cubo, sem gravar nada.</summary>
         public Task<JsonObject> PreviaAsync(JsonObject processo, int limite = 200)
-            => Task.Run(() => Processar(processo, limite).ParaJson(limite));
+            => Rodar(OrigemAccess(processo), () => Processar(processo, limite).ParaJson(limite));
 
         public void Cancelar() => _cts?.Cancel();
 
-        /// <summary>Processo completo: lê a origem, corrige, monta o cubo, grava no destino e registra no histórico.</summary>
         public async Task<JsonObject> ExecutarAsync(JsonObject processo)
         {
             if (EmExecucao) throw new InvalidOperationException("Já existe uma execução em andamento.");
@@ -145,12 +275,12 @@ namespace ExecutorService.Controller
             try
             {
                 Notificar(5, "Lendo a origem…");
-                var res = await Task.Run(() => Processar(processo, 0, ct), ct);
+                var res = await Rodar(OrigemAccess(processo), () => Processar(processo, 0, ct), ct);
                 Notificar(60, $"{res.Lidas:N0} linhas lidas · {res.Alteracoes:N0} células corrigidas · {res.Removidas:N0} duplicadas removidas");
                 foreach (var a in res.Avisos) Notificar(65, a, "aviso");
                 if (res.TemCubo) Notificar(80, $"Cubo gerado com {res.LinhasCubo.Count:N0} linhas.");
 
-                var gravadas = await Task.Run(() => GravarDestino(processo, res, ct), ct);
+                var gravadas = await Rodar(DestinoAccess(processo), () => GravarDestino(processo, res, ct), ct);
 
                 hist["status"] = "concluido"; hist["lidas"] = res.Lidas; hist["removidas"] = res.Removidas;
                 hist["alteracoes"] = res.Alteracoes; hist["cuboLinhas"] = res.LinhasCubo.Count; hist["gravadas"] = gravadas;
@@ -171,11 +301,17 @@ namespace ExecutorService.Controller
             }
         }
 
-        /// <summary>Origem + correções + cubo (em memória). Usado pela prévia e pela execução.</summary>
+        private bool OrigemAccess(JsonObject proc) =>
+            UsaAccess(_conexoes.Obter(JsonHelper.ObterTexto(proc, "origem", "conexaoId")));
+
+        private bool DestinoAccess(JsonObject proc) =>
+            UsaAccess(_conexoes.Obter(JsonHelper.ObterTexto(proc["destino"] as JsonObject, "conexaoId")));
+
         private ResultadoPipeline Processar(JsonObject proc, int limite, CancellationToken ct = default)
         {
             var con = _conexoes.Obter(JsonHelper.ObterTexto(proc, "origem", "conexaoId"))
                       ?? throw new InvalidOperationException("Selecione a conexão de origem.");
+            GarantirProvider(con);
             var objeto = SourceReader.S(con, "tipo") == "db" && ConsultaSql.Definida(proc)
                 ? ConsultaSql.Montar((JsonObject)proc["consulta"]!, SourceReader.S(con, "provider"))
                 : JsonHelper.ObterTexto(proc, "origem", "objeto") ?? "";
@@ -183,8 +319,6 @@ namespace ExecutorService.Controller
             return Pipeline.Executar(tabela, proc);
         }
 
-        // ================================================================== destino
-        /// <summary>Grava dados e/ou cubo no destino do processo. Devolve o total de linhas gravadas (0 = sem destino).</summary>
         private int GravarDestino(JsonObject proc, ResultadoPipeline res, CancellationToken ct)
         {
             var dest = proc["destino"] as JsonObject;
@@ -196,6 +330,7 @@ namespace ExecutorService.Controller
             }
 
             var con = _conexoes.Obter(dcId) ?? throw new InvalidOperationException("A conexão de destino não existe mais. Selecione outra.");
+            GarantirProvider(con);
             var conteudo = SourceReader.S(dest, "conteudo") is { Length: > 0 } cont ? cont : "dados";
             var objeto = SourceReader.S(dest, "objeto").Trim();
             var modo = SourceReader.S(dest, "modo");
@@ -254,7 +389,6 @@ namespace ExecutorService.Controller
             return (nomes, res.Corrigido.Select(l => indices.Select(i => l[i]).ToArray()).ToList());
         }
 
-        /// <summary>Quando grava dados e cubo no mesmo destino, o cubo vai para "tabela_CUBO" / "arquivo_cubo.ext".</summary>
         private static (JsonObject con, string objeto) DestinoCubo(JsonObject con, string objeto)
         {
             var tipo = SourceReader.S(con, "tipo");
@@ -270,6 +404,16 @@ namespace ExecutorService.Controller
         }
 
         private void Notificar(int pct, string msg, string nivel = "info")
-            => Progresso?.Invoke(new ProgressoProcesso(pct, msg, nivel, DateTime.Now.ToString("HH:mm:ss")));
+            => Mensagem?.Invoke(new JsonObject
+            {
+                ["event"] = "run.progress",
+                ["data"] = new JsonObject
+                {
+                    ["pct"] = pct,
+                    ["msg"] = msg,
+                    ["nivel"] = nivel,
+                    ["hora"] = DateTime.Now.ToString("HH:mm:ss"),
+                },
+            }.ToJsonString());
     }
 }

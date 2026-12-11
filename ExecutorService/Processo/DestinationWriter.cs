@@ -20,12 +20,6 @@ public sealed class ResultadoGravacao
     public List<string> Avisos { get; } = new();
 }
 
-/// <summary>
-/// Grava o resultado do processo no destino: banco (append / replace / upsert), CSV, TXT, JSON, XML ou Excel.
-/// Banco: cria a tabela (colunas de texto) se ela não existir, casa colunas por nome e converte os valores
-/// para o tipo da coluna de destino. "replace" é atômico (apaga e insere na mesma transação);
-/// "append" e "upsert" confirmam a cada lote.
-/// </summary>
 public static class DestinationWriter
 {
     private static readonly Regex NomeTabela = new(@"^[\w\.\- ]+$", RegexOptions.Compiled);
@@ -51,7 +45,6 @@ public static class DestinationWriter
         };
     }
 
-    // ================================================================== banco
     private static ResultadoGravacao GravarBanco(
         JsonObject con, string tabela, string modo, string chave, int lote,
         IReadOnlyList<string> colunas, IReadOnlyList<string?[]> linhas, Action<int>? progresso, CancellationToken ct)
@@ -66,8 +59,8 @@ public static class DestinationWriter
         var nomeSql = d.QuoteQualified(tabela, loose: true);
         var res = new ResultadoGravacao { Destino = tabela, Lidas = linhas.Count };
 
-        using var cn = FabricaConexao.Criar(con, escrita: true);
-        cn.Open();
+        using var db = SourceReader.Abrir(con, escrita: true);
+        var cn = db.Connection;
 
         var esquema = LerEsquema(cn, nomeSql);
         if (esquema is null)
@@ -80,7 +73,6 @@ public static class DestinationWriter
                       ?? throw new InvalidOperationException($"A tabela '{tabela}' foi criada, mas não pôde ser lida em seguida.");
         }
 
-        // origem -> destino, por nome (sem diferenciar maiúsculas)
         var porNome = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < esquema.Count; i++) porNome.TryAdd(esquema[i].Nome, i);
 
@@ -92,7 +84,6 @@ public static class DestinationWriter
         }
         if (mapa.Count == 0) throw new InvalidOperationException("Nenhuma coluna da origem corresponde às colunas da tabela de destino.");
 
-        // ---- comandos
         var cmds = new List<DbCommand>();
         DbCommand Novo(string sql, int nParams)
         {
@@ -115,7 +106,7 @@ public static class DestinationWriter
             mapa.Count);
 
         DbCommand? update = null;
-        int[] posChave = Array.Empty<int>(), posValor = Array.Empty<int>();   // posições dentro de "mapa"
+        int[] posChave = Array.Empty<int>(), posValor = Array.Empty<int>();
         if (modo == "upsert")
         {
             var nomesChave = (chave ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -139,7 +130,6 @@ public static class DestinationWriter
             update = Novo($"UPDATE {nomeSql} SET {set} WHERE {where}", k);
         }
 
-        // ---- gravação
         DbTransaction tx = cn.BeginTransaction();
         void Usar(DbTransaction t) { foreach (var c in cmds) c.Transaction = t; }
         Usar(tx);
@@ -195,7 +185,7 @@ public static class DestinationWriter
         }
         catch
         {
-            try { tx.Rollback(); } catch { /* conexão já perdida */ }
+            try { tx.Rollback(); } catch { }
             throw;
         }
         finally
@@ -206,7 +196,6 @@ public static class DestinationWriter
         return res;
     }
 
-    /// <summary>Colunas (nome, tipo .NET) da tabela, ou null se ela não existir.</summary>
     private static List<(string Nome, Type Tipo)>? LerEsquema(DbConnection cn, string nomeSql)
     {
         try
@@ -240,7 +229,7 @@ public static class DestinationWriter
     private static void Atribuir(DbParameter p, object valor)
     {
         p.Value = valor;
-        if (valor is string or DBNull) return;   // texto: o driver infere o tamanho a cada execução
+        if (valor is string or DBNull) return;
         p.DbType = valor switch
         {
             int => DbType.Int32, long => DbType.Int64, short => DbType.Int16, byte => DbType.Byte,
@@ -250,7 +239,6 @@ public static class DestinationWriter
         };
     }
 
-    /// <summary>Texto -> tipo da coluna de destino (formato invariável; vazio em coluna não-texto vira NULL).</summary>
     private static object Converter(string? v, Type t, string coluna, int linha)
     {
         if (v is null) return DBNull.Value;
@@ -284,10 +272,9 @@ public static class DestinationWriter
         {
             throw new InvalidDataException($"Linha {linha}, coluna '{coluna}': o valor '{v}' não é válido para o tipo {t.Name} do destino.");
         }
-        return v;   // tipo desconhecido: o driver tenta converter
+        return v;
     }
 
-    // ================================================================== CSV / TXT
     private static ResultadoGravacao GravarDelimitado(JsonObject con, string modo,
         IReadOnlyList<string> colunas, IReadOnlyList<string?[]> linhas, CancellationToken ct)
     {
@@ -295,7 +282,7 @@ public static class DestinationWriter
         var arq = ArquivoDestino(con);
         var sep = SourceReader.Separador(con);
         var enc = SourceReader.Codificacao(con);
-        if (enc is UTF8Encoding) enc = new UTF8Encoding(true);   // com BOM: o Excel reconhece os acentos
+        if (enc is UTF8Encoding) enc = new UTF8Encoding(true);
         bool cab = !string.Equals(SourceReader.S(con, "cabecalho"), "false", StringComparison.OrdinalIgnoreCase);
 
         var res = new ResultadoGravacao { Destino = arq, Lidas = linhas.Count };
@@ -321,29 +308,24 @@ public static class DestinationWriter
         return precisa ? "\"" + v.Replace("\"", "\"\"") + "\"" : v;
     }
 
-    // ================================================================== JSON
     private static ResultadoGravacao GravarJson(JsonObject con, string modo,
         IReadOnlyList<string> colunas, IReadOnlyList<string?[]> linhas, CancellationToken ct)
     {
         SemUpsert(modo, "JSON");
         var arq = ArquivoDestino(con);
-        // formato e gravação do arquivo: JsonHelper (ReferenciaStandard)
         JsonHelper.GravarRegistros(arq, colunas, linhas, modo == "append", ct);
         return new ResultadoGravacao { Destino = arq, Lidas = linhas.Count, Inseridas = linhas.Count };
     }
 
-    // ================================================================== XML
     private static ResultadoGravacao GravarXml(JsonObject con, string modo,
         IReadOnlyList<string> colunas, IReadOnlyList<string?[]> linhas, CancellationToken ct)
     {
         SemUpsert(modo, "XML");
         var arq = ArquivoDestino(con);
-        // formato e gravação do arquivo: XmlHelper (ReferenciaStandard)
         XmlHelper.GravarRegistros(arq, colunas, linhas, modo == "append", ct);
         return new ResultadoGravacao { Destino = arq, Lidas = linhas.Count, Inseridas = linhas.Count };
     }
 
-    // ================================================================== Excel
     private static ResultadoGravacao GravarExcel(JsonObject con, string objeto, string modo,
         IReadOnlyList<string> colunas, IReadOnlyList<string?[]> linhas, CancellationToken ct)
     {
@@ -380,7 +362,7 @@ public static class DestinationWriter
             ct.ThrowIfCancellationRequested();
             r++;
             for (int c = 0; c < l.Length; c++)
-                if (l[c] is { } v) ws.Cell(r, c + 1).Value = v;   // texto: preserva zeros à esquerda (CPF, CEP...)
+                if (l[c] is { } v) ws.Cell(r, c + 1).Value = v;
         }
         if (linhas.Count <= 5000) ws.Columns().AdjustToContents();
 
@@ -389,7 +371,6 @@ public static class DestinationWriter
         return res;
     }
 
-    // ================================================================== util
     private static string ArquivoDestino(JsonObject con)
     {
         var f = SourceReader.S(con, "arquivo");

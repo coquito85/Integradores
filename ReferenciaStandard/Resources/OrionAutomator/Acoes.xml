@@ -219,7 +219,11 @@
 			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral" habilitarSe="colar"
 						 descricao="Parte do título da janela a ativar antes de colar. Vazio = cola na janela que estiver em foco."/>
 			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
-						 descricao="Texto a copiar. Aceita {{variável}}. Vazio = limpa a área de transferência."/>
+						 descricao="Texto a copiar. Com 'Interpretar variáveis' marcado, aceita {{variável}}. Vazio = limpa a área de transferência."/>
+			<Propriedade nome="interpretar" rotulo="Interpretar variáveis (ex: {{i}})" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Troca {{nome}} dentro do Texto pelo valor da variável. Desmarque para copiar as chaves literalmente."/>
+			<Propriedade nome="formatarNegrito" rotulo="Negrito com **texto**" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Trechos entre ** ** são copiados em negrito. O negrito só aparece em editores com formatação (Gmail, Word); nos demais entra o texto sem os asteriscos. Desmarque para manter os asteriscos."/>
 			<Propriedade nome="colar" rotulo="Colar em seguida (Ctrl+V)" tipo="bool" padrao="True" categoria="2 - Ação"
 						 descricao="Marcado: cola o texto no campo em foco. Desmarcado: só copia."/>
 			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
@@ -244,7 +248,7 @@
 		</Acao>
 
 
-	
+
 
 	</Categoria>
 
@@ -1502,5 +1506,5 @@
 		</Acao>
 
 	</Categoria>
-	
+
 </Acoes>

@@ -5,27 +5,26 @@ using System.Text.RegularExpressions;
 using System.Globalization;
 using ClosedXML.Excel;
 using ReferenciaFactory.Classes;
-using ReferenciaStandard.Entidades;
 using ReferenciaStandard.Helpers;
 using System.IO;
 
 namespace ExecutorService.Processo;
 
-/// <summary>Tabela em memória: colunas + linhas (valores sempre texto; a tipagem vem das correções).</summary>
 public sealed class Tabela
 {
     public List<string> Colunas { get; } = new();
     public List<string?[]> Linhas { get; } = new();
 }
 
-/// <summary>Lê a origem de um processo: banco, CSV, TXT, JSON ou XML.</summary>
 public static class SourceReader
 {
     static SourceReader() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
     public static string S(JsonNode? n, string chave) => n?[chave]?.ToString() ?? "";
 
-    /// <param name="limite">0 = todas as linhas.</param>
+    public static DatabaseConnection Abrir(JsonObject con, bool escrita = false) =>
+        DatabaseConnection.Open(DatabaseConnection.CriarPerfil(con, Segredos.Revelar(S(con, "senha")), escrita));
+
     public static Tabela Ler(JsonObject con, string objeto, int limite, CancellationToken ct = default)
     {
         return S(con, "tipo").ToLowerInvariant() switch
@@ -53,7 +52,6 @@ public static class SourceReader
         _ => new UTF8Encoding(false),
     };
 
-    // ---------------------------------------------------------------- CSV / TXT
     private static Tabela LerDelimitado(JsonObject con, int limite, CancellationToken ct)
     {
         var arquivo = ArquivoOuErro(con);
@@ -67,7 +65,7 @@ public static class SourceReader
         foreach (var campos in ParseDelimitado(rd, sep))
         {
             ct.ThrowIfCancellationRequested();
-            if (campos.Length == 1 && campos[0].Length == 0) continue; // linha em branco
+            if (campos.Length == 1 && campos[0].Length == 0) continue;
             if (primeira)
             {
                 primeira = false;
@@ -102,14 +100,12 @@ public static class SourceReader
         if (sb.Length > 0 || row.Count > 0) { row.Add(sb.ToString()); yield return row.ToArray(); }
     }
 
-    // ---------------------------------------------------------------- Excel
     private static Tabela LerExcel(JsonObject con, int limite, CancellationToken ct)
     {
         var arquivo = ArquivoOuErro(con);
         var nome = S(con, "planilha").Trim();
         bool cab = !string.Equals(S(con, "cabecalho"), "false", StringComparison.OrdinalIgnoreCase);
 
-        // abre com FileShare.ReadWrite: o usuário pode estar com a planilha aberta no Excel
         using var fs = new FileStream(arquivo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var wb = new XLWorkbook(fs);
         IXLWorksheet ws;
@@ -167,10 +163,8 @@ public static class SourceReader
         }
     }
 
-    // ---------------------------------------------------------------- JSON
     private static Tabela LerJson(JsonObject con, int limite)
     {
-        // formato do arquivo: JsonHelper (ReferenciaStandard); aqui só montamos a tabela
         var itens = JsonHelper.LerRegistros(ArquivoOuErro(con));
         var t = new Tabela();
         foreach (var o in itens) foreach (var p in o) if (!t.Colunas.Contains(p.Key)) t.Colunas.Add(p.Key);
@@ -182,10 +176,8 @@ public static class SourceReader
         return t;
     }
 
-    // ---------------------------------------------------------------- XML
     private static Tabela LerXml(JsonObject con, int limite)
     {
-        // formato do arquivo: XmlHelper (ReferenciaStandard); aqui só montamos a tabela
         var regs = XmlHelper.LerRegistros(ArquivoOuErro(con));
         var t = new Tabela();
         foreach (var d in regs) foreach (var k in d.Keys) if (!t.Colunas.Contains(k)) t.Colunas.Add(k);
@@ -197,7 +189,6 @@ public static class SourceReader
         return t;
     }
 
-    // ---------------------------------------------------------------- Banco
     private static readonly Regex NomeSeguro = new(@"^[\w\.\[\]""`\- ]+$", RegexOptions.Compiled);
 
     private static Tabela LerBanco(JsonObject con, string objeto, int limite, CancellationToken ct)
@@ -217,9 +208,9 @@ public static class SourceReader
             sql = $"SELECT * FROM {objeto}";
         }
 
-        using var cn = FabricaConexao.Criar(con);
-        cn.Open();
-        using var cmd = cn.CreateCommand();
+        using var db = Abrir(con);
+        using var cmd = db.Connection.CreateCommand();
+        cmd.CommandTimeout = db.CommandTimeoutSeconds;
         cmd.CommandText = sql;
         using var rd = cmd.ExecuteReader();
 
@@ -237,7 +228,6 @@ public static class SourceReader
         return t;
     }
 
-    // ---------------------------------------------------------------- util
     private static string ArquivoOuErro(JsonObject con)
     {
         var f = S(con, "arquivo");
@@ -256,51 +246,5 @@ public static class SourceReader
             while (!vistos.Add(n)) n = $"{b}_{k++}";
             yield return n;
         }
-    }
-}
-
-/// <summary>
-/// Cria a DbConnection do provider da conexão cadastrada. Reaproveita o ReferenciaFactory
-/// (strings de conexão, drivers e detecção do provider OLE DB do Access): SQL Server, PostgreSQL, MySQL,
-/// Oracle, Firebird, SQLite e Access.
-/// </summary>
-public static class FabricaConexao
-{
-    /// <param name="escrita">true = destino (o SQLite abre em leitura/escrita e cria o arquivo se faltar).</param>
-    public static DbConnection Criar(JsonObject c, bool escrita = false)
-    {
-        string S(string k) => SourceReader.S(c, k);
-        bool Marcado(string k) => string.Equals(S(k), "true", StringComparison.OrdinalIgnoreCase);
-
-        var chave = S("provider").ToLowerInvariant();
-        if (!ProviderCatalog.TryGet(chave, out var prov) || prov.IsFile)
-            throw new NotSupportedException($"Provider '{chave}' não suportado para banco de dados.");
-
-        var perfil = new ConnectionProfile { ProviderKey = prov.Key };
-        var raw = S("stringConexao");
-        if (raw.Length > 0 && prov.SupportsRaw)
-        {
-            perfil.Mode = "raw";
-            perfil.RawConnectionString = raw;
-        }
-        else
-        {
-            var f = perfil.Fields;
-            f["server"] = S("servidor");
-            f["port"] = S("porta");
-            f["database"] = S("banco");
-            f["user"] = S("usuario");
-            f["password"] = Segredos.Revelar(S("senha"));
-            f["integrated"] = Marcado("winauth") ? "true" : "false";
-            f["file"] = S("arquivo");
-            f["dbpassword"] = f["password"];
-            f["connectTimeout"] = "10";
-            if (prov.Key == "sqlite" && escrita) f["extra"] = "Mode=ReadWriteCreate";
-        }
-
-        var cn = DatabaseConnection.GetFactory(prov.Key).CreateConnection()
-                 ?? throw new InvalidOperationException($"O driver de {prov.DisplayName} não criou a conexão.");
-        cn.ConnectionString = DatabaseConnection.BuildConnectionString(perfil);
-        return cn;
     }
 }

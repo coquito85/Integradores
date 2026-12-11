@@ -41,8 +41,7 @@ namespace GenerateJS.Gerenciador
             }
             catch (WebView2RuntimeNotFoundException)
             {
-                MessageBox.Show("O WebView2 Runtime nao esta instalado.\nBaixe em https://developer.microsoft.com/microsoft-edge/webview2/",
-                    "GeneratorJS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("O WebView2 Runtime nao esta instalado.\nBaixe em https://developer.microsoft.com/microsoft-edge/webview2/","GeneratorJS", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Close();
                 return;
             }

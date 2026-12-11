@@ -37,7 +37,7 @@ namespace ExecutorService.Executores
 
                 if (negritoAtivo && texto.Contains("**"))
                 {
-                    await DigitarComNegritoAsync(texto, atraso, quebra, ctx, ct);
+                    await ColarComNegritoAsync(texto, quebra, ctx, ct);
                     return;
                 }
 
@@ -69,44 +69,21 @@ namespace ExecutorService.Executores
         }
 
         /// <summary>
-        /// Divide o texto nos "**": partes de indice impar sao negrito.
-        /// Para cada uma envia Ctrl+B, digita o trecho e envia Ctrl+B de novo.
+        /// Cola o texto já formatado (HTML). Não usa Ctrl+B, que é um liga/desliga
+        /// e inverte o negrito quando o editor perde ou atrasa um atalho.
+        /// Substitui o conteúdo da área de transferência.
         /// </summary>
-        private static async Task DigitarComNegritoAsync(string texto, int atraso, string quebra, ContextoExecucao ctx, CancellationToken ct)
+        private static async Task ColarComNegritoAsync(string texto, string quebra, ContextoExecucao ctx, CancellationToken ct)
         {
-            var partes = texto.Split("**");
-            int trechosNegrito = partes.Length / 2;
-            ctx.Log($"  ⌨ Digitar {texto.Length} caractere(s) com {trechosNegrito} trecho(s) em negrito");
+            texto = texto.Replace("\r\n", "\n").Replace('\r', '\n');
+            if (quebra == "Espaço") texto = texto.Replace('\n', ' ');
+            else if (quebra == "Ignorar") texto = texto.Replace("\n", "");
 
-            for (int p = 0; p < partes.Length; p++)
-            {
-                ct.ThrowIfCancellationRequested();
-                bool negrito = p % 2 == 1;
-                string trecho = partes[p];
-
-                // "**" sem fechamento (ultima parte impar sem par): digita como texto normal
-                if (negrito && p == partes.Length - 1)
-                {
-                    await ctx.AutoIt.TypeTextAsync("**" + trecho, atraso, ct, quebra);
-                    continue;
-                }
-
-                if (trecho.Length == 0) continue;
-
-                if (negrito)
-                {
-                    await ctx.AutoIt.HotKeyAsync("^", "b");
-                    await Task.Delay(120, ct);
-                }
-
-                await ctx.AutoIt.TypeTextAsync(trecho, atraso, ct, quebra);
-
-                if (negrito)
-                {
-                    await ctx.AutoIt.HotKeyAsync("^", "b");
-                    await Task.Delay(120, ct);
-                }
-            }
+            ctx.Log($"  ⌨ Colar {texto.Length} caractere(s) com negrito");
+            await ClipboardExecutor.CopiarAsync(texto, true, ct);
+            await Task.Delay(100, ct);
+            await ctx.AutoIt.HotKeyAsync("^", "v");
+            await Task.Delay(300, ct);
         }
     }
 }

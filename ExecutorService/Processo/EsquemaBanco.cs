@@ -1,4 +1,3 @@
-using System.Data;
 using System.Data.Common;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -27,27 +26,9 @@ public static class EsquemaBanco
             return lista;
         }
 
-        var prov = Provider(con);
-        var d = prov.Dialect;
-        using var cn = FabricaConexao.Criar(con);
-        cn.Open();
-        if (d.UsesGetSchema)
-        {
-            var linhas = cn.GetSchema("Tables").Rows.Cast<DataRow>()
-                .Where(r => Convert.ToString(r["TABLE_TYPE"]) is "TABLE" or "VIEW")
-                .Select(r => Convert.ToString(r["TABLE_NAME"]) ?? "")
-                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
-            foreach (var n in linhas) Add("", n);
-            return lista;
-        }
-        using var cmd = cn.CreateCommand();
-        cmd.CommandText = d.ListTablesSql!;
-        using var rd = cmd.ExecuteReader();
-        while (rd.Read())
-        {
-            if (d.TablesHaveSchema) Add(Convert.ToString(rd.GetValue(0)), Convert.ToString(rd.GetValue(1)) ?? "");
-            else Add("", (Convert.ToString(rd.GetValue(0)) ?? "").Trim());
-        }
+        using var db = SourceReader.Abrir(con);
+        foreach (var tabela in db.ListTablesAsync().GetAwaiter().GetResult())
+            Add(tabela.Schema, tabela.Name.Trim());
         return lista;
     }
 
@@ -73,11 +54,10 @@ public static class EsquemaBanco
             return lista;
         }
 
-        var d = Provider(con).Dialect;
+        using var db = SourceReader.Abrir(con);
+        var d = db.Dialect;
         var alvoSql = (esquema.Length > 0 ? d.Quote(esquema) + "." : "") + d.Quote(nome);
-        using var cn = FabricaConexao.Criar(con);
-        cn.Open();
-        using var cmd = cn.CreateCommand();
+        using var cmd = db.Connection.CreateCommand();
         cmd.CommandText = $"SELECT * FROM {alvoSql} WHERE 1 = 0";
         using var rd = cmd.ExecuteReader();
         for (int i = 0; i < rd.FieldCount; i++)
@@ -90,11 +70,6 @@ public static class EsquemaBanco
         }
         return lista;
     }
-
-    private static ProviderInfo Provider(JsonObject con) =>
-        ProviderCatalog.TryGet(SourceReader.S(con, "provider"), out var p) && !p.IsFile
-            ? p
-            : throw new NotSupportedException("Provider não suportado para banco de dados.");
 
     private static string Categoria(Type? t, string nativo)
     {
