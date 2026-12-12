@@ -1,0 +1,1510 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<Acoes versao="1">
+	<Categoria nome="Teclado / Mouse">
+
+		<Acao nome="clique" rotulo="Clique" icone="◉" executor="mouse.clique"
+			  resumo="Clique ({botao}) em X:{X} Y:{Y}"
+			  descricao="Move o mouse até a posição e clica (1 a 10 cliques, botão esquerdo, direito ou meio).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Clique do Mouse" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="posVar" rotulo="Posição de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável com a posição no formato 'X,Y'. Se preenchida, substitui X e Y."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de clicar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="X" rotulo="X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal na tela, em pixels."/>
+			<Propriedade nome="Y" rotulo="Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical na tela, em pixels."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="20" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Velocidade do movimento do mouse: 1 = mais rápido, 100 = mais lento."/>
+			<Propriedade nome="botao" rotulo="Botão" tipo="lista" opcoes="Esquerdo|Direito|Meio" padrao="Esquerdo" categoria="2 - Ação/Posição"
+						 descricao="Botão do mouse usado no clique."/>
+			<Propriedade nome="cliques" rotulo="Número de cliques" tipo="int" padrao="1" min="1" max="10" categoria="2 - Ação/Posição"
+						 descricao="1 = clique simples, 2 = duplo clique, etc."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="mover" rotulo="Mover" icone="➤" executor="mouse.mover"
+			  resumo="Mover para X:{X} Y:{Y}"
+			  descricao="Move o cursor do mouse até a posição, sem clicar.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Mover Mouse" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="posVar" rotulo="Posição de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável com a posição no formato 'X,Y'. Se preenchida, substitui X e Y."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de mover. Vazio = não troca de janela."/>
+
+			<Propriedade nome="X" rotulo="X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal na tela, em pixels."/>
+			<Propriedade nome="Y" rotulo="Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical na tela, em pixels."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="10" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Velocidade do movimento: 1 = mais rápido, 100 = mais lento."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arrastar" rotulo="Arrastar" icone="⇄" executor="mouse.arrastar"
+			  resumo="De X:{DeX} Y:{DeY} → X:{ParaX} Y:{ParaY}"
+			  descricao="Pressiona o botão esquerdo no ponto de origem, arrasta e solta no ponto de destino.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Arrastar Mouse" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de arrastar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="DeX" rotulo="Origem De X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal onde o arrasto começa."/>
+			<Propriedade nome="DeY" rotulo="Origem De Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical onde o arrasto começa."/>
+
+			<Propriedade nome="ParaX" rotulo="Destino Para X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal onde o botão é solto."/>
+			<Propriedade nome="ParaY" rotulo="Destino Para Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical onde o botão é solto."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="5" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Velocidade do arrasto: 1 = mais rápido, 100 = mais lento."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="scroll" rotulo="Scroll" icone="↕" executor="mouse.scroll"
+			  resumo="Scroll {direcao} ×{cliques} em X:{X} Y:{Y}"
+			  descricao="Posiciona o mouse e gira a roda (Down = para baixo, Up = para cima).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Scroll do Mouse" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="posVar" rotulo="Posição de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável com a posição no formato 'X,Y'. Se preenchida, substitui X e Y."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de rolar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="X" rotulo="X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal onde a roda será girada."/>
+			<Propriedade nome="Y" rotulo="Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical onde a roda será girada."/>
+			<Propriedade nome="direcao" rotulo="Direção" tipo="lista" opcoes="Down|Up" padrao="Down" categoria="2 - Ação/Posição"
+						 descricao="Down rola para baixo; Up rola para cima."/>
+			<Propriedade nome="cliques" rotulo="Quantidade de cliques da roda" tipo="int" padrao="3" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Quantos 'cliques' da roda serão enviados."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="10" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Velocidade do movimento do mouse: 1 = mais rápido, 100 = mais lento."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="palavra" rotulo="Selecionar palavra" icone="▣" executor="mouse.palavra"
+			  resumo="Cliques ×{cliques} em X:{X} Y:{Y}"
+			  descricao="Clica na posição para selecionar a palavra sob o cursor (2 cliques = palavra, 3 = linha/parágrafo).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Selecionar Palavra" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="posVar" rotulo="Posição de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável com a posição no formato 'X,Y'. Se preenchida, substitui X e Y."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de selecionar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="X" rotulo="X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal sobre a palavra."/>
+			<Propriedade nome="Y" rotulo="Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical sobre a palavra."/>
+			<Propriedade nome="cliques" rotulo="Número de cliques" tipo="int" padrao="2" min="1" max="10" categoria="2 - Ação/Posição"
+						 descricao="2 = duplo clique (seleciona a palavra), 3 = triplo clique (seleciona a linha/parágrafo)."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="20" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Velocidade do movimento do mouse: 1 = mais rápido, 100 = mais lento."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="texto" rotulo="Selecionar texto" icone="▤" executor="mouse.texto"
+			  resumo="De X:{DeX} Y:{DeY} até X:{AteX} Y:{AteY}"
+			  descricao="Seleciona um trecho de texto arrastando o mouse do ponto inicial ao final.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Selecionar Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de selecionar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="DeX" rotulo="Início De X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal do início do texto."/>
+			<Propriedade nome="DeY" rotulo="Início De Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical do início do texto."/>
+
+			<Propriedade nome="AteX" rotulo="Fim Até X" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada horizontal do fim do texto."/>
+			<Propriedade nome="AteY" rotulo="Fim Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="2 - Ação/Posição"
+						 descricao="Coordenada vertical do fim do texto."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="5" min="1" max="100" categoria="2 - Ação/Posição"
+						 descricao="Velocidade do arrasto: 1 = mais rápido, 100 = mais lento."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="digitar" rotulo="Digitar texto" icone="T" executor="teclado.digitar"
+			  resumo="Digitar: {texto}{textoVar}"
+			  descricao="Digita o texto no campo que estiver com o foco. O texto pode vir de uma variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Digitar Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de digitar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="textoVar" rotulo="Texto de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável com o texto a digitar. Se preenchida, substitui o campo Texto."/>
+			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Texto a digitar. Com 'Interpretar variáveis' marcado, {{nome}} é trocado pelo valor da variável."/>
+			<Propriedade nome="atraso" rotulo="Atraso entre teclas (ms)" tipo="int" padrao="30" min="0" max="5000" categoria="2 - Ação"
+						 descricao="Pausa entre uma tecla e outra, em milissegundos. 0 = o mais rápido possível."/>
+			<Propriedade nome="quebraLinha" rotulo="Quebra de linha" tipo="lista" opcoes="Shift+Enter|Enter|Espaço|Ignorar" padrao="Shift+Enter" categoria="2 - Ação"
+						 descricao="Como digitar cada quebra de linha do texto. Shift+Enter: nova linha sem enviar (chats). Enter: tecla Enter (editores, células do Excel). Espaço: troca a quebra por um espaço. Ignorar: remove a quebra."/>
+			<Propriedade nome="interpretar" rotulo="Interpretar variáveis (ex: {{i}})" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Troca {{nome}} dentro do Texto pelo valor da variável. Use chave dupla; variável inexistente vira texto vazio."/>
+			<Propriedade nome="formatarNegrito" rotulo="Negrito com **texto**" tipo="bool" padrao="True" categoria="2 - Ação"
+									 descricao="Trechos entre ** ** são digitados em negrito (envia Ctrl+B antes e depois). Só tem efeito em editores com formatação (Gmail, Word, Docs). Desmarque para digitar os asteriscos literalmente."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="tecla" rotulo="Tecla especial" icone="⌨" executor="teclado.tecla"
+			  resumo="{ctrl}{shift}{alt}{tecla}"
+			  descricao="Pressiona uma tecla ou atalho (ex.: Ctrl + C, Enter, Tab, F5).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Tecla Especial" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de pressionar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="tecla" rotulo="Tecla" tipo="texto" padrao="Enter" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Tecla a pressionar: uma letra/número (C, 5) ou o nome de uma tecla especial (Enter, Tab, Esc, Delete, F5...)."/>
+			<Propriedade nome="ctrl" rotulo="Ctrl" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Mantém Ctrl pressionado junto com a tecla."/>
+			<Propriedade nome="shift" rotulo="Shift" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Mantém Shift pressionado junto com a tecla."/>
+			<Propriedade nome="alt" rotulo="Alt" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Mantém Alt pressionado junto com a tecla."/>
+
+			<Propriedade nome="repeticoes" rotulo="Repetições" tipo="int" padrao="1" min="1" max="1000" categoria="2 - Ação"
+			 descricao="Quantas vezes pressionar a tecla ou atalho em sequência. 4 = quatro Enters, sem precisar de vários cards."/>
+
+			<Propriedade nome="intervaloRepeticao" rotulo="Intervalo entre repetições (ms)" tipo="int" padrao="100" min="0" max="60000" categoria="2 - Ação"
+						 descricao="Pausa entre uma repetição e a seguinte, em milissegundos. 0 = o mais rápido possível."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="posicaoVar" rotulo="Posição do mouse" icone="⌖" executor="variavel.posicao"
+			  resumo="Posição do mouse → {variavel}"
+			  descricao="Guarda a posição atual do cursor na variável, no formato X,Y (use em 'Posição de origem (variável)' dos cards de mouse).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Posição do Mouse" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="posicao" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe a posição X,Y (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+
+		<!-- 1) Dentro da Categoria "Teclado / Mouse", antes de </Categoria> -->
+
+		<Acao nome="clipCopiar" grupo="Área de transferência" rotulo="Copiar / colar texto" icone="📋" executor="clipboard.copiar"
+			  resumo="{texto}"
+			  descricao="Coloca um texto na área de transferência e, se marcado, cola com Ctrl+V. Bem mais rápido e confiável que digitar textos longos.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Copiar Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral" habilitarSe="colar"
+						 descricao="Parte do título da janela a ativar antes de colar. Vazio = cola na janela que estiver em foco."/>
+			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Texto a copiar. Com 'Interpretar variáveis' marcado, aceita {{variável}}. Vazio = limpa a área de transferência."/>
+			<Propriedade nome="interpretar" rotulo="Interpretar variáveis (ex: {{i}})" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Troca {{nome}} dentro do Texto pelo valor da variável. Desmarque para copiar as chaves literalmente."/>
+			<Propriedade nome="formatarNegrito" rotulo="Negrito com **texto**" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Trechos entre ** ** são copiados em negrito. O negrito só aparece em editores com formatação (Gmail, Word); nos demais entra o texto sem os asteriscos. Desmarque para manter os asteriscos."/>
+			<Propriedade nome="colar" rotulo="Colar em seguida (Ctrl+V)" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: cola o texto no campo em foco. Desmarcado: só copia."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="clipLer" grupo="Área de transferência" rotulo="Ler área de transferência" icone="📥" executor="clipboard.ler"
+			  resumo="Área de transferência → {variavel}"
+			  descricao="Guarda numa variável o texto que está na área de transferência (ex.: depois de um card Tecla especial com Ctrl + C).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Ler Área de Transferência" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="aparar" rotulo="Remover espaços das pontas" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Tira espaços e quebras de linha do início e do fim."/>
+			<Propriedade nome="timeoutMs" rotulo="Esperar texto (ms)" tipo="int" padrao="1000" min="0" max="60000" categoria="2 - Ação"
+						 descricao="Se a área de transferência estiver vazia, continua tentando até esse tempo. 0 = lê uma vez."/>
+			<Propriedade nome="erroSeVazio" rotulo="Erro se estiver vazia" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: sem texto, dá erro. Desmarcado: grava vazio e segue."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="copiado" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe o texto copiado (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+
+
+
+	</Categoria>
+
+	<Categoria nome="Janela / App" cor="#3C3489">
+
+		<Acao nome="abrirApp" rotulo="Abrir aplicativo" icone="⚡" executor="janela.abrir"
+		      resumo="{caminho} {argumentos}"
+		      descricao="Abre um programa ou arquivo, com argumentos opcionais. Pode aguardar o carregamento antes de seguir.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Abrir Aplicativo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="caminho" rotulo="Caminho" tipo="arquivo" obrigatorio="true" filtro="Executáveis (*.exe)|*.exe|Todos os arquivos (*.*)|*.*" categoria="2 - Ação"
+						 descricao="Executável ou arquivo a abrir. Aceita {{variável}} e variáveis de ambiente como %TEMP%."/>
+			<Propriedade nome="argumentos" rotulo="Argumentos" tipo="texto" categoria="2 - Ação"
+						 descricao="Argumentos de linha de comando. Aceita {{variável}}."/>
+			<Propriedade nome="aguardarCarregamento" rotulo="Aguardar carregamento" tipo="bool" padrao="true" categoria="2 - Ação"
+						 descricao="Marcado: espera 1,5 s depois de abrir, para o programa terminar de carregar."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="focarJanela" rotulo="Focar janela" icone="□" executor="janela.focar"
+		      resumo="{tituloJanela}"
+		      descricao="Traz uma janela para a frente e a ativa, localizando-a por parte do título.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Focar Janela" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="tituloJanela" rotulo="Título da janela" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Parte do título da janela. Aceita {{variável}}. Também aceita [HANDLE:0x1234] para focar por handle."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+	</Categoria>
+
+	<Categoria nome="Variáveis" cor="#3B6D11">
+
+		<Acao nome="definirVar" rotulo="Definir variável" icone="=" executor="variavel.definir"
+			  resumo="{variavel} = {valor}"
+			  descricao="Cria ou altera uma variável do fluxo. Use {{nome}} em outros cards para ler o valor.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Definir Variável" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da variável" tipo="texto" padrao="minhaVar" categoria="2 - Ação"
+						 descricao="Nome da variável, sem chaves (ex.: cliente)."/>
+			<Propriedade nome="valor" rotulo="Valor" tipo="texto" categoria="2 - Ação"
+						 descricao="Valor a guardar. {{outra}} é trocado pelo valor de outra variável."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="aleatorio" rotulo="Número aleatório" icone="🎲" executor="variavel.aleatorio"
+			  resumo="[{min}-{max}] → {variavel}"
+			  descricao="Sorteia um número inteiro entre o mínimo e o máximo (inclusive) e guarda na variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Número Aleatório" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="min" rotulo="Valor mínimo" tipo="int" padrao="0" min="-999999999" max="999999999" categoria="2 - Ação"
+						 descricao="Menor número possível."/>
+			<Propriedade nome="max" rotulo="Valor máximo" tipo="int" padrao="100" min="-999999999" max="999999999" categoria="2 - Ação"
+						 descricao="Maior número possível."/>
+
+			<Propriedade nome="variavel" rotulo="Variável do resultado" tipo="texto" padrao="numeroAleatorio" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe o número sorteado (sem chaves). Para usar em outro card, escreva {{nome}}; no Digitar texto, deixe 'Interpretar variáveis' marcado."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="dataHora" rotulo="Data e hora" icone="🕒" executor="variavel.datahora"
+			  resumo="{formato} → {variavel}"
+			  descricao="Guarda na variável a data/hora atual (ou deslocada) no formato escolhido.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Data e Hora" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="formato" rotulo="Formato" tipo="texto" padrao="dd/MM/yyyy HH:mm:ss" categoria="2 - Ação"
+						 descricao="Formato da data. Ex.: dd/MM/yyyy HH:mm:ss, yyyy-MM-dd, HH:mm, dd/MM/yyyy."/>
+			<Propriedade nome="quantidade" rotulo="Somar/subtrair" tipo="int" padrao="0" min="-99999" max="99999" categoria="2 - Ação"
+						 descricao="Quanto somar (negativo subtrai). Sem 'Acumular': soma à data/hora atual (0 = agora). Com 'Acumular': soma ao valor da execução anterior do card."/>
+			<Propriedade nome="unidade" rotulo="Unidade" tipo="lista" padrao="Dias" opcoes="Segundos|Minutos|Horas|Dias|Meses|Anos" categoria="2 - Ação"
+						 descricao="Unidade usada em Somar/subtrair."/>
+			<Propriedade nome="acumular" rotulo="Acumular a cada execução" tipo="bool" padrao="False" categoria="2 - Ação"
+								 descricao="Desmarcado: a variável recebe AGORA + o deslocamento. Marcado: a 1ª vez grava o Valor inicial e, a cada nova execução do card (ex.: dentro de um laço), soma o deslocamento ao valor anterior. Ex.: +1 Minutos → 00:00, 00:01, 00:02..."/>
+			<Propriedade nome="valorInicial" rotulo="Valor inicial" tipo="texto" padrao="" categoria="2 - Ação" habilitarSe="acumular"
+								 descricao="Valor da 1ª execução, no mesmo formato do campo Formato (ex.: 00:00 ou 07/12/2026 08:30). Vazio = hora atual. Aceita {{variável}}."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="dataHora" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe a data (sem chaves)."/>
+
+			<Propriedade nome="repetir" rotulo="Repetir no intervalo" tipo="bool" padrao="False" categoria="3 - Agenda"
+						 descricao="Marcado: a cada intervalo, atualiza a variável e executa de novo os cards ligados depois deste, enquanto estiver dentro da janela. Desmarcado: só segue o fluxo (uma vez)."/>
+			<Propriedade nome="limitarPeriodo" rotulo="Limitar por período de datas" tipo="bool" padrao="False" categoria="3 - Agenda"
+						 descricao="Só executa entre a Data inicial e a Data final (inclusive). Fora do período o fluxo espera a próxima abertura; se o período já acabou, o card avisa ou dá erro."/>
+			<Propriedade nome="dataInicial" rotulo="Data inicial" tipo="texto" padrao="" mascara="data" habilitarSe="limitarPeriodo" categoria="3 - Agenda"
+						 descricao="Formato dd/MM/aaaa. Usada com 'Limitar por período de datas'. Vazio = sem limite inicial. Aceita {{variável}}."/>
+			<Propriedade nome="dataFinal" rotulo="Data final" tipo="texto" padrao="" mascara="data" habilitarSe="limitarPeriodo" categoria="3 - Agenda"
+						 descricao="Formato dd/MM/aaaa. Usada com 'Limitar por período de datas'. Vazio = sem limite final. Aceita {{variável}}."/>
+			<Propriedade nome="horaInicial" rotulo="Horário inicial" tipo="texto" padrao="08:00" mascara="hora" habilitarSe="repetir|limitarPeriodo" categoria="3 - Agenda"
+						 descricao="Formato HH:mm. Início da janela diária (vale quando 'Repetir' ou 'Limitar por período' está marcado). Vazio = 00:00. A janela pode virar a meia-noite (ex.: 22:00 → 06:00); então a data do período vale para o dia em que ela começa."/>
+			<Propriedade nome="horaFinal" rotulo="Horário final" tipo="texto" padrao="18:00" mascara="hora" habilitarSe="repetir|limitarPeriodo" categoria="3 - Agenda"
+						 descricao="Formato HH:mm. Fim da janela diária. Vazio = 23:59:59."/>
+			<Propriedade nome="intervalo" rotulo="Intervalo (segundos)" tipo="int" padrao="300" min="1" max="86400" habilitarSe="repetir" categoria="3 - Agenda"
+						 descricao="Tempo entre uma execução e a próxima (só com 'Repetir no intervalo'). A contagem parte do início de cada execução."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="calcular" rotulo="Calcular" icone="∑" executor="variavel.calcular"
+			  resumo="{valorA} {operacao} {valorB} → {variavel}"
+			  descricao="Faz uma operação matemática entre dois valores e guarda o resultado na variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Calcular" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" padrao="0" categoria="2 - Ação"
+						 descricao="Primeiro valor. Aceita {{variavel}}."/>
+			<Propriedade nome="operacao" rotulo="Operação" tipo="lista" padrao="Somar" opcoes="Somar|Subtrair|Multiplicar|Dividir|Resto|Potência" categoria="2 - Ação"
+						 descricao="Operação a executar."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" padrao="1" categoria="2 - Ação"
+						 descricao="Segundo valor. Aceita {{variavel}}."/>
+			<Propriedade nome="casas" rotulo="Casas decimais" tipo="int" padrao="-1" min="-1" max="10" categoria="2 - Ação"
+						 descricao="Arredonda o resultado. -1 = automático (sem arredondar)."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="resultado" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe o resultado (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="textoVar" rotulo="Manipular texto" icone="Aa" executor="variavel.texto"
+			  resumo="{operacao} → {variavel}"
+			  descricao="Transforma um texto (maiúsculas, substituir, extrair trecho...) e guarda o resultado na variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Manipular Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="origem" rotulo="Texto de origem" tipo="texto" categoria="2 - Ação"
+						 descricao="Texto a transformar. Aceita {{variavel}}."/>
+			<Propriedade nome="operacao" rotulo="Operação" tipo="lista" padrao="Maiúsculas" opcoes="Maiúsculas|Minúsculas|Remover espaços|Substituir|Extrair trecho|Tamanho" categoria="2 - Ação"
+						 descricao="Transformação a aplicar."/>
+			<Propriedade nome="valorA" rotulo="Parâmetro 1" tipo="texto" categoria="2 - Ação"
+						 descricao="Substituir: texto a procurar. Extrair trecho: posição inicial (0 = primeiro caractere). Demais: não usado."/>
+			<Propriedade nome="valorB" rotulo="Parâmetro 2" tipo="texto" categoria="2 - Ação"
+						 descricao="Substituir: texto novo. Extrair trecho: quantidade de caracteres (vazio = até o fim). Demais: não usado."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="textoResultado" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe o resultado (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="removerVar" rotulo="Remover variável" icone="✕" executor="variavel.remover"
+			  resumo="Remover {variavel}"
+			  descricao="Apaga uma variável do fluxo.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Remover Variável" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da variável" tipo="texto" categoria="2 - Ação"
+						 descricao="Nome da variável a apagar (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="logVar" rotulo="Registrar no log" icone="💬" executor="variavel.log"
+			  resumo="Log: {mensagem}"
+			  descricao="Escreve uma mensagem no registro de execução. Útil para conferir o valor de variáveis.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Registrar no Log" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="mensagem" rotulo="Mensagem" tipo="texto" categoria="2 - Ação"
+						 descricao="Texto a registrar. Ex.: Cliente atual: {{cliente}}."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="criarLista" grupo="Listas" rotulo="Criar lista" icone="☰" executor="variavel.lista"
+			  resumo="Lista → {variavel}"
+			  descricao="Monta uma lista a partir de um texto com itens separados por vírgula, linha etc. e guarda na variável (um item por linha).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Criar Lista" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="daTabela" rotulo="Ler de uma tabela (CSV/Excel)" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: a lista é uma coluna de uma tabela lida por Extração de Dados (um item por linha). Depois use Operar lista: Distinct, Agrupar e contar etc."/>
+			<Propriedade nome="tabela" rotulo="Nome da tabela" tipo="texto" padrao="dados" habilitarSe="daTabela" categoria="2 - Ação"
+						 descricao="Nome dado em 'Nome da tabela (variável)' na Extração de Dados."/>
+			<Propriedade nome="campo" rotulo="Campo (coluna)" tipo="texto" habilitarSe="daTabela" categoria="2 - Ação"
+						 descricao="Nome da coluna da tabela. Ex.: Email."/>
+			<Propriedade nome="itens" rotulo="Itens" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Itens separados pelo separador escolhido. Aceita {{variável}}. Ex.: Ana, Bruno, Carla. Vazio = lista vazia. Ignorado se 'Ler de uma tabela' estiver marcado."/>
+			<Propriedade nome="separador" rotulo="Separador" tipo="lista" padrao="Vírgula" opcoes="Vírgula|Ponto e vírgula|Quebra de linha|Barra vertical|Tabulação|Espaço|Personalizado" categoria="2 - Ação"
+						 descricao="Como os itens estão separados no texto acima."/>
+			<Propriedade nome="separadorTexto" rotulo="Separador personalizado" tipo="texto" categoria="2 - Ação"
+						 descricao="Usado só com Separador = Personalizado. Aceita \n e \t."/>
+			<Propriedade nome="aparar" rotulo="Remover espaços das pontas" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Tira espaços antes e depois de cada item."/>
+			<Propriedade nome="ignorarVazios" rotulo="Ignorar itens vazios" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Descarta itens em branco (ex.: vírgula sobrando no fim)."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="lista" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe a lista (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="operarLista" grupo="Listas" rotulo="Operar lista" icone="⇅" executor="variavel.listaop"
+			  resumo="{operacao} → {variavel}"
+			  descricao="Aplica uma operação sobre uma lista (distinct, agrupar, ordenar, filtrar, contar, união...) e guarda o resultado na variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Operar Lista" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="origem" rotulo="Lista de origem" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Normalmente {{minhaLista}}. Também aceita itens digitados, um por linha."/>
+			<Propriedade nome="operacao" rotulo="Operação" tipo="lista" padrao="Distinct (remover repetidos)"
+						 opcoes="Distinct (remover repetidos)|Agrupar e contar|Ordenar crescente|Ordenar decrescente|Inverter|Embaralhar|Remover vazios|Filtrar (contém)|Filtrar (não contém)|Adicionar item|Remover item|Fatia (trecho)|União|Interseção|Diferença|Contar itens|Primeiro item|Último item|Item na posição|Posição do item|Contém item|Juntar em texto|Somar|Média|Mínimo|Máximo"
+						 categoria="2 - Ação"
+						 descricao="Operações que devolvem LISTA: Distinct, Agrupar e contar (linhas 'valor|quantidade'), Ordenar, Inverter, Embaralhar, Remover vazios, Filtrar, Adicionar/Remover item, Fatia, União, Interseção, Diferença. Operações que devolvem UM VALOR: Contar, Primeiro, Último, Item na posição, Posição do item, Contém, Juntar em texto, Somar, Média, Mínimo, Máximo."/>
+			<Propriedade nome="valorA" rotulo="Parâmetro 1" tipo="texto" categoria="2 - Ação"
+						 descricao="Filtrar/Remover/Adicionar/Contém/Posição do item: o texto ou item. Item na posição: posição (0 = primeiro). Fatia: posição inicial (0 = primeiro). União/Interseção/Diferença: a outra lista ({{outraLista}}). Juntar em texto: separador (padrão ', '). Aceita {{variável}}."/>
+			<Propriedade nome="valorB" rotulo="Parâmetro 2" tipo="texto" categoria="2 - Ação"
+						 descricao="Fatia: quantidade de itens (vazio = até o fim). Adicionar item: posição onde inserir (vazio = no fim). Demais: não usado."/>
+			<Propriedade nome="ignorarMaiusculas" rotulo="Ignorar maiúsculas/minúsculas" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Distinct, Agrupar, Filtrar, Remover, Contém, União, Interseção e Diferença tratam 'Ana' e 'ana' como iguais."/>
+			<Propriedade nome="numerica" rotulo="Tratar como números" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Ordenar compara como número (2 vem antes de 10). Somar, Média, Mínimo e Máximo sempre usam números."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="resultadoLista" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe o resultado (sem chaves). Pode ser a mesma da origem."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="adicionarLista" grupo="Listas" rotulo="Adicionar à lista" icone="＋" executor="variavel.listaadd"
+			  resumo="{item} → {variavel}"
+			  descricao="Acrescenta um item ao fim de uma lista que já está numa variável (se a variável não existir, ela é criada).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Adicionar à Lista" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Lista (variável)" tipo="texto" padrao="lista" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Nome da variável que guarda a lista (sem chaves)."/>
+			<Propriedade nome="item" rotulo="Item" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Item a acrescentar. Texto, número ou {{variável}}."/>
+			<Propriedade nome="semDuplicar" rotulo="Não adicionar se já existir" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: só acrescenta se o item ainda não estiver na lista."/>
+			<Propriedade nome="ignorarMaiusculas" rotulo="Ignorar maiúsculas/minúsculas" tipo="bool" padrao="False" habilitarSe="semDuplicar" categoria="2 - Ação"
+						 descricao="Na verificação de duplicado, 'Ana' e 'ana' são o mesmo item."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="existeLista" grupo="Listas" rotulo="Item existe na lista" icone="∈" executor="variavel.listaexiste"
+			  resumo="{item} em {origem} → {variavel}"
+			  descricao="Verifica se um item está numa lista e guarda True ou False na variável. Para decidir o caminho do fluxo, use o operador 'está na lista' direto no If.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Item Existe na Lista" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="item" rotulo="Item" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Item procurado. Texto, número ou {{variável}}."/>
+			<Propriedade nome="origem" rotulo="Lista" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Nome da variável da lista ou {{minhaLista}}."/>
+			<Propriedade nome="ignorarMaiusculas" rotulo="Ignorar maiúsculas/minúsculas" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="'Ana' e 'ana' são o mesmo item."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="existe" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Nome da variável que recebe True ou False (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" padrao="Stop" opcoes="Stop|Continue|Retry" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+	</Categoria>
+
+	<Categoria nome="Condições">
+		<Acao nome="if" grupo="Condição" rotulo="If / Else" icone="?" executor="fluxo.if"
+					  resumo="{valorA} {operador} {valorB}"
+					  descricao="Testa uma ou mais condições (combine com E, OU, OU SENÃO). Se o resultado for verdadeiro segue pela 1ª saída (✓ Sim); se falso, pela 2ª (✗ Não).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="If" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Primeiro valor da comparação. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador" rotulo="Operador" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio|está na lista|não está na lista" categoria="2 - Ação"
+						 descricao="Se A e B forem números, compara como número (1.234,5 = 1234.5); senão compara como texto, sem diferenciar maiúsculas."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" categoria="2 - Ação"
+						 descricao="Segundo valor da comparação. Não é usado em 'está vazio' e 'não está vazio'. Em 'está na lista' / 'não está na lista': a lista ({{minhaLista}} ou o nome da variável); o Valor A é o item procurado."/>
+			<Propriedade nome="usarCond2" rotulo="Adicionar condição 2" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Liga mais uma comparação a este card. As condições são avaliadas em ordem, da 1ª para a última, combinando com o resultado acumulado."/>
+			<Propriedade nome="combinar2" rotulo="Combinar condição 2" tipo="lista" padrao="E (AND)" opcoes="E (AND)|OU (OR)|OU SENÃO (OrElse)" habilitarSe="usarCond2" categoria="2 - Ação"
+						 descricao="E (AND): só segue por Sim se o resultado até aqui e esta condição forem verdadeiros. OU (OR): basta um dos dois. OU SENÃO (OrElse): como OU, mas só testa esta condição se o resultado até aqui for falso."/>
+			<Propriedade nome="valorA2" rotulo="Valor A (2)" tipo="texto" habilitarSe="usarCond2" categoria="2 - Ação"
+						 descricao="Primeiro valor da condição 2. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador2" rotulo="Operador (2)" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio|está na lista|não está na lista" habilitarSe="usarCond2" categoria="2 - Ação"
+						 descricao="Mesmos operadores da condição 1."/>
+			<Propriedade nome="valorB2" rotulo="Valor B (2)" tipo="texto" habilitarSe="usarCond2" categoria="2 - Ação"
+						 descricao="Segundo valor da condição 2. Não é usado em 'está vazio' e 'não está vazio'."/>
+			<Propriedade nome="usarCond3" rotulo="Adicionar condição 3" tipo="bool" padrao="False" habilitarSe="usarCond2" categoria="2 - Ação"
+						 descricao="Liga mais uma comparação a este card. As condições são avaliadas em ordem, da 1ª para a última, combinando com o resultado acumulado."/>
+			<Propriedade nome="combinar3" rotulo="Combinar condição 3" tipo="lista" padrao="E (AND)" opcoes="E (AND)|OU (OR)|OU SENÃO (OrElse)" habilitarSe="usarCond3" categoria="2 - Ação"
+						 descricao="E (AND): só segue por Sim se o resultado até aqui e esta condição forem verdadeiros. OU (OR): basta um dos dois. OU SENÃO (OrElse): como OU, mas só testa esta condição se o resultado até aqui for falso."/>
+			<Propriedade nome="valorA3" rotulo="Valor A (3)" tipo="texto" habilitarSe="usarCond3" categoria="2 - Ação"
+						 descricao="Primeiro valor da condição 3. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador3" rotulo="Operador (3)" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio|está na lista|não está na lista" habilitarSe="usarCond3" categoria="2 - Ação"
+						 descricao="Mesmos operadores da condição 1."/>
+			<Propriedade nome="valorB3" rotulo="Valor B (3)" tipo="texto" habilitarSe="usarCond3" categoria="2 - Ação"
+						 descricao="Segundo valor da condição 3. Não é usado em 'está vazio' e 'não está vazio'."/>
+			<Propriedade nome="usarCond4" rotulo="Adicionar condição 4" tipo="bool" padrao="False" habilitarSe="usarCond3" categoria="2 - Ação"
+						 descricao="Liga mais uma comparação a este card. As condições são avaliadas em ordem, da 1ª para a última, combinando com o resultado acumulado."/>
+			<Propriedade nome="combinar4" rotulo="Combinar condição 4" tipo="lista" padrao="E (AND)" opcoes="E (AND)|OU (OR)|OU SENÃO (OrElse)" habilitarSe="usarCond4" categoria="2 - Ação"
+						 descricao="E (AND): só segue por Sim se o resultado até aqui e esta condição forem verdadeiros. OU (OR): basta um dos dois. OU SENÃO (OrElse): como OU, mas só testa esta condição se o resultado até aqui for falso."/>
+			<Propriedade nome="valorA4" rotulo="Valor A (4)" tipo="texto" habilitarSe="usarCond4" categoria="2 - Ação"
+						 descricao="Primeiro valor da condição 4. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador4" rotulo="Operador (4)" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio|está na lista|não está na lista" habilitarSe="usarCond4" categoria="2 - Ação"
+						 descricao="Mesmos operadores da condição 1."/>
+			<Propriedade nome="valorB4" rotulo="Valor B (4)" tipo="texto" habilitarSe="usarCond4" categoria="2 - Ação"
+						 descricao="Segundo valor da condição 4. Não é usado em 'está vazio' e 'não está vazio'."/>
+		</Acao>
+
+		<Acao nome="elseif" grupo="Condição" rotulo="Else If" icone="?:" executor="fluxo.elseif"
+		  resumo="{valorA} {operador} {valorB}"
+		  descricao="Outra condição, testada só quando o If anterior deu falso. Ligue-o na 2ª saída (✗ Não) do If ou de outro Else If.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Else If" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Primeiro valor da comparação. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador" rotulo="Operador" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio|está na lista|não está na lista" categoria="2 - Ação"
+						 descricao="Se A e B forem números, compara como número; senão compara como texto, sem diferenciar maiúsculas."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" categoria="2 - Ação"
+						 descricao="Segundo valor da comparação. Não é usado em 'está vazio' e 'não está vazio'. Em 'está na lista' / 'não está na lista': a lista ({{minhaLista}} ou o nome da variável); o Valor A é o item procurado."/>
+			<Propriedade nome="usarCond2" rotulo="Adicionar condição 2" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Liga mais uma comparação a este card. As condições são avaliadas em ordem, da 1ª para a última, combinando com o resultado acumulado."/>
+			<Propriedade nome="combinar2" rotulo="Combinar condição 2" tipo="lista" padrao="E (AND)" opcoes="E (AND)|OU (OR)|OU SENÃO (OrElse)" habilitarSe="usarCond2" categoria="2 - Ação"
+						 descricao="E (AND): só segue por Sim se o resultado até aqui e esta condição forem verdadeiros. OU (OR): basta um dos dois. OU SENÃO (OrElse): como OU, mas só testa esta condição se o resultado até aqui for falso."/>
+			<Propriedade nome="valorA2" rotulo="Valor A (2)" tipo="texto" habilitarSe="usarCond2" categoria="2 - Ação"
+						 descricao="Primeiro valor da condição 2. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador2" rotulo="Operador (2)" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio|está na lista|não está na lista" habilitarSe="usarCond2" categoria="2 - Ação"
+						 descricao="Mesmos operadores da condição 1."/>
+			<Propriedade nome="valorB2" rotulo="Valor B (2)" tipo="texto" habilitarSe="usarCond2" categoria="2 - Ação"
+						 descricao="Segundo valor da condição 2. Não é usado em 'está vazio' e 'não está vazio'."/>
+			<Propriedade nome="usarCond3" rotulo="Adicionar condição 3" tipo="bool" padrao="False" habilitarSe="usarCond2" categoria="2 - Ação"
+						 descricao="Liga mais uma comparação a este card. As condições são avaliadas em ordem, da 1ª para a última, combinando com o resultado acumulado."/>
+			<Propriedade nome="combinar3" rotulo="Combinar condição 3" tipo="lista" padrao="E (AND)" opcoes="E (AND)|OU (OR)|OU SENÃO (OrElse)" habilitarSe="usarCond3" categoria="2 - Ação"
+						 descricao="E (AND): só segue por Sim se o resultado até aqui e esta condição forem verdadeiros. OU (OR): basta um dos dois. OU SENÃO (OrElse): como OU, mas só testa esta condição se o resultado até aqui for falso."/>
+			<Propriedade nome="valorA3" rotulo="Valor A (3)" tipo="texto" habilitarSe="usarCond3" categoria="2 - Ação"
+						 descricao="Primeiro valor da condição 3. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador3" rotulo="Operador (3)" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio|está na lista|não está na lista" habilitarSe="usarCond3" categoria="2 - Ação"
+						 descricao="Mesmos operadores da condição 1."/>
+			<Propriedade nome="valorB3" rotulo="Valor B (3)" tipo="texto" habilitarSe="usarCond3" categoria="2 - Ação"
+						 descricao="Segundo valor da condição 3. Não é usado em 'está vazio' e 'não está vazio'."/>
+			<Propriedade nome="usarCond4" rotulo="Adicionar condição 4" tipo="bool" padrao="False" habilitarSe="usarCond3" categoria="2 - Ação"
+						 descricao="Liga mais uma comparação a este card. As condições são avaliadas em ordem, da 1ª para a última, combinando com o resultado acumulado."/>
+			<Propriedade nome="combinar4" rotulo="Combinar condição 4" tipo="lista" padrao="E (AND)" opcoes="E (AND)|OU (OR)|OU SENÃO (OrElse)" habilitarSe="usarCond4" categoria="2 - Ação"
+						 descricao="E (AND): só segue por Sim se o resultado até aqui e esta condição forem verdadeiros. OU (OR): basta um dos dois. OU SENÃO (OrElse): como OU, mas só testa esta condição se o resultado até aqui for falso."/>
+			<Propriedade nome="valorA4" rotulo="Valor A (4)" tipo="texto" habilitarSe="usarCond4" categoria="2 - Ação"
+						 descricao="Primeiro valor da condição 4. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador4" rotulo="Operador (4)" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio|está na lista|não está na lista" habilitarSe="usarCond4" categoria="2 - Ação"
+						 descricao="Mesmos operadores da condição 1."/>
+			<Propriedade nome="valorB4" rotulo="Valor B (4)" tipo="texto" habilitarSe="usarCond4" categoria="2 - Ação"
+						 descricao="Segundo valor da condição 4. Não é usado em 'está vazio' e 'não está vazio'."/>
+		</Acao>
+	</Categoria>
+
+	<Categoria nome="Laços de Repetição">
+
+		<Acao nome="for" grupo="Laços" rotulo="For  (contador)" icone="↻" executor="laco.for"
+			  resumo="{variavel}: {de} → {ate} (passo {passo})"
+			  descricao="Repete o corpo contando de um número até outro. Limites e passo aceitam {{variável}}. O passo pode ser negativo (contagem regressiva).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Laço For" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável do contador" tipo="texto" padrao="i" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da variável que recebe o número da volta atual. Use {{nome}} nos outros cards para ler o valor."/>
+			<Propriedade nome="de" rotulo="De" tipo="texto" padrao="1" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Primeiro valor do contador. Número ou {{variável}}."/>
+			<Propriedade nome="ate" rotulo="Até (inclusive)" tipo="texto" padrao="10" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Último valor do contador, incluído. Número ou {{variável}}."/>
+			<Propriedade nome="passo" rotulo="Passo" tipo="texto" padrao="1" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Quanto soma a cada volta (1, 2, 5...). Negativo conta para trás (use De maior que Até). Não pode ser 0."/>
+			<Propriedade nome="maxIteracoes" rotulo="Máximo de repetições" tipo="int" padrao="100000" min="0" max="100000000" categoria="3 - Execução"
+						 descricao="Segurança: o laço para com erro ao passar deste número de repetições. 0 = sem limite."/>
+			<Propriedade nome="intervaloMs" rotulo="Intervalo entre repetições (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="3 - Execução"
+						 descricao="Pausa ao fim de cada repetição, em milissegundos. 0 = sem pausa."/>
+		</Acao>
+
+		<Acao nome="while" grupo="Laços" rotulo="While  (condição)" icone="⟳" executor="laco.while"
+			  resumo="{modo} {valorA} {operador} {valorB}"
+			  descricao="Repete o corpo enquanto a condição for verdadeira (ou até ela ficar verdadeira). A condição é verificada antes de cada volta.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Laço While" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="modo" rotulo="Repetir" tipo="lista" padrao="Enquanto" opcoes="Enquanto|Até que" categoria="1 - Geral"
+						 descricao="Enquanto: repete enquanto a condição for verdadeira. Até que: repete até a condição ficar verdadeira."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Primeiro valor da comparação. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador" rotulo="Operador" tipo="lista" padrao="igual a" opcoes="igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio" categoria="2 - Ação"
+						 descricao="Se A e B forem números, compara como número (1.234,5 = 1234.5); senão compara como texto, sem diferenciar maiúsculas."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" categoria="2 - Ação"
+						 descricao="Segundo valor da comparação. Não é usado em 'está vazio' e 'não está vazio'."/>
+			<Propriedade nome="contadorVar" rotulo="Contador de voltas (variável)" tipo="texto" categoria="2 - Ação"
+						 descricao="Opcional. Nome da variável que recebe o número da volta (1, 2, 3...)."/>
+			<Propriedade nome="maxIteracoes" rotulo="Máximo de repetições" tipo="int" padrao="1000" min="0" max="100000000" categoria="3 - Execução"
+						 descricao="Segurança contra laço infinito: para com erro ao passar deste número de repetições. 0 = sem limite (pare com Esc)."/>
+			<Propriedade nome="intervaloMs" rotulo="Intervalo entre repetições (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="3 - Execução"
+						 descricao="Pausa ao fim de cada repetição, em milissegundos. 0 = sem pausa."/>
+		</Acao>
+
+		<Acao nome="foreach" grupo="Laços" rotulo="ForEach  (lista)" icone="∀" executor="laco.foreach"
+			  resumo="Para cada {itemVar} em {listaVar}{lista}"
+			  descricao="Repete o corpo uma vez para cada item de uma lista (texto separado por vírgula, linha, etc.) ou para cada linha de uma tabela do Extrair CSV/Excel/JSON/XML/PDF.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Laço ForEach" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="listaVar" rotulo="Lista de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Nome de uma variável que contém a lista ou o nome de uma tabela (ex.: dados). Com tabela, percorre linha a linha. Se preenchida, substitui o campo Lista."/>
+			<Propriedade nome="lista" rotulo="Lista" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Itens separados pelo separador escolhido. Aceita {{variável}}. Ex.: Ana, Bruno, Carla. Para percorrer uma tabela use só {{dados}}: o separador é ignorado."/>
+			<Propriedade nome="separador" rotulo="Separador" tipo="lista" padrao="Vírgula" opcoes="Vírgula|Ponto e vírgula|Quebra de linha|Barra vertical|Tabulação|Espaço|Personalizado" categoria="2 - Ação"
+						 descricao="Como os itens estão separados dentro do texto."/>
+			<Propriedade nome="separadorTexto" rotulo="Separador personalizado" tipo="texto" categoria="2 - Ação"
+						 descricao="Usado só quando o Separador for Personalizado. \n = quebra de linha, \t = tabulação."/>
+			<Propriedade nome="itemVar" rotulo="Variável do item" tipo="texto" padrao="item" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Recebe o item da volta atual. Use {{item}} nos outros cards. Com tabela: {{item.Campo}} (valor da coluna), {{item.linha}} (linha no arquivo, para o Gravar no CSV) e {{item.indice}}."/>
+			<Propriedade nome="indiceVar" rotulo="Variável da posição" tipo="texto" padrao="indice" categoria="2 - Ação"
+						 descricao="Opcional. Recebe a posição do item (1, 2, 3...). Vazio = não grava."/>
+			<Propriedade nome="aparar" rotulo="Remover espaços das pontas" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Tira espaços antes e depois de cada item."/>
+			<Propriedade nome="ignorarVazios" rotulo="Ignorar itens vazios" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Pula itens em branco (ex.: vírgula sobrando no fim)."/>
+			<Propriedade nome="maxIteracoes" rotulo="Máximo de repetições" tipo="int" padrao="100000" min="0" max="100000000" categoria="3 - Execução"
+						 descricao="Segurança: para com erro ao passar deste número de repetições. 0 = sem limite."/>
+			<Propriedade nome="intervaloMs" rotulo="Intervalo entre repetições (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="3 - Execução"
+						 descricao="Pausa ao fim de cada repetição, em milissegundos. 0 = sem pausa."/>
+		</Acao>
+
+		<Acao nome="proximo" grupo="Laços" rotulo="Próximo loop" icone="⏭" executor="laco.proximo"
+			  resumo="Quando: {operador} {valorA} {valorB}"
+			  descricao="Pula o resto do corpo e começa a próxima repetição do laço. Só funciona dentro de um laço. Pode ter uma condição.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Próximo loop" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" categoria="2 - Ação"
+						 descricao="Só usado se o Operador não for 'sempre'. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador" rotulo="Operador" tipo="lista" padrao="sempre" opcoes="sempre|igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio" categoria="2 - Ação"
+						 descricao="'sempre' = pula toda vez que o fluxo chegar aqui. Os demais comparam A com B; se a condição for falsa, o fluxo segue para o próximo card."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" categoria="2 - Ação"
+						 descricao="Segundo valor da comparação."/>
+		</Acao>
+
+		<Acao nome="sair" grupo="Laços" rotulo="Sair do loop" icone="✕" executor="laco.sair"
+			  resumo="Quando: {operador} {valorA} {valorB}"
+			  descricao="Encerra o laço e segue pela saída ➜ Depois do laço. Só funciona dentro de um laço. Pode ter uma condição.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Sair do loop" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="valorA" rotulo="Valor A" tipo="texto" categoria="2 - Ação"
+						 descricao="Só usado se o Operador não for 'sempre'. Texto, número ou {{variável}}."/>
+			<Propriedade nome="operador" rotulo="Operador" tipo="lista" padrao="sempre" opcoes="sempre|igual a|diferente de|maior que|maior ou igual a|menor que|menor ou igual a|contém|não contém|começa com|termina com|está vazio|não está vazio" categoria="2 - Ação"
+						 descricao="'sempre' = sai toda vez que o fluxo chegar aqui. Os demais comparam A com B; se a condição for falsa, o fluxo segue para o próximo card."/>
+			<Propriedade nome="valorB" rotulo="Valor B" tipo="texto" categoria="2 - Ação"
+						 descricao="Segundo valor da comparação."/>
+		</Acao>
+
+	</Categoria>
+
+	<Categoria nome="Fluxo">
+
+		<Acao nome="inicio" grupo="Controle" rotulo="Início" icone="▶" executor="fluxo.inicio" cor="#2E7D32"
+		      descricao="Ponto de partida do fluxo. Só pode existir um por fluxo; a execução começa por ele.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Início" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+		</Acao>
+
+		<Acao nome="fim" rotulo="Fim" icone="■" executor="fluxo.fim" cor="#A32D2D"
+		      descricao="Encerra a execução do fluxo neste ponto.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Fim" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+		</Acao>
+
+		<Acao nome="aguardar" rotulo="Aguardar" icone="⏳" executor="fluxo.aguardar" cor="#854F0B"
+		      resumo="{tempoMs} ms"
+		      descricao="Espera um tempo fixo antes de seguir para o próximo card.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="tempoMs" rotulo="Tempo (ms)" tipo="int" padrao="1000" min="0" max="3600000" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Tempo de espera em milissegundos (1000 = 1 segundo). Aceita até 1 hora."/>
+		</Acao>
+
+		<Acao nome="pausaManual" rotulo="Aguardar ação manual" icone="✋" executor="fluxo.pausaManual"
+		      resumo="{mensagem}"
+		      descricao="Pausa o fluxo até você executar algo manualmente e clicar em Retomar (ou F6).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar ação manual" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="mensagem" rotulo="Mensagem" tipo="texto" padrao="Execute a ação manualmente e clique em Retomar." categoria="2 - Ação"
+						 descricao="Aparece no log enquanto o fluxo espera."/>
+		</Acao>
+
+		<Acao nome="comentario" grupo="Anotação" rotulo="Comentário" icone="💬" executor="fluxo.comentario"
+		      resumo="{texto}"
+		      descricao="Anotação no fluxo. Não executa nada; serve só para documentar.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Comentário" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Texto da anotação."/>
+		</Acao>
+	</Categoria>
+
+	<Categoria nome="Imagem / OCR" cor="#0F6E56">
+
+		<Acao nome="imgLocalizar" grupo="Imagem" rotulo="Localizar imagem" icone="🔍" executor="imagem.localizar"
+			  resumo="{imagem} → {variavel}"
+			  descricao="Procura uma imagem (.png/.bmp/.jpg) na tela e guarda a posição do centro dela na variável, no formato X,Y.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Localizar Imagem" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="imagem" rotulo="Imagem a procurar (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
+						 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
+						 descricao="Recorte do que deve ser encontrado. Aceita {{variável}} no caminho."/>
+			<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva (ex.: de 'Capturar tela'). Vazio = procura na tela ao vivo."/>
+
+			<Propriedade nome="confianca" rotulo="Confiança (0-100)" tipo="int" padrao="80" min="0" max="100" categoria="2 - Ação"
+						 descricao="Semelhança mínima exigida. Mais alto = mais exigente."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto tempo continuar tentando até a imagem aparecer. 0 = tenta uma vez."/>
+			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: não achar interrompe o card (veja 'Em caso de erro'). Desmarcado: segue e grava vazio/False nas variáveis."/>
+
+			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" padrao="imagemPos" categoria="3 - Saída"
+						 descricao="Recebe a posição X,Y do centro da imagem (vazio se não achar)."/>
+			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe True ou False. Use num While / Próximo loop / Sair do loop."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="imgClicar" grupo="Imagem" rotulo="Clicar em imagem" icone="🎯" executor="imagem.clicar"
+			  resumo="{acao} em {imagem}"
+			  descricao="Procura a imagem na tela e clica nela (ou só move o cursor até ela). Com 'Imagem de origem' preenchida não clica: só grava a posição.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Clicar em Imagem" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="imagem" rotulo="Imagem a procurar (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
+						 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
+						 descricao="Recorte do que deve ser encontrado. Aceita {{variável}} no caminho."/>
+			<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva. Vazio = procura na tela ao vivo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de procurar. Vazio = não troca de janela."/>
+
+			<Propriedade nome="acao" rotulo="Ação" tipo="lista" opcoes="Clicar|Mover" padrao="Clicar" categoria="2 - Ação"
+						 descricao="Clicar: move e clica. Mover: só leva o cursor até a imagem."/>
+			<Propriedade nome="botao" rotulo="Botão" tipo="lista" opcoes="Esquerdo|Direito|Meio" padrao="Esquerdo" categoria="2 - Ação"
+						 descricao="Botão do mouse usado no clique."/>
+			<Propriedade nome="cliques" rotulo="Número de cliques" tipo="int" padrao="1" min="1" max="10" categoria="2 - Ação"
+						 descricao="1 = clique simples, 2 = duplo clique."/>
+			<Propriedade nome="deslocX" rotulo="Deslocamento X" tipo="int" padrao="0" min="-9999" max="9999" categoria="2 - Ação"
+						 descricao="Pixels somados ao centro da imagem (negativo = para a esquerda). Útil para clicar ao lado dela."/>
+			<Propriedade nome="deslocY" rotulo="Deslocamento Y" tipo="int" padrao="0" min="-9999" max="9999" categoria="2 - Ação"
+						 descricao="Pixels somados ao centro da imagem (negativo = para cima)."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="20" min="1" max="100" categoria="2 - Ação"
+						 descricao="Velocidade do movimento do mouse: 1 = mais rápido, 100 = mais lento."/>
+			<Propriedade nome="confianca" rotulo="Confiança (0-100)" tipo="int" padrao="80" min="0" max="100" categoria="2 - Ação"
+						 descricao="Semelhança mínima exigida. Mais alto = mais exigente."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto tempo continuar tentando até a imagem aparecer. 0 = tenta uma vez."/>
+			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: não achar interrompe o card (veja 'Em caso de erro'). Desmarcado: nada é clicado e o fluxo segue."/>
+
+			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe a posição X,Y onde foi clicado (já com o deslocamento)."/>
+			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe True ou False."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="imgAguardar" grupo="Imagem" rotulo="Aguardar imagem" icone="⏳" executor="imagem.aguardar"
+			  resumo="Aguardar {imagem} ({timeoutMs} ms)"
+			  descricao="Espera até a imagem aparecer na tela. Ao expirar, dá erro ou segue (conforme a opção).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar Imagem" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="imagem" rotulo="Imagem a esperar (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
+						 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
+						 descricao="Recorte do que deve aparecer. Aceita {{variável}} no caminho."/>
+
+			<Propriedade nome="confianca" rotulo="Confiança (0-100)" tipo="int" padrao="80" min="0" max="100" categoria="2 - Ação"
+						 descricao="Semelhança mínima exigida."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="10000" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto tempo esperar a imagem aparecer."/>
+			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se expirar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: se não aparecer a tempo, dá erro. Desmarcado: segue o fluxo."/>
+
+			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe a posição X,Y onde a imagem apareceu."/>
+			<Propriedade nome="encontradoVar" rotulo="Variável 'apareceu?'" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe True ou False."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="imgSumir" grupo="Imagem" rotulo="Aguardar imagem sumir" icone="🫥" executor="imagem.sumir"
+			  resumo="Aguardar sumir {imagem} ({timeoutMs} ms)"
+			  descricao="Espera até a imagem desaparecer da tela (ex.: janela de 'Carregando...').">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar Imagem Sumir" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="imagem" rotulo="Imagem que deve sumir (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
+						 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
+						 descricao="Recorte do que deve desaparecer. Aceita {{variável}} no caminho."/>
+
+			<Propriedade nome="confianca" rotulo="Confiança (0-100)" tipo="int" padrao="80" min="0" max="100" categoria="2 - Ação"
+						 descricao="Semelhança mínima para considerar que a imagem ainda está na tela."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="30000" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto tempo esperar a imagem sumir."/>
+			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não sumir" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: se continuar na tela após o tempo limite, dá erro. Desmarcado: segue o fluxo."/>
+
+			<Propriedade nome="encontradoVar" rotulo="Variável 'sumiu?'" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe True se a imagem sumiu, False se continuou na tela."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="imgExiste" grupo="Imagem" rotulo="Imagem existe?" icone="❓" executor="imagem.existe"
+			  resumo="{imagem} → {variavel}"
+			  descricao="Verifica se a imagem está na tela e grava True/False na variável. Nunca dá erro por não achar. Com duas saídas ligadas, funciona como If/Else: a 1ª (✓) segue quando a imagem existe e a 2ª (✗) quando não existe. Com uma saída só, o fluxo segue sempre por ela.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Imagem Existe?" somenteLeitura="true" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="imagem" rotulo="Imagem a verificar (.png/.bmp/.jpg)" tipo="arquivo" obrigatorio="true"
+						 filtro="Imagens (*.png;*.bmp;*.jpg)|*.png;*.bmp;*.jpg|Todos os arquivos (*.*)|*.*" categoria="1 - Geral"
+						 descricao="Recorte do que deve ser verificado. Aceita {{variável}} no caminho."/>
+			<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva. Vazio = tela ao vivo."/>
+
+			<Propriedade nome="confianca" rotulo="Confiança (0-100)" tipo="int" padrao="80" min="0" max="100" categoria="2 - Ação"
+						 descricao="Semelhança mínima exigida."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="0 = verifica uma vez. Maior = continua tentando até esse tempo antes de responder False."/>
+
+			<Propriedade nome="variavel" rotulo="Variável do resultado" tipo="texto" padrao="imagemExiste" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe True ou False."/>
+			<Propriedade nome="posicaoVar" rotulo="Variável da posição" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe a posição X,Y quando existe (vazio quando não)."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="imgCapturar" grupo="Imagem" rotulo="Capturar tela" icone="📷" executor="imagem.capturar"
+			  resumo="Capturar → {variavel}"
+			  descricao="Tira um print da tela (ou de uma região) e guarda o caminho do arquivo numa variável. Use depois em 'Imagem de origem (variável)'.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Capturar Tela" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="destino" rotulo="Salvar em (.png)" tipo="texto" padrao="%TEMP%\orion_captura.png" categoria="2 - Ação"
+						 descricao="Caminho do arquivo PNG a gravar. Aceita {{variável}} e variáveis de ambiente como %TEMP%."/>
+
+			<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região"
+						 descricao="Canto superior esquerdo da área. Tudo 0 = tela inteira."/>
+			<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região"
+						 descricao="Canto superior esquerdo da área."/>
+			<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região"
+						 descricao="Canto inferior direito da área."/>
+			<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região"
+						 descricao="Canto inferior direito da área."/>
+
+			<Propriedade nome="variavel" rotulo="Variável do arquivo" tipo="texto" padrao="imagemCapturada" obrigatorio="true" categoria="4 - Saída"
+						 descricao="Recebe o caminho completo do PNG gravado."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="ocrLocalizar" grupo="OCR" rotulo="Localizar texto (OCR)" icone="🔎" executor="ocr.localizar"
+			  resumo="{modo}: {texto} → {variavel}"
+			  descricao="Lê a tela com OCR e procura uma frase (ou um número dentro de um intervalo). Guarda a posição X,Y do centro do texto.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Localizar Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva. Vazio = lê a tela ao vivo."/>
+
+			<Propriedade nome="modo" rotulo="Modo de busca" tipo="lista" opcoes="Texto|Número em intervalo" padrao="Texto" categoria="2 - Ação"
+						 descricao="Texto: procura a frase abaixo. Número em intervalo: procura um número entre Mínimo e Máximo."/>
+			<Propriedade nome="texto" rotulo="Frase a localizar" tipo="texto" categoria="2 - Ação"
+						 descricao="Usado no modo Texto. Aceita {{variável}}. Acentos são ignorados na comparação."/>
+			<Propriedade nome="exato" rotulo="Correspondência exata" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: o texto lido precisa ser igual à frase. Desmarcado: basta conter a frase."/>
+			<Propriedade nome="ignorarCaixa" rotulo="Ignorar maiúsculas" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: 'Salvar' = 'SALVAR'."/>
+			<Propriedade nome="numMin" rotulo="Número mínimo" tipo="int" padrao="1" min="-999999999" max="999999999" categoria="2 - Ação"
+						 descricao="Usado no modo Número em intervalo."/>
+			<Propriedade nome="numMax" rotulo="Número máximo" tipo="int" padrao="16" min="-999999999" max="999999999" categoria="2 - Ação"
+						 descricao="Usado no modo Número em intervalo."/>
+			<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
+						 descricao="1 = a primeira (de cima para baixo, da esquerda para a direita), 2 = a segunda, etc."/>
+			<Propriedade nome="confianca" rotulo="Confiança do OCR (0-100)" tipo="int" padrao="60" min="0" max="100" categoria="2 - Ação"
+						 descricao="Ignora textos lidos com confiança menor que esta."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto tempo continuar lendo a tela até achar. 0 = lê uma vez."/>
+			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: não achar interrompe o card. Desmarcado: segue e grava vazio/False."/>
+
+			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" padrao="textoPos" categoria="3 - Saída"
+						 descricao="Recebe a posição X,Y do centro do texto (vazio se não achar)."/>
+			<Propriedade nome="textoVar" rotulo="Variável do texto lido" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe o texto exato que o OCR leu (no modo número, o número encontrado)."/>
+			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe True ou False."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="ocrClicar" grupo="OCR" rotulo="Clicar em texto (OCR)" icone="🖱" executor="ocr.clicar"
+			  resumo="{acao}: {modo} {texto}"
+			  descricao="Lê a tela com OCR, acha uma frase (ou número num intervalo) e clica nela. Com 'Imagem de origem' preenchida não clica: só grava a posição.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Clicar em Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva. Vazio = lê a tela ao vivo."/>
+			<Propriedade nome="janelaAlvo" rotulo="Janela alvo" tipo="texto" categoria="1 - Geral"
+						 descricao="Parte do título da janela a ativar antes de ler. Vazio = não troca de janela."/>
+
+			<Propriedade nome="modo" rotulo="Modo de busca" tipo="lista" opcoes="Texto|Número em intervalo" padrao="Texto" categoria="2 - Ação"
+						 descricao="Texto: procura a frase abaixo. Número em intervalo: procura um número entre Mínimo e Máximo."/>
+			<Propriedade nome="texto" rotulo="Frase a localizar" tipo="texto" categoria="2 - Ação"
+						 descricao="Usado no modo Texto. Aceita {{variável}}. Acentos são ignorados na comparação."/>
+			<Propriedade nome="exato" rotulo="Correspondência exata" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: o texto lido precisa ser igual à frase. Desmarcado: basta conter a frase."/>
+			<Propriedade nome="ignorarCaixa" rotulo="Ignorar maiúsculas" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: 'Salvar' = 'SALVAR'."/>
+			<Propriedade nome="numMin" rotulo="Número mínimo" tipo="int" padrao="1" min="-999999999" max="999999999" categoria="2 - Ação"
+						 descricao="Usado no modo Número em intervalo."/>
+			<Propriedade nome="numMax" rotulo="Número máximo" tipo="int" padrao="16" min="-999999999" max="999999999" categoria="2 - Ação"
+						 descricao="Usado no modo Número em intervalo."/>
+			<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
+						 descricao="1 = a primeira (de cima para baixo, da esquerda para a direita), 2 = a segunda, etc."/>
+			<Propriedade nome="acao" rotulo="Ação" tipo="lista" opcoes="Clicar|Mover" padrao="Clicar" categoria="2 - Ação"
+						 descricao="Clicar: move e clica. Mover: só leva o cursor até o texto."/>
+			<Propriedade nome="botao" rotulo="Botão" tipo="lista" opcoes="Esquerdo|Direito|Meio" padrao="Esquerdo" categoria="2 - Ação"
+						 descricao="Botão do mouse usado no clique."/>
+			<Propriedade nome="cliques" rotulo="Número de cliques" tipo="int" padrao="1" min="1" max="10" categoria="2 - Ação"
+						 descricao="1 = clique simples, 2 = duplo clique."/>
+			<Propriedade nome="deslocX" rotulo="Deslocamento X" tipo="int" padrao="0" min="-9999" max="9999" categoria="2 - Ação"
+						 descricao="Pixels somados ao centro do texto (negativo = para a esquerda)."/>
+			<Propriedade nome="deslocY" rotulo="Deslocamento Y" tipo="int" padrao="0" min="-9999" max="9999" categoria="2 - Ação"
+						 descricao="Pixels somados ao centro do texto (negativo = para cima)."/>
+			<Propriedade nome="velocidade" rotulo="Velocidade" tipo="int" padrao="20" min="1" max="100" categoria="2 - Ação"
+						 descricao="Velocidade do movimento do mouse: 1 = mais rápido, 100 = mais lento."/>
+			<Propriedade nome="confianca" rotulo="Confiança do OCR (0-100)" tipo="int" padrao="60" min="0" max="100" categoria="2 - Ação"
+						 descricao="Ignora textos lidos com confiança menor que esta."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto tempo continuar lendo a tela até achar. 0 = lê uma vez."/>
+			<Propriedade nome="erroSeNaoEncontrar" rotulo="Erro se não encontrar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: não achar interrompe o card. Desmarcado: nada é clicado e o fluxo segue."/>
+
+			<Propriedade nome="variavel" rotulo="Variável da posição" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe a posição X,Y onde foi clicado (já com o deslocamento)."/>
+			<Propriedade nome="textoVar" rotulo="Variável do texto lido" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe o texto exato que o OCR leu (no modo número, o número encontrado)."/>
+			<Propriedade nome="encontradoVar" rotulo="Variável 'encontrou?'" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe True ou False."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="ocrLer" grupo="OCR" rotulo="Ler texto da tela (OCR)" icone="📖" executor="ocr.ler"
+			  resumo="Ler texto → {variavel}"
+			  descricao="Lê todo o texto de uma região da tela (ou de uma imagem salva) e guarda na variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Ler Texto" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="origemVar" rotulo="Imagem de origem (variável)" tipo="texto" categoria="1 - Geral"
+						 descricao="Opcional. Nome de uma variável com o caminho de uma imagem salva. Vazio = lê a tela ao vivo."/>
+
+			<Propriedade nome="juntarCom" rotulo="Juntar linhas com" tipo="lista" opcoes="Espaço|Quebra de linha" padrao="Espaço" categoria="2 - Ação"
+						 descricao="Como unir os trechos lidos, de cima para baixo."/>
+			<Propriedade nome="somenteNumeros" rotulo="Manter só números" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: descarta tudo que não for dígito, vírgula, ponto ou sinal de menos (ex.: valores, códigos)."/>
+			<Propriedade nome="confianca" rotulo="Confiança do OCR (0-100)" tipo="int" padrao="50" min="0" max="100" categoria="2 - Ação"
+						 descricao="Ignora trechos lidos com confiança menor que esta."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="0 = lê uma vez. Maior = repete a leitura até aparecer algum texto."/>
+			<Propriedade nome="erroSeVazio" rotulo="Erro se nada for lido" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: se o OCR não ler nada, dá erro. Desmarcado: grava texto vazio e segue."/>
+
+			<Propriedade nome="DeX" rotulo="Região De X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+						 descricao="Canto superior esquerdo da área lida. Tudo 0 = tela inteira. Regiões pequenas são bem mais rápidas e precisas."/>
+			<Propriedade nome="DeY" rotulo="Região De Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+						 descricao="Canto superior esquerdo da área lida."/>
+			<Propriedade nome="AteX" rotulo="Região Até X" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+						 descricao="Canto inferior direito da área lida."/>
+			<Propriedade nome="AteY" rotulo="Região Até Y" tipo="int" padrao="0" min="0" max="99999" categoria="3 - Região de leitura"
+						 descricao="Canto inferior direito da área lida."/>
+
+			<Propriedade nome="variavel" rotulo="Variável do texto" tipo="texto" padrao="textoLido" obrigatorio="true" categoria="4 - Saída"
+						 descricao="Recebe o texto lido."/>
+
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+	</Categoria>
+
+	<Categoria nome="Navegador" cor="#1565C0">
+		<Acao nome="abrirNavegador" rotulo="Abrir navegador" icone="🌐" executor="navegador.abrir"
+			 resumo="{navegador} → {url}"
+			 descricao="Abre o navegador normal na URL. Os cards seguintes (clicar, digitar, extrair, aguardar) agem nessa janela.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Abrir Navegador" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="navegador" rotulo="Navegador" tipo="lista" opcoes="Chrome|Edge|Firefox|Brave" padrao="Chrome" categoria="2 - Ação"
+						 descricao="Navegador a abrir."/>
+			<Propriedade nome="url" rotulo="URL" tipo="texto" padrao="https://" categoria="2 - Ação"
+						 descricao="Endereço a abrir. Aceita {{variável}}."/>
+			<Propriedade nome="aguardarMs" rotulo="Aguardar carregamento (ms)" tipo="int" padrao="2000" min="0" max="600000" categoria="2 - Ação"
+						 descricao="Pausa depois que a janela aparece, para a página carregar."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="clicarElemento" rotulo="Clicar elemento" icone="🖱" executor="navegador.clicar"
+			  resumo="{busca}: {valor}"
+			  descricao="Espera o elemento aparecer na página e clica nele.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Clicar Elemento" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="Nome contém" categoria="2 - Ação"
+						 descricao="Nome = texto visível/rótulo do elemento. ID HTML = atributo id."/>
+			<Propriedade nome="valor" rotulo="Valor" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Texto ou id a procurar. Aceita {{variável}}."/>
+			<Propriedade nome="controle" rotulo="Tipo de elemento" tipo="lista" opcoes="Qualquer|Botão|Link|Campo de texto|Caixa de seleção|Lista suspensa|Texto" padrao="Qualquer" categoria="2 - Ação"
+						 descricao="Restringe a busca (evita clicar num texto de mesmo nome)."/>
+			<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
+						 descricao="1 = primeiro encontrado, 2 = segundo, etc."/>
+			<Propriedade nome="modoClique" rotulo="Modo do clique" tipo="lista" opcoes="Automático|Mouse físico" padrao="Automático" categoria="2 - Ação"
+						 descricao="Automático tenta o comando do elemento e, se não der, usa o mouse. Mouse físico move o cursor e clica."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="100" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto esperar o elemento aparecer."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="digitarCampo" rotulo="Digitar no campo" icone="T" executor="navegador.digitar"
+			  resumo="{busca}: {valor} ← {texto}"
+			  descricao="Preenche um campo da página aberta pelo fluxo (por 'Abrir navegador' ou 'Selecionar janela'). Espera o campo ficar visível, acha pelo ID ou pelo nome e digita o texto. Exemplo de login: card 1 com Localizar por = ID HTML, Valor = email, Texto = {{usuario}}; card 2 com ID HTML, Valor = senha, Texto = {{senha}} e 'Pressionar Enter ao final' marcado. Para achar o ID: no navegador aperte F12, clique com o botão direito no campo, escolha Inspecionar e copie o atributo id. Sem id, use Nome contém com o rótulo do campo (ex.: Senha).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Digitar no Campo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="ID HTML" categoria="2 - Ação"
+						 descricao="Como achar o campo. ID HTML: atributo id igual ao Valor, diferenciando maiúsculas (o mais confiável). Nome contém: o nome do campo (rótulo, placeholder) contém o Valor, sem diferenciar maiúsculas. Nome exato: o nome é igual ao Valor, sem diferenciar maiúsculas."/>
+			<Propriedade nome="valor" rotulo="Valor" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="O que procurar, conforme 'Localizar por'. Exemplos: ID HTML → email (sem #); Nome contém → Senha; Nome exato → Pesquisar. Aceita {{variável}}."/>
+			<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
+						 descricao="Use quando vários campos casam com a busca. 1 = primeiro encontrado na página, 2 = segundo, etc. Ex.: dois campos com nome Telefone e você quer o segundo → 2."/>
+			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Texto a digitar. Aceita {{variável}}. Exemplos: joao@empresa.com  |  {{usuario}}  |  {{dados[i].Email}} (e-mail da linha i de uma tabela lida em Extração de Dados, dentro de um laço). No modo Teclado, cada quebra de linha vira Enter."/>
+			<Propriedade nome="modoDigitar" rotulo="Modo de digitação" tipo="lista" opcoes="Automático|Teclado" padrao="Automático" categoria="2 - Ação"
+						 descricao="Automático: preenche o valor direto no campo (rápido); se o campo não aceitar, clica nele e digita pelo teclado. Teclado: sempre clica no campo e digita tecla a tecla. Use Teclado quando o site não reconhecer o texto preenchido direto (máscara de CPF/telefone, ou validação enquanto digita)."/>
+			<Propriedade nome="limpar" rotulo="Limpar antes" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: apaga o que já está no campo antes de digitar (no modo Teclado usa Ctrl+A e Delete). Desmarcado: no modo Automático o texto é acrescentado ao final do que já existe; no modo Teclado é digitado sem apagar nada."/>
+			<Propriedade nome="enter" rotulo="Pressionar Enter ao final" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: foca o campo e pressiona Enter depois de digitar. Ex.: em um campo de busca ou no último campo do login, para confirmar sem precisar de outro card."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="100" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto esperar o campo ficar visível na página antes de dar erro (testa a cada 0,3 s). 5000 = 5 segundos. Aumente em páginas lentas. Campo fora da área visível não conta: role a página antes."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+		<Acao nome="extrairTexto" rotulo="Ler texto do elemento" icone="📄" executor="navegador.texto"
+			  resumo="{busca}: {valor} → {variavel}"
+			  descricao="Lê o texto (ou o valor) de um elemento da página e guarda na variável.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Ler Texto do Elemento" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="Nome contém" categoria="2 - Ação"
+						 descricao="Nome = texto visível/rótulo. ID HTML = atributo id."/>
+			<Propriedade nome="valor" rotulo="Valor" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Texto ou id a procurar. Aceita {{variável}}."/>
+			<Propriedade nome="controle" rotulo="Tipo de elemento" tipo="lista" opcoes="Qualquer|Botão|Link|Campo de texto|Caixa de seleção|Lista suspensa|Texto" padrao="Qualquer" categoria="2 - Ação"
+						 descricao="Restringe a busca."/>
+			<Propriedade nome="ocorrencia" rotulo="Qual ocorrência" tipo="int" padrao="1" min="1" max="999" categoria="2 - Ação"
+						 descricao="1 = primeiro encontrado, 2 = segundo, etc."/>
+			<Propriedade nome="ler" rotulo="O que ler" tipo="lista" opcoes="Automático|Valor (campos)|Nome (texto)" padrao="Automático" categoria="2 - Ação"
+						 descricao="Automático: valor do campo se houver, senão o texto do elemento."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="5000" min="100" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto esperar o elemento aparecer."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="texto" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe o texto lido (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="aguardarElemento" rotulo="Aguardar elemento" icone="⏳" executor="navegador.aguardar"
+			  resumo="{condicao}: {valor}"
+			  descricao="Espera um elemento aparecer/sumir, ou a URL conter um texto (ex.: depois de um login).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar Elemento" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="condicao" rotulo="Condição" tipo="lista" opcoes="Visível|Presente|Sumir|URL contém" padrao="Visível" categoria="2 - Ação"
+						 descricao="Visível: aparece na tela. Presente: existe na página. Sumir: desaparece (ex.: 'Carregando'). URL contém: a URL da janela passa a conter o Valor."/>
+			<Propriedade nome="busca" rotulo="Localizar por" tipo="lista" opcoes="Nome contém|Nome exato|ID HTML" padrao="Nome contém" categoria="2 - Ação"
+						 descricao="Ignorado na condição 'URL contém'."/>
+			<Propriedade nome="valor" rotulo="Valor" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Texto/id do elemento, ou trecho da URL. Aceita {{variável}}."/>
+			<Propriedade nome="controle" rotulo="Tipo de elemento" tipo="lista" opcoes="Qualquer|Botão|Link|Campo de texto|Caixa de seleção|Lista suspensa|Texto" padrao="Qualquer" categoria="2 - Ação"
+						 descricao="Restringe a busca."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="10000" min="100" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto tempo esperar."/>
+			<Propriedade nome="erroSeExpirar" rotulo="Erro se expirar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: estourar o tempo dá erro. Desmarcado: segue o fluxo."/>
+			<Propriedade nome="encontradoVar" rotulo="Variável 'deu certo?'" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe True ou False."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="selecionarJanela" rotulo="Selecionar janela" icone="🪟" executor="navegador.janela"
+			  resumo="{navegador} · Janela #{indiceJanela}"
+			  descricao="Escolhe uma janela (e opcionalmente uma aba) de navegador já aberta. Os cards seguintes de navegador passam a agir nela.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Selecionar Janela" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="navegador" rotulo="Navegador" tipo="lista" opcoes="Qualquer|Chrome|Edge|Firefox|Brave|Opera|Vivaldi" padrao="Qualquer" categoria="2 - Ação"
+						 descricao="Filtra as janelas pelo navegador antes de aplicar o índice. Qualquer = considera todos os navegadores abertos."/>
+			<Propriedade nome="indiceJanela" rotulo="Índice da janela (1 = primeira)" tipo="texto" padrao="1" categoria="2 - Ação"
+						 descricao="Número da janela dentro do navegador escolhido (1 = primeira). Aceita {{variável}}."/>
+			<Propriedade nome="indiceAba" rotulo="Índice da aba (0 = não trocar)" tipo="texto" padrao="0" categoria="2 - Ação"
+						 descricao="Aba a ativar dentro da janela (1 = primeira). 0 mantém a aba atual. Aceita {{variável}}."/>
+			<Propriedade nome="erroSeNaoEncontrar" rotulo="Lançar erro se não encontrar" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: janela ou aba inexistente dá erro. Desmarcado: registra no log e segue o fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável produzida (handle)" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe o handle da janela escolhida (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+		<Acao nome="urlFluxo" rotulo="URL — Fluxo" icone="🔗" executor="navegador.urlFluxo"
+			  resumo="[Fluxo] → {{{variavel}}}"
+			  descricao="Lê a URL da janela do fluxo (aberta por 'Abrir navegador' ou escolhida em 'Selecionar janela').">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Obter URL — Fluxo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável destino" tipo="texto" padrao="url_atual" obrigatorio="true" categoria="2 - Saída"
+						 descricao="Recebe a URL atual da janela do fluxo (sem chaves)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="urlExterno" rotulo="URL — Externo" icone="🌍" executor="navegador.urlExterno"
+			  resumo="[Externo] {escopo} → {{{variavel}}}"
+			  descricao="Lê a URL de navegadores abertos fora do fluxo: janela ativa, todas as janelas ou todas as abas (lista, uma por linha).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Obter URL — Externo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="escopo" rotulo="O que capturar" tipo="lista" opcoes="Janela ativa|Todas as janelas|Todas as abas" padrao="Janela ativa" categoria="2 - Ação"
+						 descricao="Todas as abas troca de aba momentaneamente e cria também a variável &lt;destino&gt;_Handles (handle|índice da aba)."/>
+			<Propriedade nome="erroSeNaoEncontrar" rotulo="Lançar erro se não encontrar" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: sem navegador/URL dá erro. Desmarcado: segue o fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável destino" tipo="texto" padrao="url_atual" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe a URL, ou a lista (uma por linha) nos escopos 'Todas'. Sem chaves."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="fecharNavegador" rotulo="Fechar navegador" icone="✕" executor="navegador.fechar"
+			  resumo="Fecha a janela do fluxo"
+			  descricao="Fecha a janela de navegador do fluxo (a aberta por 'Abrir navegador' ou escolhida em 'Selecionar janela').">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Fechar Navegador" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="2 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+	</Categoria>
+
+	<Categoria nome="Extração de Dados" cor="#0E7C86">
+
+		<Acao nome="extrairCsv" rotulo="Extrair CSV" icone="▤" executor="dados.csv"
+			  resumo="{variavel} ← {arquivo}"
+			  descricao="Lê um CSV e guarda uma tabela no fluxo. Pré-visualize, escolha os campos e filtre as linhas.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair CSV" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i), {{nome.total}} e {{nome.linhas}}. No ForEach, Lista = {{nome}} percorre linha a linha."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos CSV/TXT (*.csv;*.txt)|*.csv;*.txt|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho do arquivo CSV. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="separador" rotulo="Separador" tipo="lista" padrao="Auto" opcoes="Auto|;|,|Tab" categoria="2 - Origem"
+						 descricao="Separador das colunas. Auto detecta pelo cabeçalho."/>
+			<Propriedade nome="cabecalho" rotulo="Primeira linha é cabeçalho" tipo="bool" padrao="True" categoria="2 - Origem"
+						 descricao="Marcado: a 1ª linha dá o nome dos campos. Desmarcado: Coluna1, Coluna2..."/>
+			<Propriedade nome="campos" rotulo="Campos escolhidos" tipo="texto" categoria="3 - Campos e filtros"
+						 descricao="Campos que seguem para o fluxo, separados por |. Vazio = todos. Use o botão Pré-visualizar e escolher campos."/>
+			<Propriedade nome="filtros" rotulo="Condições (filtro de linhas)" tipo="textoLongo" categoria="3 - Campos e filtros"
+						 descricao="Uma condição por linha: Campo|operador|valor. Todas precisam ser verdadeiras. O valor aceita {{variável}}. Use o botão de pré-visualização para montar."/>
+			<Propriedade nome="semDuplicadas" rotulo="Remover linhas duplicadas" tipo="bool" padrao="False" categoria="3 - Campos e filtros"
+						 descricao="Descarta linhas idênticas (considera os campos escolhidos)."/>
+			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
+						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="gravarCsv" rotulo="Gravar no CSV" icone="✎" executor="dados.csvgravar"
+			  resumo="{modo} → {arquivo}"
+			  descricao="Escreve valores no próprio CSV: na linha que está sendo tratada (por número ou pela chave), na última linha ou numa nova linha no final. Ideal para registrar uma resposta ao lado de cada linha processada.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Gravar no CSV" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos CSV/TXT (*.csv;*.txt)|*.csv;*.txt|Todos os arquivos (*.*)|*.*" categoria="2 - Arquivo"
+						 descricao="Mesmo CSV lido pelo Extrair CSV. Aceita {{variável}} e %TEMP%. O arquivo não pode estar aberto no Excel. Em 'Nova linha no final', se não existir, é criado."/>
+			<Propriedade nome="separador" rotulo="Separador" tipo="lista" padrao="Auto" opcoes="Auto|;|,|Tab" categoria="2 - Arquivo"
+						 descricao="Separador das colunas. Auto detecta pelo arquivo e mantém o que ele já usa."/>
+			<Propriedade nome="cabecalho" rotulo="Primeira linha é cabeçalho" tipo="bool" padrao="True" categoria="2 - Arquivo"
+						 descricao="Marcado: as colunas são citadas pelo nome do cabeçalho. Desmarcado: use Coluna1, Coluna2... ou só o número."/>
+			<Propriedade nome="modo" rotulo="Onde gravar" tipo="lista" padrao="Linha pelo número" opcoes="Linha pelo número|Linha pela chave|Última linha|Nova linha no final" categoria="3 - Linha"
+						 descricao="Linha pelo número: usa o campo 'Número da linha'. Linha pela chave: acha a linha onde a coluna chave tem o valor chave (mais seguro se o Extrair CSV usou filtros). Última linha: última linha de dados. Nova linha no final: acrescenta uma linha."/>
+			<Propriedade nome="linha" rotulo="Número da linha" tipo="texto" padrao="1" categoria="3 - Linha"
+						 descricao="Só em 'Linha pelo número'. 1 = primeira linha de dados (depois do cabeçalho). Dentro de um ForEach sobre a tabela, use {{item.linha}}: aponta a linha certa no arquivo mesmo com filtros, duplicadas ou limite."/>
+			<Propriedade nome="colunaChave" rotulo="Coluna chave" tipo="texto" categoria="3 - Linha"
+						 descricao="Só em 'Linha pela chave'. Nome da coluna usada para achar a linha. Ex.: Email."/>
+			<Propriedade nome="valorChave" rotulo="Valor chave" tipo="texto" categoria="3 - Linha"
+						 descricao="Só em 'Linha pela chave'. Valor procurado, sem diferenciar maiúsculas. Ex.: {{dados[i].Email}}."/>
+			<Propriedade nome="todasCorrespondentes" rotulo="Gravar em todas as linhas encontradas" tipo="bool" padrao="False" categoria="3 - Linha"
+						 descricao="Só em 'Linha pela chave'. Desmarcado: grava só na primeira linha encontrada."/>
+			<Propriedade nome="valores" rotulo="Valores a gravar" tipo="textoLongo" obrigatorio="true" categoria="4 - Valores"
+						 descricao="Um por linha: Coluna|valor. Ex.: situacao|Sim ou Resposta|Enviado em {{data}}. O valor aceita {{variável}}. Em 'Nova linha no final', as colunas não citadas ficam vazias."/>
+			<Propriedade nome="criarColunas" rotulo="Criar coluna se não existir" tipo="bool" padrao="True" categoria="4 - Valores"
+						 descricao="Marcado: uma coluna nova é acrescentada ao cabeçalho. Desmarcado: coluna inexistente gera erro."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="extrairExcel" rotulo="Extrair Excel" icone="▦" executor="dados.excel"
+			  resumo="{variavel} ← {arquivo}"
+			  descricao="Lê uma planilha Excel e guarda uma tabela no fluxo. Pré-visualize, escolha os campos e filtre as linhas.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair Excel" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i) e {{nome.total}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Planilhas (*.xlsx;*.xlsm)|*.xlsx;*.xlsm|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho da planilha. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="planilha" rotulo="Planilha (aba)" tipo="texto" padrao="Sheet1" categoria="2 - Origem"
+						 descricao="Nome da aba. Vazio = primeira aba."/>
+			<Propriedade nome="cabecalho" rotulo="Primeira linha é cabeçalho" tipo="bool" padrao="True" categoria="2 - Origem"
+						 descricao="Marcado: a 1ª linha dá o nome dos campos."/>
+			<Propriedade nome="campos" rotulo="Campos escolhidos" tipo="texto" categoria="3 - Campos e filtros"
+						 descricao="Campos que seguem para o fluxo, separados por |. Vazio = todos. Use o botão Pré-visualizar e escolher campos."/>
+			<Propriedade nome="filtros" rotulo="Condições (filtro de linhas)" tipo="textoLongo" categoria="3 - Campos e filtros"
+						 descricao="Uma condição por linha: Campo|operador|valor. Todas precisam ser verdadeiras. O valor aceita {{variável}}. Use o botão de pré-visualização para montar."/>
+			<Propriedade nome="semDuplicadas" rotulo="Remover linhas duplicadas" tipo="bool" padrao="False" categoria="3 - Campos e filtros"
+						 descricao="Descarta linhas idênticas (considera os campos escolhidos)."/>
+			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
+						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="extrairJson" rotulo="Extrair JSON" icone="{ }" executor="dados.json"
+			  resumo="{variavel} ← {arquivo}"
+			  descricao="Lê um JSON (lista de objetos vira uma linha por objeto; objetos aninhados viram campos como a.b).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair JSON" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i) e {{nome.total}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos JSON (*.json)|*.json|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho do arquivo JSON."/>
+			<Propriedade nome="caminhoJson" rotulo="Caminho JSONPath" tipo="texto" padrao="$" categoria="2 - Origem"
+						 descricao="Onde estão os registros. $ = raiz; $.clientes = lista 'clientes'; $.dados[*] = cada item."/>
+			<Propriedade nome="campos" rotulo="Campos escolhidos" tipo="texto" categoria="3 - Campos e filtros"
+						 descricao="Campos que seguem para o fluxo, separados por |. Vazio = todos. Use o botão Pré-visualizar e escolher campos."/>
+			<Propriedade nome="filtros" rotulo="Condições (filtro de linhas)" tipo="textoLongo" categoria="3 - Campos e filtros"
+						 descricao="Uma condição por linha: Campo|operador|valor. Todas precisam ser verdadeiras. O valor aceita {{variável}}. Use o botão de pré-visualização para montar."/>
+			<Propriedade nome="semDuplicadas" rotulo="Remover linhas duplicadas" tipo="bool" padrao="False" categoria="3 - Campos e filtros"
+						 descricao="Descarta linhas idênticas (considera os campos escolhidos)."/>
+			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
+						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="extrairXml" rotulo="Extrair XML" icone="‹›" executor="dados.xml"
+			  resumo="{variavel} ← {arquivo}"
+			  descricao="Lê um XML: cada elemento do XPath vira uma linha; atributos (@id) e elementos filhos viram campos.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair XML" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i) e {{nome.total}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos XML (*.xml)|*.xml|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho do arquivo XML."/>
+			<Propriedade nome="xpath" rotulo="Expressão XPath" tipo="texto" padrao="/*/*" categoria="2 - Origem"
+						 descricao="Elementos que viram linhas. Ex.: //cliente  ou  /pedidos/pedido."/>
+			<Propriedade nome="campos" rotulo="Campos escolhidos" tipo="texto" categoria="3 - Campos e filtros"
+						 descricao="Campos que seguem para o fluxo, separados por |. Vazio = todos. Use o botão Pré-visualizar e escolher campos."/>
+			<Propriedade nome="filtros" rotulo="Condições (filtro de linhas)" tipo="textoLongo" categoria="3 - Campos e filtros"
+						 descricao="Uma condição por linha: Campo|operador|valor. Todas precisam ser verdadeiras. O valor aceita {{variável}}. Use o botão de pré-visualização para montar."/>
+			<Propriedade nome="semDuplicadas" rotulo="Remover linhas duplicadas" tipo="bool" padrao="False" categoria="3 - Campos e filtros"
+						 descricao="Descarta linhas idênticas (considera os campos escolhidos)."/>
+			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
+						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="extrairPdf" rotulo="Extrair PDF" icone="▯" executor="dados.pdf"
+			  resumo="{variavel} ← {arquivo}"
+			  descricao="Lê o texto de um PDF: uma linha por linha de texto, ou uma linha por ocorrência da expressão regular (grupos nomeados viram campos).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair PDF" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Nome da tabela (variável)" tipo="texto" padrao="dados" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Nome da tabela criada. Depois use {{nome.Campo}} (lista do campo), {{nome[i].Campo}} (linha i) e {{nome.total}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos PDF (*.pdf)|*.pdf|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho do PDF (com texto selecionável)."/>
+			<Propriedade nome="paginas" rotulo="Páginas" tipo="texto" categoria="2 - Origem"
+						 descricao="Ex.: 1-3,5. Vazio = todas."/>
+			<Propriedade nome="padrao" rotulo="Expressão regular" tipo="texto" categoria="2 - Origem"
+						 descricao="Opcional. Ex.: (?&lt;nota&gt;\d{6}).*?(?&lt;valor&gt;[\d.,]+). Sem ela, cada linha do PDF vira uma linha. Não faz OCR de PDF digitalizado."/>
+			<Propriedade nome="campos" rotulo="Campos escolhidos" tipo="texto" categoria="3 - Campos e filtros"
+						 descricao="Campos que seguem para o fluxo, separados por |. Vazio = todos. Use o botão Pré-visualizar e escolher campos."/>
+			<Propriedade nome="filtros" rotulo="Condições (filtro de linhas)" tipo="textoLongo" categoria="3 - Campos e filtros"
+						 descricao="Uma condição por linha: Campo|operador|valor. Todas precisam ser verdadeiras. O valor aceita {{variável}}. Use o botão de pré-visualização para montar."/>
+			<Propriedade nome="semDuplicadas" rotulo="Remover linhas duplicadas" tipo="bool" padrao="False" categoria="3 - Campos e filtros"
+						 descricao="Descarta linhas idênticas (considera os campos escolhidos)."/>
+			<Propriedade nome="maxLinhas" rotulo="Máximo de linhas" tipo="int" padrao="0" min="0" max="10000000" categoria="4 - Limites"
+						 descricao="Lê só as primeiras N linhas. 0 = todas."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="5 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="lerTxt" rotulo="Extrair TXT" icone="≡" executor="arquivo.txt"
+			  resumo="{modo}: {arquivo} → {variavel}"
+			  descricao="Lê um arquivo de texto (.txt, .log...) e guarda o conteúdo numa variável: o texto todo, uma linha ou a contagem de linhas.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Extrair TXT" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="textoArquivo" obrigatorio="true" categoria="1 - Geral"
+						 descricao="Variável que recebe o resultado. Depois use {{textoArquivo}}."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Arquivos de texto (*.txt;*.log)|*.txt;*.log|Todos os arquivos (*.*)|*.*" categoria="2 - Origem"
+						 descricao="Caminho do arquivo. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="codificacao" rotulo="Codificação" tipo="lista" padrao="Auto" opcoes="Auto|UTF-8|Windows-1252|UTF-16" categoria="2 - Origem"
+						 descricao="Auto detecta (BOM, UTF-8 ou Windows-1252). Use Windows-1252 se acentos aparecerem trocados."/>
+			<Propriedade nome="modo" rotulo="O que ler" tipo="lista" padrao="Texto inteiro" opcoes="Texto inteiro|Primeira linha|Última linha|Linha específica|Contar linhas" categoria="3 - Conteúdo"
+						 descricao="Texto inteiro: todo o conteúdo. Linha específica: use o campo abaixo. Contar linhas: grava o total (número)."/>
+			<Propriedade nome="linha" rotulo="Número da linha" tipo="texto" padrao="1" categoria="3 - Conteúdo"
+						 descricao="Só para 'Linha específica' (1 = primeira). Aceita {{variável}}, ex.: {{i}} dentro de um laço. Além do fim do arquivo = vazio."/>
+			<Propriedade nome="aparar" rotulo="Remover espaços das pontas" tipo="bool" padrao="False" categoria="3 - Conteúdo"
+						 descricao="Tira espaços e tabs do início e do fim de cada linha (ou do texto, no modo Texto inteiro)."/>
+			<Propriedade nome="ignorarVazias" rotulo="Ignorar linhas vazias" tipo="bool" padrao="False" categoria="3 - Conteúdo"
+						 descricao="Descarta linhas em branco antes de numerar/contar."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+	</Categoria>
+
+	<Categoria nome="Arquivos / Pastas" cor="#5D4037">
+
+		<Acao nome="arqCopiar" rotulo="Copiar arquivo" icone="⧉" executor="arquivo.copiar"
+			  resumo="{origem} → {destino}"
+			  descricao="Copia um arquivo, vários (com * no nome, ex.: C:\Entrada\*.pdf) ou uma pasta inteira.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Copiar Arquivo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="origem" rotulo="Origem" tipo="arquivo" obrigatorio="true" filtro="Todos os arquivos (*.*)|*.*" categoria="2 - Ação"
+						 descricao="Arquivo, pasta ou padrão com * e ?. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="destino" rotulo="Destino" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Pasta de destino (termine com \ para indicar pasta) ou o caminho completo do novo arquivo. Aceita {{variável}}."/>
+			<Propriedade nome="sobrescrever" rotulo="Sobrescrever se existir" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Desmarcado: se já existir no destino, dá erro."/>
+			<Propriedade nome="criarPasta" rotulo="Criar pasta de destino" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Cria a pasta de destino se ela não existir."/>
+			<Propriedade nome="variavel" rotulo="Variável dos copiados" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe os caminhos gerados, um por linha. {{nome.total}} = quantidade."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqMover" rotulo="Mover / renomear" icone="➜" executor="arquivo.mover"
+			  resumo="{origem} → {destino}"
+			  descricao="Move ou renomeia um arquivo, vários (com * no nome) ou uma pasta.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Mover Arquivo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="origem" rotulo="Origem" tipo="arquivo" obrigatorio="true" filtro="Todos os arquivos (*.*)|*.*" categoria="2 - Ação"
+						 descricao="Arquivo, pasta ou padrão com * e ?. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="destino" rotulo="Destino" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Pasta de destino (termine com \) ou o novo caminho completo (para renomear). Aceita {{variável}}."/>
+			<Propriedade nome="sobrescrever" rotulo="Sobrescrever se existir" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Desmarcado: se já existir no destino, dá erro."/>
+			<Propriedade nome="criarPasta" rotulo="Criar pasta de destino" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Cria a pasta de destino se ela não existir."/>
+			<Propriedade nome="variavel" rotulo="Variável dos movidos" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe os novos caminhos, um por linha."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqExcluir" rotulo="Excluir arquivo" icone="🗑" executor="arquivo.excluir"
+			  resumo="Excluir {caminho}"
+			  descricao="Exclui um arquivo ou vários (com * no nome). Pastas só com a opção marcada. Não vai para a Lixeira.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Excluir Arquivo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="caminho" rotulo="Arquivo" tipo="arquivo" obrigatorio="true" filtro="Todos os arquivos (*.*)|*.*" categoria="2 - Ação"
+						 descricao="Arquivo, pasta ou padrão com * e ?. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="incluirPastas" rotulo="Excluir pastas também" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: pastas encontradas são apagadas com tudo dentro."/>
+			<Propriedade nome="erroSeNaoExistir" rotulo="Erro se não existir" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Marcado: não encontrar nada dá erro. Desmarcado: segue o fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável da quantidade" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe quantos itens foram excluídos."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqExiste" rotulo="Arquivo existe?" icone="❔" executor="arquivo.existe"
+			  resumo="{caminho} → {variavel}"
+			  descricao="Verifica se um arquivo ou pasta existe e grava True/False. Com duas saídas ligadas, funciona como If/Else: a 1ª (✓) segue quando existe e a 2ª (✗) quando não existe.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Arquivo Existe?" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="caminho" rotulo="Caminho" tipo="arquivo" obrigatorio="true" filtro="Todos os arquivos (*.*)|*.*" categoria="2 - Ação"
+						 descricao="Arquivo, pasta ou padrão com * e ? (ex.: C:\Downloads\relatorio*.xlsx). Aceita {{variável}}."/>
+			<Propriedade nome="tipo" rotulo="Procurar" tipo="lista" opcoes="Qualquer|Arquivo|Pasta" padrao="Qualquer" categoria="2 - Ação"
+						 descricao="Restringe a verificação a arquivos ou a pastas."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="0" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="0 = verifica uma vez. Maior = continua tentando até esse tempo antes de responder False."/>
+			<Propriedade nome="variavel" rotulo="Variável do resultado" tipo="texto" padrao="arquivoExiste" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe True ou False."/>
+			<Propriedade nome="caminhoVar" rotulo="Variável do caminho" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe o caminho encontrado (útil com * no nome)."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqListar" rotulo="Listar arquivos" icone="📂" executor="arquivo.listar"
+			  resumo="{pasta} ({filtro}) → {variavel}"
+			  descricao="Lista os arquivos (ou pastas) de uma pasta e guarda numa variável, um por linha. Use no ForEach com separador Quebra de linha.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Listar Arquivos" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="pasta" rotulo="Pasta" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Pasta a listar. Aceita {{variável}} e %TEMP%."/>
+			<Propriedade nome="filtro" rotulo="Filtro" tipo="texto" padrao="*.*" categoria="2 - Ação"
+						 descricao="Um ou mais padrões separados por ; (ex.: *.pdf;*.xml)."/>
+			<Propriedade nome="itens" rotulo="Listar" tipo="lista" opcoes="Arquivos|Pastas" padrao="Arquivos" categoria="2 - Ação"
+						 descricao="O que entra na lista."/>
+			<Propriedade nome="subpastas" rotulo="Incluir subpastas" tipo="bool" padrao="False" categoria="2 - Ação"
+						 descricao="Procura também dentro das subpastas."/>
+			<Propriedade nome="ordenar" rotulo="Ordenar por" tipo="lista" opcoes="Nome|Mais recente primeiro|Mais antigo primeiro|Maior primeiro" padrao="Nome" categoria="2 - Ação"
+						 descricao="Ordem dos itens. 'Mais recente primeiro' com Máximo = 1 pega o último arquivo baixado."/>
+			<Propriedade nome="maxItens" rotulo="Máximo de itens" tipo="int" padrao="0" min="0" max="1000000" categoria="2 - Ação"
+						 descricao="0 = todos."/>
+			<Propriedade nome="retorno" rotulo="Guardar" tipo="lista" opcoes="Caminho completo|Somente o nome" padrao="Caminho completo" categoria="2 - Ação"
+						 descricao="Formato de cada item da lista."/>
+			<Propriedade nome="variavel" rotulo="Variável de destino" tipo="texto" padrao="arquivos" obrigatorio="true" categoria="3 - Saída"
+						 descricao="Recebe a lista, um item por linha. {{nome.total}} = quantidade."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqAguardar" rotulo="Aguardar arquivo" icone="⏳" executor="arquivo.aguardar"
+			  resumo="{condicao}: {caminho}"
+			  descricao="Espera um arquivo aparecer (ex.: um download) ou sumir. Ignora arquivos temporários de download (.crdownload, .part, .tmp).">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Aguardar Arquivo" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="caminho" rotulo="Arquivo" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Arquivo ou padrão com * (ex.: %USERPROFILE%\Downloads\relatorio*.xlsx). Aceita {{variável}}."/>
+			<Propriedade nome="condicao" rotulo="Condição" tipo="lista" opcoes="Aparecer|Sumir" padrao="Aparecer" categoria="2 - Ação"
+						 descricao="Aparecer: espera existir. Sumir: espera deixar de existir."/>
+			<Propriedade nome="estavel" rotulo="Esperar terminar de gravar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Só considera pronto quando o tamanho parar de mudar e o arquivo não estiver em uso (downloads grandes)."/>
+			<Propriedade nome="timeoutMs" rotulo="Tempo limite (ms)" tipo="int" padrao="60000" min="0" max="3600000" categoria="2 - Ação"
+						 descricao="Quanto tempo esperar."/>
+			<Propriedade nome="erroSeExpirar" rotulo="Erro se expirar" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Marcado: estourar o tempo dá erro. Desmarcado: segue o fluxo."/>
+			<Propriedade nome="variavel" rotulo="Variável do caminho" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe o caminho do arquivo que apareceu (o mais recente, se houver vários)."/>
+			<Propriedade nome="encontradoVar" rotulo="Variável 'deu certo?'" tipo="texto" categoria="3 - Saída"
+						 descricao="Opcional. Recebe True ou False."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="4 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+		<Acao nome="arqGravarTxt" rotulo="Gravar TXT" icone="✎" executor="arquivo.gravartxt"
+			  resumo="{modo} → {arquivo}"
+			  descricao="Escreve um texto num arquivo: substitui o conteúdo ou acrescenta no final. Útil para registrar resultados, montar relatórios ou logs próprios.">
+			<Propriedade nome="titulo" rotulo="Nome do Card" tipo="texto" padrao="Gravar TXT" categoria="1 - Geral"
+						 descricao="Título mostrado no cartão do fluxo."/>
+			<Propriedade nome="arquivo" rotulo="Arquivo" tipo="texto" obrigatorio="true" categoria="2 - Ação"
+						 descricao="Caminho do arquivo. Aceita {{variável}} e %TEMP%. É criado se não existir."/>
+			<Propriedade nome="texto" rotulo="Texto" tipo="textoLongo" categoria="2 - Ação"
+						 descricao="Conteúdo a gravar. Aceita {{variável}}."/>
+			<Propriedade nome="modo" rotulo="Modo" tipo="lista" opcoes="Sobrescrever|Acrescentar" padrao="Acrescentar" categoria="2 - Ação"
+						 descricao="Sobrescrever: o arquivo fica só com este texto. Acrescentar: adiciona no final."/>
+			<Propriedade nome="quebraFinal" rotulo="Quebra de linha no final" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Termina o texto com uma quebra de linha (cada gravação fica numa linha)."/>
+			<Propriedade nome="codificacao" rotulo="Codificação" tipo="lista" opcoes="UTF-8|UTF-8 com BOM|Windows-1252|UTF-16" padrao="UTF-8" categoria="2 - Ação"
+						 descricao="Use UTF-8 com BOM ou Windows-1252 se o arquivo for aberto no Excel e os acentos aparecerem trocados."/>
+			<Propriedade nome="criarPasta" rotulo="Criar pasta se não existir" tipo="bool" padrao="True" categoria="2 - Ação"
+						 descricao="Cria a pasta do arquivo se ela não existir."/>
+			<Propriedade nome="emErro" rotulo="Em caso de erro" tipo="lista" opcoes="Stop|Continue|Retry" padrao="Stop" categoria="3 - Execução"
+						 descricao="Stop interrompe o fluxo; Continue segue para o próximo; Retry tenta até 3 vezes."/>
+		</Acao>
+
+	</Categoria>
+
+</Acoes>

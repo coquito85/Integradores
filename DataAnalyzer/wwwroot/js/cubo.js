@@ -1,0 +1,583 @@
+/* ============================================================================
+   CUBO DINÂMICO — tabela dinâmica do DataAnalyzer
+   ----------------------------------------------------------------------------
+   Calcula no navegador, sobre os dados JÁ CORRIGIDOS da Prévia (S.preview.corrigido),
+   então qualquer mudança de layout é instantânea (sem ir ao C#).
+
+   Recursos: Linhas (hierarquia com expandir/recolher) · Colunas (multinível) · Filtros (por valor)
+   · vários Valores (soma, média, contagem, distintos, mín, máx) · "mostrar como" (% total/linha/coluna)
+   · campos de data viram Ano/Trimestre/Mês · ordenar por coluna · Top N · mapa de calor · gráfico
+   · detalhar célula (duplo clique) · copiar/CSV · arrastar e soltar entre as áreas.
+
+   Persistência: tudo fica em processo.cubo (linhas, colunas, valores, filtros, opc). Para o processamento
+   (C#) continuam valendo cubo.dimensoes / cubo.medidas — são recalculados por sync() a cada mudança,
+   então o cubo "achatado" gravado no destino segue funcionando sem alterações no back-end.
+
+   Este arquivo recebe as dependências do app.js (que é um IIFE fechado): CuboDinamico(ctx).
+   ========================================================================== */
+window.CuboDinamico = function (ctx) {
+  'use strict';
+  const { S, A, XL, $, esc, ic, IC, xlNum, toast, dirty, renderLeft, renderRight, renderRibbon,
+    openModal, copiarTexto, rbB, rbG, rbC, rbM, SEL, blankSheet } = ctx;
+
+  /* ------------------------------------------------------------------ constantes */
+  const AGG = { soma: 'Soma', media: 'Média', contagem: 'Contagem', distintos: 'Contagem distinta', min: 'Mínimo', max: 'Máximo' };
+  const BACK = ['soma', 'media', 'contagem', 'min', 'max'];        // agregações que o processamento (C#) sabe gerar
+  const MOSTRAR = { valor: 'Valor', pctTotal: '% do total geral', pctLinha: '% do total da linha', pctCol: '% do total da coluna' };
+  const MOSTRAR_CURTO = { pctTotal: '% total', pctLinha: '% linha', pctCol: '% coluna' };
+  const TOPS = [0, 5, 10, 20, 50];
+  const MAXLIN = 3000;                    // máximo de linhas desenhadas na tabela
+  const SEP = '\u001f', TOT = '\u0000', VAZIO = '(vazio)';
+  const DER = / \((Ano|Trimestre|Mês)\)$/;
+  const TIPO_ROT = { num: '123', data: 'Dt', texto: 'Aa' };
+  const CORES = ['var(--pri)', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#ef4444', '#14b8a6', '#64748b'];
+
+  Object.assign(IC, {
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
+    download: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
+    expand: '<path d="M7 9l5-5 5 5M7 15l5 5 5-5"/>',
+    collapse: '<path d="M7 5l5 5 5-5M7 19l5-5 5 5"/>',
+    heat: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
+    top: '<path d="M4 6h16M4 12h10M4 18h5"/>',
+  });
+
+  /* Fonte dos dados: a prévia vem limitada (200 linhas); quando o C# suporta, 'cubo.dados' traz TODAS e fica em preview.completo */
+  const fonte = () => { const pv = S.preview; return pv ? (pv.completo || pv) : null; };
+  const LIMITES = [10000, 100000, 1000000, 0];                       // 0 = todas as linhas
+  const rotLim = v => v ? v.toLocaleString('pt-BR') : 'Todas';
+  const CUBO = { limite: 1000000, side: true, q: '', pq: '', fech: new Set(), view: null, pop: null, drag: null, cache: null, campos: null, unicos: new Map() };
+  try { CUBO.side = localStorage.getItem('da.cubo.side') !== '0'; const l = localStorage.getItem('da.cubo.limite'); if (l !== null && LIMITES.includes(+l)) CUBO.limite = +l; } catch (e) { }
+
+  /* ------------------------------------------------------------------ formatação */
+  const fmtNum = v => v.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 });
+  const fmtPct = p => p.toLocaleString('pt-BR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const fmtEixo = (v, pct) => pct ? v.toLocaleString('pt-BR', { style: 'percent', maximumFractionDigits: 0 }) : v.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
+
+  /* ------------------------------------------------------------------ configuração do processo */
+  function norm(c) {
+    if (c.linhas === undefined) c.linhas = [...(c.dimensoes || [])];       // processo antigo: dimensões viram linhas
+    if (!c.colunas) c.colunas = [];
+    if (!c.valores) c.valores = (c.medidas || []).map(m => ({ campo: m.coluna || '', agg: m.agg, mostrar: 'valor' }));
+    if (!c.filtros) c.filtros = [];
+    if (!c.opc) c.opc = {};
+    const d = { totLin: true, totCol: true, calor: false, grafico: false, topN: 0, ordem: null, medGraf: 0 };
+    for (const k in d) if (c.opc[k] === undefined) c.opc[k] = d[k];
+    return c;
+  }
+  const realCol = id => { const cols = S.preview?.colunas; return cols ? cols.includes(id) : !DER.test(id); };
+  function sync(c) {     // mantém o formato "achatado" que o C# conhece
+    c.dimensoes = [...new Set([...c.linhas, ...c.colunas].filter(realCol))];
+    c.medidas = c.valores.filter(v => BACK.includes(v.agg) && (!v.campo || realCol(v.campo))).map(v => ({ coluna: v.campo || '', agg: v.agg }));
+  }
+  const rotValor = v => { const b = v.agg === 'contagem' && !v.campo ? 'Contagem de linhas' : AGG[v.agg] + (v.campo ? ' de ' + v.campo : '');
+    return v.mostrar && v.mostrar !== 'valor' ? `${b} · ${MOSTRAR_CURTO[v.mostrar]}` : b; };
+  const aditivo = agg => agg === 'soma' || agg === 'contagem';
+
+  /* ------------------------------------------------------------------ campos (colunas + derivados de data) */
+  function dataDe(s) {
+    let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m && +m[2] >= 1 && +m[2] <= 12) return [+m[3], +m[2], +m[1]];
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m && +m[2] >= 1 && +m[2] <= 12) return [+m[1], +m[2], +m[3]];
+    return null;
+  }
+  function campos() {
+    const pv = fonte(); if (!pv) return [];
+    if (CUBO.campos && CUBO.campos.pv === pv) return CUBO.campos.lista;
+    const rows = pv.corrigido, lista = [];
+    pv.colunas.forEach((nome, i) => {
+      let n = 0, num = 0, dt = 0;
+      for (let r = 0; r < rows.length && n < 1000; r++) {
+        const v = rows[r][i]; if (v == null) continue; const s = String(v).trim(); if (!s) continue;
+        n++; if (xlNum(s) != null) num++; else if (dataDe(s)) dt++;
+      }
+      const tipo = n && num / n >= 0.9 ? 'num' : n && dt / n >= 0.9 ? 'data' : 'texto';
+      lista.push({ id: nome, i, tipo });
+      if (tipo === 'data') [['ano', 'Ano'], ['tri', 'Trimestre'], ['mes', 'Mês']].forEach(([der, r]) => lista.push({ id: `${nome} (${r})`, i, tipo: 'texto', der, base: nome }));
+    });
+    CUBO.campos = { pv, lista }; return lista;
+  }
+  function pega(f) {     // função linha -> texto da dimensão
+    const i = f.i;
+    if (f.der) return r => { const d = dataDe(String(r[i] ?? '').trim()); return !d ? VAZIO : f.der === 'ano' ? String(d[0]) : f.der === 'tri' ? 'T' + Math.ceil(d[1] / 3) : String(d[1]).padStart(2, '0'); };
+    return r => { const v = r[i]; if (v == null) return VAZIO; const s = String(v).trim(); return s === '' ? VAZIO : s; };
+  }
+  function cmpNat(a, b) {
+    if (a === b) return 0; if (a === VAZIO) return 1; if (b === VAZIO) return -1;
+    const x = xlNum(a), y = xlNum(b); if (x != null && y != null) return x - y || a.localeCompare(b, 'pt-BR');
+    const da = dataDe(a), db = dataDe(b); if (da && db) return (da[0] - db[0]) || (da[1] - db[1]) || (da[2] - db[2]);
+    return a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
+  }
+  const cmpPath = (a, b) => { for (let i = 0; i < a.length; i++) { const d = cmpNat(a[i], b[i]); if (d) return d; } return 0; };
+  function unicos(id) {   // valores distintos de um campo (com contagem) — para o filtro
+    const pv = fonte(), k = id, ch = CUBO.unicos.get(k); if (ch && ch.pv === pv) return ch.lista;
+    const f = campos().find(x => x.id === id); if (!f) return [];
+    const g = pega(f), m = new Map(); for (const r of pv.corrigido) { const v = g(r); m.set(v, (m.get(v) || 0) + 1); }
+    const lista = [...m].map(([v, n]) => ({ v, n })).sort((a, b) => cmpNat(a.v, b.v));
+    CUBO.unicos.set(k, { pv, lista }); return lista;
+  }
+
+  /* ------------------------------------------------------------------ motor de agregação */
+  function valorAcc(q, agg) {
+    if (!q || !q.c) return null;
+    switch (agg) { case 'soma': return q.s; case 'media': return q.s / q.c; case 'min': return q.mn; case 'max': return q.mx; case 'distintos': return q.set.size; default: return q.c; }
+  }
+  function motor(pv, c) {
+    const lista = campos(), porId = new Map(lista.map(f => [f.id, f])), avisos = new Set();
+    const ok = id => { if (porId.has(id)) return true; avisos.add(`O campo “${id}” não existe nos dados atuais — ignorado.`); return false; };
+    const L = c.linhas.filter(ok).map(id => porId.get(id)), C = c.colunas.filter(ok).map(id => porId.get(id));
+    let V = c.valores.filter(v => !v.campo || ok(v.campo)).map(v => ({ ...v, f: v.campo ? porId.get(v.campo) : null }));
+    const implicito = !V.length;
+    if (implicito) V = [{ campo: '', agg: 'contagem', mostrar: 'valor', f: null }];
+    const Fil = c.filtros.filter(x => x.sel && ok(x.campo)).map(x => ({ g: pega(porId.get(x.campo)), sel: new Set(x.sel) }));
+    const Lg = L.map(pega), Cg = C.map(pega);
+    const med = V.map(v => {
+      if (!v.f) return () => 1;                                                   // contagem de linhas
+      const i = v.f.i, g = v.f.der ? pega(v.f) : null;
+      if (v.agg === 'distintos') { const gg = g || pega(v.f); return r => { const s = gg(r); return s === VAZIO ? null : s; }; }
+      if (v.agg === 'contagem') return r => { const x = r[i]; return x == null || String(x).trim() === '' ? null : 1; };
+      return g ? r => xlNum(g(r)) : r => xlNum(r[i]);
+    });
+    const novo = () => V.map(v => ({ c: 0, s: 0, mn: Infinity, mx: -Infinity, set: v.agg === 'distintos' && v.f ? new Set() : null }));
+    const acum = (a, x) => { for (let j = 0; j < x.length; j++) { const val = x[j]; if (val == null) continue; const q = a[j]; q.c++;
+      if (q.set) q.set.add(val); else { q.s += val; if (val < q.mn) q.mn = val; if (val > q.mx) q.mx = val; } } };
+    const nos = new Map(), cols = new Map(), tot = C.length ? TOT : '';
+    const no = (key, path) => { let n = nos.get(key); if (!n) nos.set(key, n = { key, path, nivel: path.length, cel: new Map() }); return n; };
+    const cel = (n, ck) => { let a = n.cel.get(ck); if (!a) n.cel.set(ck, a = novo()); return a; };
+    let usadas = 0;
+    const passa = r => !Fil.length || Fil.every(f => f.sel.has(f.g(r)));
+    for (const r of pv.corrigido) {
+      if (!passa(r)) continue; usadas++;
+      const rp = Lg.map(g => g(r)), cp = Cg.map(g => g(r)), ck = C.length ? cp.join(SEP) : '', x = med.map(m => m(r));
+      for (let lv = 0; lv <= rp.length; lv++) {
+        const path = rp.slice(0, lv), n = no(path.join(SEP), path);
+        acum(cel(n, ck), x); if (C.length) acum(cel(n, TOT), x);
+      }
+      if (C.length && !cols.has(ck)) cols.set(ck, cp);
+    }
+    const colunas = [...cols].map(([key, path]) => ({ key, path })).sort((a, b) => cmpPath(a.path, b.path));
+    const filhos = new Map();
+    for (const n of nos.values()) { if (!n.nivel) continue; const pk = n.path.slice(0, -1).join(SEP); (filhos.get(pk) || filhos.set(pk, []).get(pk)).push(n); }
+    const grand = nos.get('') || { key: '', path: [], nivel: 0, cel: new Map() };
+    let nFolhas = 0; if (usadas) nFolhas = L.length ? [...nos.values()].filter(n => n.nivel === L.length).length : 1;
+    return { L, C, V, implicito, nos, cols: colunas, filhos, grand, tot, usadas, total: pv.corrigido.length, nFolhas, avisos: [...avisos], Lg, Cg, passa };
+  }
+  function calc() {
+    const pv = fonte(); if (!pv) return null;
+    const c = norm(S.atual.cubo), sig = JSON.stringify([c.linhas, c.colunas, c.valores, c.filtros]);
+    if (CUBO.cache && CUBO.cache.pv === pv && CUBO.cache.sig === sig) return CUBO.cache.res;
+    const res = motor(pv, c); CUBO.cache = { pv, sig, res }; return res;
+  }
+
+  /* ------------------------------------------------------------------ modelo (ordenação, Top N, células, cabeçalho) */
+  function modelo(res, c, limite = MAXLIN) {
+    const o = c.opc, { L, C, V, cols, filhos, grand, tot } = res;
+    const vc = [];
+    (C.length ? cols : [{ key: '', path: [] }]).forEach(col => V.forEach((v, j) => vc.push({ ck: col.key, path: col.path, j, tot: false })));
+    if (C.length && o.totCol) V.forEach((v, j) => vc.push({ ck: TOT, path: [], j, tot: true }));
+
+    const celula = (n, k) => {
+      const x = vc[k], v = V[x.j], raw = valorAcc(n.cel.get(x.ck)?.[x.j], v.agg);
+      if (raw == null) return { v: null, t: '' };
+      const m = v.mostrar || 'valor';
+      if (m !== 'valor' && aditivo(v.agg)) {
+        const d = m === 'pctTotal' ? valorAcc(grand.cel.get(tot)?.[x.j], v.agg) : m === 'pctLinha' ? valorAcc(n.cel.get(tot)?.[x.j], v.agg) : valorAcc(grand.cel.get(x.ck)?.[x.j], v.agg);
+        const p = d ? raw / d : null; return { v: p, t: p == null ? '' : fmtPct(p), p: true };
+      }
+      return { v: raw, t: fmtNum(raw) };
+    };
+
+    let ord = o.ordem; if (!ord && o.topN > 0) ord = { col: tot, med: 0, dir: 'desc' };
+    const ordOk = ord && V[ord.med];
+    const cmpNo = (a, b) => {
+      if (ordOk) { const x = valorAcc(a.cel.get(ord.col)?.[ord.med], V[ord.med].agg), y = valorAcc(b.cel.get(ord.col)?.[ord.med], V[ord.med].agg);
+        if (x != null || y != null) { if (x == null) return 1; if (y == null) return -1; if (x !== y) return ord.dir === 'asc' ? x - y : y - x; } }
+      return cmpNat(a.path.at(-1), b.path.at(-1));
+    };
+    const memo = new Map(), kids = key => { let a = memo.get(key); if (!a) memo.set(key, a = (filhos.get(key) || []).slice().sort(cmpNo)); return a; };
+
+    const linhas = [], nodes = []; let omit = 0, cortados = 0;
+    const push = (n, nivel, rot, tipo) => {
+      if (tipo !== 'tot' && linhas.length >= limite) { omit++; return null; }
+      const id = nodes.push(n) - 1, tem = tipo === 'no' && !!filhos.get(n.key)?.length;
+      const row = { id, nivel, rot, tipo, tem, aberto: tem && !CUBO.fech.has(n.key), n, path: n.path, cels: vc.map((_, k) => celula(n, k)) };
+      linhas.push(row); return row;
+    };
+    if (!L.length) push(grand, 0, 'Total', 'tot');
+    else {
+      let top = kids(''); if (o.topN > 0 && top.length > o.topN) { cortados = top.length - o.topN; top = top.slice(0, o.topN); }
+      const visita = (n, nivel) => { const r = push(n, nivel, n.path.at(-1), 'no'); if (r && r.tem && r.aberto) kids(n.key).forEach(f => visita(f, nivel + 1)); };
+      top.forEach(n => visita(n, 1));
+      if (o.totLin) push(grand, 0, 'Total geral', 'tot');
+    }
+
+    if (o.calor) {     // mapa de calor: escala por valor, só nas linhas folha
+      const ext = V.map(() => [Infinity, -Infinity]), folha = r => r.tipo === 'no' && !r.tem;
+      linhas.forEach(r => { if (folha(r)) r.cels.forEach((x, k) => { if (!vc[k].tot && x.v != null) { const e = ext[vc[k].j]; if (x.v < e[0]) e[0] = x.v; if (x.v > e[1]) e[1] = x.v; } }); });
+      linhas.forEach(r => { if (folha(r)) r.cels.forEach((x, k) => { const e = ext[vc[k].j]; if (!vc[k].tot && x.v != null && e[1] > e[0]) x.calor = (x.v - e[0]) / (e[1] - e[0]); }); });
+    }
+
+    const cab = [], nHead = C.length ? C.length + (V.length > 1 ? 1 : 0) : 1;
+    const rotL = L.length ? L.map(f => f.id).join(' › ') : 'Linhas';
+    if (!C.length) cab.push([{ corner: true, rs: 1, t: rotL }, ...V.map((v, j) => ({ t: rotValor(v), k: j, cls: 'm' }))]);
+    else {
+      for (let lv = 0; lv < C.length; lv++) {
+        const row = []; if (lv === 0) row.push({ corner: true, rs: nHead, t: rotL, sub: V.length === 1 ? rotValor(V[0]) : '' });
+        for (let i = 0; i < cols.length;) {
+          const pre = cols[i].path.slice(0, lv + 1).join(SEP); let n = 0;
+          while (i + n < cols.length && cols[i + n].path.slice(0, lv + 1).join(SEP) === pre) n++;
+          const x = { t: cols[i].path[lv], cs: n * V.length, cls: lv === C.length - 1 ? 'leaf' : 'grp' };
+          if (lv === C.length - 1 && V.length === 1) x.k = i;
+          row.push(x); i += n;
+        }
+        if (lv === 0 && o.totCol) row.push({ t: 'Total', cs: V.length, rs: C.length, cls: 'grp tot', k: V.length === 1 ? cols.length : undefined });
+        cab.push(row);
+      }
+      if (V.length > 1) { const row = [];
+        cols.forEach((_, ci) => V.forEach((v, j) => row.push({ t: rotValor(v), k: ci * V.length + j, cls: 'm' })));
+        if (o.totCol) V.forEach((v, j) => row.push({ t: rotValor(v), k: cols.length * V.length + j, cls: 'm tot' }));
+        cab.push(row); }
+    }
+    return { cab, linhas, vc, nodes, V, L, C, cortados, omit, nHead, kids, celula };
+  }
+
+  /* ------------------------------------------------------------------ desenho: tabela e gráfico */
+  const ALT = 28;
+  function tabela(m, c) {
+    const ord = c.opc.ordem;
+    const hc = (x, lv) => {
+      if (x.corner) return `<th class="pv-corner" rowspan="${x.rs}"><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</th>`;
+      const vcx = x.k != null ? m.vc[x.k] : null, on = vcx && ord && ord.col === vcx.ck && ord.med === vcx.j;
+      return `<th class="pv-ch ${x.cls || ''} ${vcx ? 'srt' : ''}" ${x.cs > 1 ? `colspan="${x.cs}"` : ''} ${x.rs > 1 ? `rowspan="${x.rs}"` : ''} style="top:${lv * ALT}px" ${vcx ? `data-act="cvsort" data-k="${x.k}" title="Classificar por esta coluna"` : ''}>${esc(x.t)}${on ? `<i>${ord.dir === 'asc' ? '▲' : '▼'}</i>` : ''}</th>`;
+    };
+    const corpo = m.linhas.map(r => `<tr class="${r.tipo === 'tot' ? 'tot' : r.tem ? 'sub' : ''}"><th class="pv-rh" style="padding-left:${8 + r.nivel * 16}px">`
+      + `${r.tem ? `<button class="pv-cr ${r.aberto ? 'open' : ''}" data-act="cvtog" data-n="${r.id}" title="${r.aberto ? 'Recolher' : 'Expandir'}">${ic('caret', 12)}</button>` : '<span class="pv-cr sp"></span>'}`
+      + `<span class="t" title="${esc(r.rot)}">${esc(r.rot)}</span></th>`
+      + r.cels.map((x, k) => `<td class="num ${m.vc[k].tot ? 'tot' : ''}" data-n="${r.id}" data-k="${k}" ${x.calor != null ? `style="background:color-mix(in srgb, var(--pri) ${Math.round(8 + x.calor * 42)}%, transparent)"` : ''}>${esc(x.t)}</td>`).join('') + '</tr>').join('');
+    return `<table class="pv-t"><thead>${m.cab.map((row, lv) => `<tr>${row.map(x => hc(x, lv)).join('')}</tr>`).join('')}</thead><tbody>${corpo}</tbody></table>`;
+  }
+
+  function grafico(m, c) {
+    const o = c.opc, V = m.V, j = Math.min(o.medGraf || 0, V.length - 1), v = V[j];
+    const cats = m.linhas.filter(r => r.tipo === 'no' && r.nivel === 1).slice(0, 25);
+    if (!m.L.length) return `<div class="pv-vazio">${ic('chart', 28)}<h4>Gráfico</h4><p>Defina ao menos um campo em <b>Linhas</b> para desenhar o gráfico.</p></div>`;
+    if (!cats.length) return `<div class="pv-vazio">${ic('chart', 28)}<h4>Sem dados</h4><p>Nenhuma linha atende aos filtros atuais.</p></div>`;
+    const ks = m.vc.map((x, k) => k).filter(k => !m.vc[k].tot && m.vc[k].j === j).slice(0, 8);
+    const nome = k => m.vc[k].path.length ? m.vc[k].path.join(' / ') : rotValor(v), pct = cats.some(r => ks.some(k => r.cels[k].p));
+    const vals = cats.flatMap(r => ks.map(k => r.cels[k].v)).filter(x => x != null);
+    let vmin = Math.min(0, ...vals), vmax = Math.max(0, ...vals); if (vmax === vmin) vmax = vmin + 1;
+    const W = 900, lab = 200, dir = 80, bh = 14, gap = 12, top = 24, rowH = ks.length * bh + gap, H = top + cats.length * rowH + 8;
+    const sx = x => lab + (x - vmin) / (vmax - vmin) * (W - lab - dir), x0 = sx(0);
+    const ticks = Array.from({ length: 5 }, (_, i) => vmin + i * (vmax - vmin) / 4);
+    const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+    const grade = ticks.map(t => `<line x1="${sx(t)}" x2="${sx(t)}" y1="${top - 6}" y2="${H - 6}" class="g"/><text x="${sx(t)}" y="${top - 10}" text-anchor="middle" class="ax">${esc(fmtEixo(t, pct))}</text>`).join('');
+    const barras = cats.map((r, ci) => {
+      const y = top + ci * rowH;
+      return `<text x="${lab - 10}" y="${y + (ks.length * bh) / 2 + 4}" text-anchor="end"><title>${esc(r.rot)}</title>${esc(cut(r.rot, 28))}</text>`
+        + ks.map((k, si) => { const x = r.cels[k].v; if (x == null) return ''; const a = Math.min(x0, sx(x)), w = Math.max(1, Math.abs(sx(x) - x0));
+          return `<rect x="${a}" y="${y + si * bh}" width="${w}" height="${bh - 2}" rx="2" style="fill:${CORES[si % CORES.length]}"><title>${esc(r.rot)} — ${esc(nome(k))}: ${esc(r.cels[k].t)}</title></rect>`
+            + (ks.length === 1 ? `<text x="${sx(x) + (x >= 0 ? 6 : -6)}" y="${y + bh - 3}" text-anchor="${x >= 0 ? 'start' : 'end'}" class="vl">${esc(r.cels[k].t)}</text>` : ''); }).join('');
+    }).join('');
+    const leg = ks.length > 1 || (ks.length && m.vc[ks[0]].path.length) ? `<div class="pv-leg">${ks.map((k, si) => `<span><i style="background:${CORES[si % CORES.length]}"></i>${esc(nome(k))}</span>`).join('')}</div>` : '';
+    const nota = [cats.length >= 25 ? 'Mostrando as 25 primeiras linhas do 1º nível.' : '', m.vc.filter(x => !x.tot && x.j === j).length > 8 ? 'Mostrando as 8 primeiras colunas.' : ''].filter(Boolean).join(' ');
+    return `<div class="pv-graf"><div class="pv-gt"><b>${esc(rotValor(v))}</b> por ${esc(m.L[0].id)}</div>${leg}`
+      + `<svg class="pv-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img">${grade}<line x1="${x0}" x2="${x0}" y1="${top - 6}" y2="${H - 6}" class="z"/>${barras}</svg>${nota ? `<p class="hint">${nota}</p>` : ''}</div>`;
+  }
+
+  /* ------------------------------------------------------------------ painel de campos e áreas */
+  function lateral(c, lista) {
+    const q = CUBO.q.trim().toLowerCase();
+    const emZ = id => ({ l: c.linhas.includes(id), c: c.colunas.includes(id), f: c.filtros.some(x => x.campo === id), v: c.valores.some(v => v.campo === id) });
+    const chips = lista.map(f => { const z = emZ(f.id);
+      const b = (k, t, tip) => `<button class="pv-b ${z[k] ? 'on ' + k : ''}" data-act="cvz" data-z="${k}" data-campo="${esc(f.id)}" title="${tip}${z[k] ? ' (clique para remover)' : ''}">${t}</button>`;
+      return `<div class="pv-f ${f.der ? 'der' : ''}" draggable="true" data-campo="${esc(f.id)}" ${q && !f.id.toLowerCase().includes(q) ? 'hidden' : ''}>`
+        + `<span class="ty ${f.tipo}" title="${{ num: 'Numérico', data: 'Data', texto: 'Texto' }[f.tipo]}">${f.der ? '↳' : TIPO_ROT[f.tipo]}</span><span class="nm" title="${esc(f.id)}">${esc(f.id)}</span>`
+        + `${b('l', 'L', 'Usar em Linhas')}${b('c', 'C', 'Usar em Colunas')}${b('f', 'F', 'Usar como Filtro')}${b('v', 'Σ', 'Usar em Valores')}</div>`; }).join('');
+    const existe = id => lista.some(f => f.id === id);
+    const dim = (z, arr) => arr.map((id, i) => `<span class="pv-c ${z} ${existe(id) ? '' : 'miss'}" draggable="true" data-z="${z}" data-i="${i}" data-campo="${esc(id)}" ${existe(id) ? '' : 'title="Este campo não existe nos dados atuais"'}><span class="nm" title="${esc(id)}">${esc(id)}</span><button class="pv-x" data-act="cvx" data-z="${z}" data-i="${i}" title="Remover">${ic('x', 11)}</button></span>`).join('');
+    const fil = c.filtros.map((x, i) => `<span class="pv-c f ${existe(x.campo) ? '' : 'miss'}" draggable="true" data-z="f" data-i="${i}" data-campo="${esc(x.campo)}"><span class="nm" data-act="cvchip" data-z="f" data-i="${i}" title="Escolher valores">${esc(x.campo)}${x.sel ? ` <small>${x.sel.length}</small>` : ''}</span><button class="pv-x" data-act="cvx" data-z="f" data-i="${i}" title="Remover">${ic('x', 11)}</button></span>`).join('');
+    const val = c.valores.map((v, i) => `<span class="pv-c v ${!v.campo || existe(v.campo) ? '' : 'miss'}" draggable="true" data-z="v" data-i="${i}" data-campo="${esc(v.campo)}"><span class="nm" data-act="cvchip" data-z="v" data-i="${i}" title="Resumir por / mostrar como">${esc(rotValor(v))}</span><button class="pv-x" data-act="cvx" data-z="v" data-i="${i}" title="Remover">${ic('x', 11)}</button></span>`).join('');
+    const zona = (z, t, ico, corpo, vazio) => `<div class="pv-z" data-z="${z}"><div class="pv-zt">${ic(ico, 13)}${t}</div><div class="pv-zb">${corpo || `<span class="pv-ph">${vazio}</span>`}</div></div>`;
+    return `<aside class="pv-side"><div class="pv-sh"><b>Campos</b><input type="text" id="pvq" placeholder="Buscar campo…" value="${esc(CUBO.q)}" autocomplete="off"></div>`
+      + `<div class="pv-fields">${chips || '<p class="hint" style="padding:10px">Sem campos.</p>'}</div>`
+      + `<div class="pv-zones">${zona('f', 'Filtros', 'search', fil, 'Arraste um campo aqui')}${zona('c', 'Colunas', 'list', dim('c', c.colunas), 'Arraste um campo aqui')}${zona('l', 'Linhas', 'list', dim('l', c.linhas), 'Arraste um campo aqui')}${zona('v', 'Valores', 'cube', val, 'Arraste um campo numérico (ou use Σ)')}</div></aside>`;
+  }
+
+  function carregarCompleto(pv) {
+    pv.carga = 'carregando';
+    window.Bridge.call('cubo.dados', { processo: S.atual, limite: CUBO.limite || 2147483647, somenteCorrigido: true }).then(r => { pv.completo = r; pv.carga = 'ok'; })
+      .catch(e => { pv.carga = 'erro'; pv.cargaErro = e && e.message || 'erro desconhecido'; })
+      .finally(() => { if (S.preview === pv && S.tab === 'cubo') refrescar(); });
+  }
+  function html() {
+    const pv = S.preview;
+    if (!pv) return blankSheet('cube', 'Cubo dinâmico', 'Atualize os dados para montar o cubo com os dados corrigidos.', ['preview', 'refresh', 'Atualizar dados']);
+    const disp = pv.lidas != null ? pv.lidas - (pv.removidas || 0) : pv.corrigido.length, nFonte = (pv.completo || pv).corrigido.length, parcial = nFonte < disp;
+    if (parcial && !pv.carga && !pv.completo) carregarCompleto(pv);            // começa a trazer todas as linhas assim que a aba Cubo abre
+    const c = norm(S.atual.cubo), o = c.opc, lista = campos();
+    const vazio = !c.linhas.length && !c.colunas.length && !c.valores.length, res = vazio ? null : calc();
+    let corpo = '', notas = '';
+    if (vazio) corpo = `<div class="pv-vazio">${ic('cube', 30)}<h4>Monte o seu cubo</h4><p>Arraste campos para <b>Linhas</b>, <b>Colunas</b> e <b>Valores</b> (ou use os botões <b>L</b> <b>C</b> <b>F</b> <b>Σ</b> ao lado de cada campo). O resultado muda na hora.</p><button class="btn pri" data-act="cvsug">${ic('wand', 15)} Sugerir um cubo</button></div>`;
+    else {
+      const m = modelo(res, c); CUBO.view = { nodes: m.nodes, vc: m.vc, res };
+      const nt = [];
+      if (!c.ativo) nt.push(['warn', `O cubo está desligado no processo — ele só será gerado na execução se for ativado.`, `<button class="btn sm" data-act="cubotog">Ativar</button>`]);
+      if (pv.carga === 'carregando') nt.push(['', `Carregando todas as ${disp.toLocaleString('pt-BR')} linhas para o cubo… (por enquanto usando as ${pv.corrigido.length.toLocaleString('pt-BR')} da prévia)`, '']);
+      else if (parcial) nt.push(['warn', pv.completo ? `O cubo usa ${nFonte.toLocaleString('pt-BR')} de ${disp.toLocaleString('pt-BR')} linhas (limite de linhas do cubo). Aumente em Cubo › Linhas do cubo.` : `O cubo usa só as ${nFonte.toLocaleString('pt-BR')} linhas da prévia, de ${disp.toLocaleString('pt-BR')} disponíveis.${pv.carga === 'erro' ? ` Não foi possível carregar todas: ${pv.cargaErro}` : ''}`, pv.carga === 'erro' ? '<button class="btn sm" data-act="cvrecarga">Tentar de novo</button>' : '']);
+      res.avisos.forEach(a => nt.push(['warn', a, '']));
+      if (res.implicito) nt.push(['', 'Sem valores definidos: exibindo a contagem de linhas. Use Σ para escolher o que somar.', '']);
+      if (m.cortados) nt.push(['', `Top ${o.topN}: ${m.cortados.toLocaleString('pt-BR')} item(ns) de “${m.L[0].id}” fora da lista. O total geral considera todos.`, '']);
+      if (m.omit) nt.push(['warn', `Mostrando ${MAXLIN.toLocaleString('pt-BR')} linhas; ${m.omit.toLocaleString('pt-BR')} não foram desenhadas. Use filtros, Top N ou recolha os grupos.`, '']);
+      notas = nt.map(([k, t, b]) => `<div class="pv-note ${k}">${ic('alert', 14)}<span>${esc(t)}</span>${b}</div>`).join('');
+      corpo = !res.usadas ? `<div class="pv-vazio">${ic('search', 28)}<h4>Nenhuma linha atende aos filtros</h4><p>Ajuste os filtros para ver o cubo.</p></div>`
+        : o.grafico ? grafico(m, c) : tabela(m, c);
+    }
+    const fchips = c.filtros.map((x, i) => `<button class="pv-fc ${x.sel ? 'ativo' : ''}" data-act="cvchip" data-z="f" data-i="${i}" title="Escolher valores">${ic('search', 12)}${esc(x.campo)}: ${x.sel ? `${x.sel.length} de ${unicos(x.campo).length}` : 'todos'}</button>`).join('');
+    const info = res && res.usadas != null ? `<span class="chip" title="Linhas que entram no cubo">${res.usadas.toLocaleString('pt-BR')} de ${res.total.toLocaleString('pt-BR')} linhas</span>${res.nFolhas ? `<span class="chip">${res.nFolhas.toLocaleString('pt-BR')} grupo(s)</span>` : ''}` : '';
+    const seletor = o.grafico && c.valores.length > 1 ? `<select data-cv="medgraf" title="Valor exibido no gráfico">${c.valores.map((v, i) => `<option value="${i}" ${i === (o.medGraf || 0) ? 'selected' : ''}>${esc(rotValor(v))}</option>`).join('')}</select>` : '';
+    return `<div class="pv ${CUBO.side ? '' : 'noside'}" id="pv">${lateral(c, lista)}<section class="pv-main">`
+      + `<div class="pv-bar"><button class="btn sm ghost" data-act="cvlado" title="Mostrar/ocultar o painel de campos">${ic('list', 15)} Campos</button>`
+      + `<div class="pv-seg"><button class="${o.grafico ? '' : 'on'}" data-act="cvvis" data-v="t">${ic('table', 14)} Tabela</button><button class="${o.grafico ? 'on' : ''}" data-act="cvvis" data-v="g">${ic('chart', 14)} Gráfico</button></div>${seletor}${fchips}<span class="sp"></span>${info}</div>`
+      + `${notas}<div class="pv-scroll">${corpo}</div></section></div>`;
+  }
+
+  /* repinta só o cubo (sem refazer a planilha inteira) preservando rolagens */
+  function refrescar() {
+    const el = $('#pv'); if (!el || S.tab !== 'cubo') return renderRight();
+    const sc = $('.pv-scroll'), fl = $('.pv-fields'), k = { t: sc?.scrollTop || 0, l: sc?.scrollLeft || 0, f: fl?.scrollTop || 0 };
+    el.outerHTML = html();
+    const sc2 = $('.pv-scroll'), fl2 = $('.pv-fields'); if (sc2) { sc2.scrollTop = k.t; sc2.scrollLeft = k.l; } if (fl2) fl2.scrollTop = k.f;
+    const tab = document.querySelector('.stab[data-t="cubo"]'), n = contagem();
+    if (tab) { tab.querySelector('.n')?.remove(); if (n) tab.insertAdjacentHTML('beforeend', `<span class="n">${n.toLocaleString('pt-BR')}</span>`); }
+    renderRibbon(); if (CUBO.pop) { const b = popAncora(); b ? posicionarPop(b) : fecharPop(); }
+  }
+  function contagem() { const k = CUBO.cache; return k && k.pv === fonte() ? k.res.nFolhas : 0; }
+  function mudou(c) {
+    if (!c.ativo && c.linhas.length + c.colunas.length + c.valores.length) c.ativo = true;
+    if (c.opc.ordem && !c.valores[c.opc.ordem.med] && c.valores.length) c.opc.ordem = null;
+    if (!c.valores.length) c.opc.ordem = null;
+    if ((c.opc.medGraf || 0) >= Math.max(1, c.valores.length)) c.opc.medGraf = 0;
+    sync(c); dirty(); refrescar(); renderLeft();
+  }
+
+  /* ------------------------------------------------------------------ mover / adicionar / remover campos */
+  const padraoAgg = id => { const f = campos().find(x => x.id === id); return f && f.tipo === 'num' ? 'soma' : f ? 'distintos' : 'contagem'; };
+  function mover(campo, de, deI, para, paraI) {
+    const c = norm(S.atual.cubo);
+    const dim = z => z === 'l' ? c.linhas : z === 'c' ? c.colunas : c.filtros, nome = x => typeof x === 'string' ? x : x.campo;
+    let item = null;
+    if (de === 'v') item = c.valores.splice(deI, 1)[0]; else if (de) item = dim(de).splice(deI, 1)[0];
+    if (para) {
+      const pos = (a, i) => i < 0 ? a.length : Math.min(i, a.length);
+      if (para === 'v') c.valores.splice(pos(c.valores, paraI), 0, de === 'v' ? item : { campo, agg: padraoAgg(campo), mostrar: 'valor' });
+      else {
+        if (de !== para) ['l', 'c', 'f'].forEach(z => { const a = dim(z), k = a.findIndex(x => nome(x) === campo); if (k >= 0) a.splice(k, 1); });
+        const a = dim(para); a.splice(pos(a, paraI), 0, para === 'f' ? (item && typeof item === 'object' ? item : { campo, sel: null }) : campo);
+      }
+    }
+    mudou(c);
+  }
+  function alternar(campo, z) {
+    const c = norm(S.atual.cubo);
+    const dentro = z === 'l' ? c.linhas.indexOf(campo) : z === 'c' ? c.colunas.indexOf(campo) : z === 'f' ? c.filtros.findIndex(x => x.campo === campo) : -1;
+    if (z === 'v') {                                                  // Σ liga/desliga: se o campo já está em Valores, remove
+      if (c.valores.some(v => v.campo === campo)) { c.valores = c.valores.filter(v => v.campo !== campo); return mudou(c); }
+      return mover(campo, '', -1, 'v', -1);                           // (para ter soma E média do mesmo campo: arraste-o de novo para Valores)
+    }
+    if (dentro >= 0) return mover(campo, z, dentro, '', -1);
+    mover(campo, '', -1, z, -1);
+  }
+  function sugerir() {
+    const pv = fonte(); if (!pv) return;
+    const lista = campos(), c = norm(S.atual.cubo);
+    const card = f => { const s = new Set(), g = pega(f); for (const r of pv.corrigido) { s.add(g(r)); if (s.size > 40) break; } return s.size; };
+    const cat = lista.filter(f => f.tipo === 'texto' && !f.der).map(f => [f, card(f)]).filter(([, n]) => n >= 2 && n <= 30).sort((a, b) => a[1] - b[1]);
+    const ano = lista.find(f => f.der === 'ano' && card(f) <= 12), num = lista.find(f => f.tipo === 'num');
+    if (!cat.length && !num) return toast('Não encontrei campos adequados para sugerir um cubo. Monte-o manualmente.', 'err');
+    c.linhas = cat.slice(0, 2).map(([f]) => f.id); c.colunas = ano ? [ano.id] : []; c.filtros = [];
+    c.valores = [...(num ? [{ campo: num.id, agg: 'soma', mostrar: 'valor' }] : []), { campo: '', agg: 'contagem', mostrar: 'valor' }];
+    c.opc.ordem = null; CUBO.fech.clear(); mudou(c);
+  }
+  function limpar() {
+    const c = norm(S.atual.cubo); c.linhas = []; c.colunas = []; c.filtros = []; c.valores = []; c.opc.ordem = null; c.opc.topN = 0;
+    CUBO.fech.clear(); sync(c); fecharPop();
+  }
+  function agrupar(tipo, cols) {        // chamado pela Prévia: "Agrupar por" / "Somar" etc. sobre as colunas selecionadas
+    const c = norm(S.atual.cubo); c.ativo = true;
+    if (tipo === 'dim') cols.forEach(n => { if (!c.linhas.includes(n) && !c.colunas.includes(n) && !c.filtros.some(x => x.campo === n)) c.linhas.push(n); });
+    else if (tipo === 'contagem') { if (!c.valores.some(m => m.agg === 'contagem' && !m.campo)) c.valores.push({ campo: '', agg: 'contagem', mostrar: 'valor' }); }
+    else cols.forEach(n => c.valores.push({ campo: n, agg: tipo, mostrar: 'valor' }));
+    sync(c);
+  }
+
+  /* ------------------------------------------------------------------ popover (valores e filtros) */
+  const popEl = () => document.getElementById('pv-pop');
+  function popAncora() {
+    const p = CUBO.pop; if (!p) return null;
+    return document.querySelector(`#pv .pv-c.${p.z}[data-i="${p.i}"] .nm`) || (p.z === 'f' ? document.querySelector(`#pv .pv-fc[data-i="${p.i}"]`) : null);
+  }
+  function popHtml() {
+    const p = CUBO.pop, c = norm(S.atual.cubo);
+    const it = (act, v, l, cur, dis) => `<button class="xl-mi ${cur ? 'cur' : ''}" data-act="${act}" data-v="${v}" ${dis ? 'disabled' : ''}><span class="ck">${cur ? ic('check', 13) : ''}</span>${l}</button>`;
+    if (p.z === 'v') {
+      const v = c.valores[p.i]; if (!v) return '';
+      return `<div class="pv-ph2">${esc(rotValor(v))}</div><div class="pv-pt">Resumir por</div>${Object.entries(AGG).map(([k, l]) => it('cvagg', k, l, v.agg === k)).join('')}`
+        + `<hr><div class="pv-pt">Mostrar valores como</div>${Object.entries(MOSTRAR).map(([k, l]) => it('cvmostrar', k, l, (v.mostrar || 'valor') === k, k !== 'valor' && !aditivo(v.agg))).join('')}`
+        + (aditivo(v.agg) ? '' : '<p class="hint" style="margin:4px 8px 6px">Percentuais só estão disponíveis para Soma e Contagem.</p>');
+    }
+    const f = c.filtros[p.i]; if (!f) return '';
+    return `<div class="pv-ph2">Filtrar “${esc(f.campo)}”</div><input type="text" id="pvfq" placeholder="Buscar valor…" value="${esc(CUBO.pq)}" autocomplete="off">`
+      + `<div class="pv-fa"><button class="btn sm" data-act="cvfall">Todos</button><button class="btn sm" data-act="cvfnone">Nenhum</button></div><div class="pv-list" id="pvlist">${popLista()}</div>`;
+  }
+  function popLista() {
+    const p = CUBO.pop, c = norm(S.atual.cubo), f = c.filtros[p.i]; if (!f) return '';
+    const q = CUBO.pq.trim().toLowerCase(), sel = f.sel ? new Set(f.sel) : null;
+    const todos = unicos(f.campo).filter(x => !q || x.v.toLowerCase().includes(q)), lista = todos.slice(0, 300);
+    return lista.map(x => `<label class="pv-opt"><input type="checkbox" data-cv="fsel" data-v="${esc(x.v)}" ${!sel || sel.has(x.v) ? 'checked' : ''}><span class="t" title="${esc(x.v)}">${esc(x.v)}</span><small>${x.n.toLocaleString('pt-BR')}</small></label>`).join('')
+      + (todos.length > 300 ? `<p class="hint" style="margin:6px 8px">+${todos.length - 300} valores — refine a busca.</p>` : '') || '<p class="hint" style="margin:6px 8px">Nenhum valor.</p>';
+  }
+  function abrirPop(z, i, ancora) {
+    CUBO.pop = { z, i }; CUBO.pq = '';
+    let el = popEl(); if (!el) { el = document.createElement('div'); el.id = 'pv-pop'; el.className = 'pv-pop'; document.body.appendChild(el); }
+    el.innerHTML = popHtml(); posicionarPop(ancora);
+    el.querySelector('#pvfq')?.focus();
+  }
+  function posicionarPop(a) {
+    const el = popEl(); if (!el || !a) return; const r = a.getBoundingClientRect();
+    el.style.left = Math.max(8, Math.min(r.left, innerWidth - 300)) + 'px'; el.style.top = Math.min(r.bottom + 4, innerHeight - 120) + 'px';
+    const b = el.getBoundingClientRect(); if (b.bottom > innerHeight - 8) el.style.top = Math.max(8, innerHeight - 8 - b.height) + 'px';
+  }
+  function fecharPop() { popEl()?.remove(); CUBO.pop = null; }
+  const repintarPop = () => { const el = popEl(); if (el && CUBO.pop) { const v = popHtml(); if (!v) return fecharPop(); el.innerHTML = v; } };
+
+  /* ------------------------------------------------------------------ detalhar célula (duplo clique) */
+  function detalhar(n, k) {
+    const v = CUBO.view; if (!v) return; const no = v.nodes[n], col = v.vc[k], res = v.res, pv = fonte(); if (!no || !col) return;
+    const dados = [];
+    for (const r of pv.corrigido) {
+      if (!res.passa(r)) continue;
+      if (no.path.some((x, i) => res.Lg[i](r) !== x)) continue;
+      if (!col.tot && col.path.some((x, i) => res.Cg[i](r) !== x)) continue;
+      dados.push(r);
+    }
+    const LIM = 300, tit = [...no.path, ...(col.tot ? [] : col.path)].join(' › ') || 'Total geral';
+    openModal({ title: `Detalhe — ${esc(tit)}`,
+      body: () => `<div class="pv-drill"><div class="pv-dscroll"><table class="pv-dt"><thead><tr>${pv.colunas.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${dados.slice(0, LIM).map(r => `<tr>${r.map(x => `<td>${x == null ? '<i>nulo</i>' : esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`,
+      footer: () => `<span class="sp">${dados.length.toLocaleString('pt-BR')} linha(s)${dados.length > LIM ? ` — mostrando as ${LIM} primeiras` : ''}</span><button class="btn pri" data-act="mclose">Fechar</button>` });
+  }
+
+  /* ------------------------------------------------------------------ exportar (tabela plana: folhas + total geral) */
+  function plano() {
+    const res = calc(); if (!res) return null; const c = norm(S.atual.cubo), m = modelo(res, c, Infinity);
+    const { L, C, V } = m, rot = x => V.length > 1 || !C.length ? rotValor(V[x.j]) : '';
+    const cab = [...L.map(f => f.id), ...m.vc.map(x => x.tot ? ['Total', rot(x)].filter(Boolean).join(' · ') : [x.path.join(' / '), rot(x)].filter(Boolean).join(' · ') || rotValor(V[x.j]))];
+    const out = [];
+    const desce = n => { const f = m.kids(n.key); if (!f.length || n.nivel === L.length) { out.push([...L.map((_, i) => n.path[i] ?? ''), ...m.vc.map((_, k) => m.celula(n, k).t)]); return; } f.forEach(desce); };
+    if (!L.length) out.push(m.vc.map((_, k) => m.celula(res.grand, k).t));
+    else { let top = m.kids(''); if (c.opc.topN > 0) top = top.slice(0, c.opc.topN); top.forEach(desce); if (c.opc.totLin) out.push(['Total geral', ...L.slice(1).map(() => ''), ...m.vc.map((_, k) => m.celula(res.grand, k).t)]); }
+    return { cab, linhas: out };
+  }
+  function copiar() {
+    const p = plano(); if (!p) return;
+    copiarTexto([p.cab, ...p.linhas].map(l => l.map(x => String(x).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\r\n')).then(() => toast('Cubo copiado — cole no Excel.', 'ok'));
+  }
+  function baixarCsv() {
+    const p = plano(); if (!p) return;
+    const q = x => { const s = String(x ?? ''); return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const txt = '\ufeff' + [p.cab, ...p.linhas].map(l => l.map(q).join(';')).join('\r\n');
+    const u = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a');
+    a.href = u; a.download = `cubo_${(S.atual.nome || 'processo').replace(/[^\w\-]+/g, '_')}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+    toast('CSV gerado.', 'ok');
+  }
+
+  /* ------------------------------------------------------------------ faixa de opções e painel do processo */
+  function ribbon() {
+    const c = norm(S.atual.cubo), o = c.opc, pv = S.preview, busy = !!S.busy, sem = !pv, n = c.linhas.length + c.colunas.length + c.valores.length;
+    const me = (t, g, l) => rbB('xlagr', '', l, { g, a: `data-t="${t}" ${SEL}`, dis: 1 });
+    const top = TOPS.map(v => `<button class="xl-mi ${o.topN === v ? 'cur' : ''}" data-act="cvtop" data-v="${v}"><span class="ck">${o.topN === v ? ic('check', 13) : ''}</span>${v ? 'Top ' + v : 'Todos os itens'}</button>`).join('');
+    return rbG('Cubo', rbB('cubotog', 'cube', c.ativo ? 'Cubo ativo' : 'Cubo desligado', { big: 1, on: c.ativo, tip: 'Liga/desliga a geração do cubo na execução do processo' }), rbB('cubover', 'eye', 'Ver cubo', { big: 1 }))
+      + rbG('Dados', rbM('layers', `Linhas: ${rotLim(CUBO.limite)}`, LIMITES.map(v => `<button class="xl-mi ${CUBO.limite === v ? 'cur' : ''}" data-act="cvlim" data-v="${v}"><span class="ck">${CUBO.limite === v ? ic('check', 13) : ''}</span>${v ? 'Até ' + rotLim(v) + ' linhas' : 'Todas as linhas'}</button>`).join('') + '<hr><div class="xl-mi" style="opacity:.7;cursor:default">Limite de linhas que o cubo lê da origem. Maior = mais completo, porém mais lento.</div>', { big: 1, dis: sem }))
+      + rbG('Campos', rbB('cvlado', 'list', 'Painel de campos', { big: 1, on: CUBO.side, tip: 'Mostra/oculta a lista de campos e áreas' }), rbB('cvsug', 'wand', 'Sugerir cubo', { big: 1, dis: sem, tip: 'Monta um cubo inicial a partir do tipo das colunas' }))
+      + rbG('Layout', rbC(rbB('cvexp', 'expand', 'Expandir tudo', { dis: sem }), rbB('cvrec', 'collapse', 'Recolher tudo', { dis: sem })), rbC(rbB('cvtl', '', 'Total das linhas', { chk: 1, on: o.totLin }), rbB('cvtc', '', 'Total das colunas', { chk: 1, on: o.totCol })))
+      + rbG('Exibir', rbB('cvvis', o.grafico ? 'table' : 'chart', o.grafico ? 'Ver tabela' : 'Ver gráfico', { big: 1, dis: sem, a: `data-v="${o.grafico ? 't' : 'g'}"` }), rbB('cvcalor', 'heat', 'Mapa de calor', { big: 1, on: o.calor, dis: sem }), rbM('top', o.topN ? 'Top ' + o.topN : 'Todos', top, { big: 1, dis: sem }))
+      + rbG('Da seleção da Prévia', rbB('xlagr', 'list', 'Agrupar por', { big: 1, a: `data-t="dim" ${SEL}`, dis: 1, tip: 'As colunas selecionadas na Prévia viram Linhas do cubo' }), rbC(me('soma', 'Σ', 'Somar'), me('media', 'μ', 'Média de')), rbC(me('min', 'Mín', 'Mínimo de'), me('max', 'Máx', 'Máximo de')), rbB('xlagr', 'list', 'Contar linhas', { big: 1, a: 'data-t="contagem"', dis: busy }))
+      + rbG('Exportar', rbB('cvcopy', 'copy', 'Copiar', { big: 1, dis: sem || !n, tip: 'Copia a tabela plana (para colar no Excel)' }), rbB('cvcsv', 'download', 'CSV', { big: 1, dis: sem || !n, tip: 'Baixa a tabela plana em CSV (;)' }))
+      + rbG('Cubo gerado', rbB('cubolimpar', 'trash', 'Limpar cubo', { big: 1, dis: !n }));
+  }
+  function painel() {
+    const c = norm(S.atual.cubo);
+    if (!c.ativo) return '<p class="hint" style="margin:0">Desligado. Ative para consolidar os dados em um cubo dinâmico (linhas, colunas, filtros e valores).</p>';
+    const lin = (t, arr) => arr.length ? `<div class="pv-sum"><span>${t}</span><b>${arr.map(esc).join(' › ')}</b></div>` : '';
+    const nada = !c.linhas.length && !c.colunas.length && !c.valores.length;
+    return `<p class="hint">${nada ? 'Monte o cubo na aba <b>Cubo</b> (embaixo): arraste campos para Linhas, Colunas, Valores e Filtros.' : 'Calculado na aba <b>Cubo</b> sobre os dados corrigidos. Ao executar, é gravado no destino em formato tabular.'}</p>`
+      + lin('Linhas', c.linhas) + lin('Colunas', c.colunas) + lin('Valores', c.valores.map(rotValor)) + lin('Filtros', c.filtros.map(x => x.campo + (x.sel ? ` (${x.sel.length})` : '')))
+      + `<button class="btn" style="margin-top:10px" data-act="cubover">${ic('cube', 15)} Abrir cubo dinâmico</button>`;
+  }
+
+  /* ------------------------------------------------------------------ ações */
+  const opcao = (k, v) => { const c = norm(S.atual.cubo); c.opc[k] = v; dirty(); refrescar(); };
+  Object.assign(A, {
+    cvz: b => alternar(b.dataset.campo, b.dataset.z),
+    cvx: b => { const z = b.dataset.z, i = +b.dataset.i, c = norm(S.atual.cubo), a = z === 'l' ? c.linhas : z === 'c' ? c.colunas : z === 'f' ? c.filtros : c.valores; a.splice(i, 1); fecharPop(); mudou(c); },
+    cvchip: (b, e) => { e.stopPropagation(); const z = b.dataset.z, i = +b.dataset.i; if (CUBO.pop && CUBO.pop.z === z && CUBO.pop.i === i) return fecharPop(); abrirPop(z, i, b); },
+    cvagg: b => { const c = norm(S.atual.cubo), v = c.valores[CUBO.pop?.i]; if (!v) return; v.agg = b.dataset.v; if (!aditivo(v.agg)) v.mostrar = 'valor'; mudou(c); repintarPop(); },
+    cvmostrar: b => { const c = norm(S.atual.cubo), v = c.valores[CUBO.pop?.i]; if (!v) return; v.mostrar = b.dataset.v; mudou(c); repintarPop(); },
+    cvfall: () => { const c = norm(S.atual.cubo), f = c.filtros[CUBO.pop?.i]; if (!f) return; f.sel = null; mudou(c); repintarPop(); },
+    cvfnone: () => { const c = norm(S.atual.cubo), f = c.filtros[CUBO.pop?.i]; if (!f) return; f.sel = []; mudou(c); repintarPop(); },
+    cvtog: b => { const n = CUBO.view?.nodes[+b.dataset.n]; if (!n) return; CUBO.fech.has(n.key) ? CUBO.fech.delete(n.key) : CUBO.fech.add(n.key); refrescar(); },
+    cvexp: () => { CUBO.fech.clear(); refrescar(); },
+    cvrec: () => { const res = calc(); if (!res) return; CUBO.fech.clear(); (res.filhos.get('') || []).forEach(n => { if (res.filhos.get(n.key)?.length) CUBO.fech.add(n.key); }); refrescar(); },
+    cvsort: b => { const x = CUBO.view?.vc[+b.dataset.k]; if (!x) return; const c = norm(S.atual.cubo), cur = c.opc.ordem;
+      c.opc.ordem = cur && cur.col === x.ck && cur.med === x.j ? (cur.dir === 'desc' ? { col: x.ck, med: x.j, dir: 'asc' } : null) : { col: x.ck, med: x.j, dir: 'desc' };
+      dirty(); refrescar(); },
+    cvtop: b => { xlFecha(); const c = norm(S.atual.cubo); c.opc.topN = +b.dataset.v; dirty(); refrescar(); },
+    cvtl: () => opcao('totLin', !norm(S.atual.cubo).opc.totLin),
+    cvtc: () => opcao('totCol', !norm(S.atual.cubo).opc.totCol),
+    cvcalor: () => opcao('calor', !norm(S.atual.cubo).opc.calor),
+    cvvis: b => opcao('grafico', b.dataset.v ? b.dataset.v === 'g' : !norm(S.atual.cubo).opc.grafico),
+    cvlado: () => { CUBO.side = !CUBO.side; try { localStorage.setItem('da.cubo.side', CUBO.side ? '1' : '0'); } catch (e) { } $('#pv')?.classList.toggle('noside', !CUBO.side); renderRibbon(); },
+    cvlim: b => { xlFecha(); CUBO.limite = +b.dataset.v; try { localStorage.setItem('da.cubo.limite', String(CUBO.limite)); } catch (e) { }
+      const pv = S.preview; if (pv) { delete pv.completo; delete pv.carga; } refrescar(); },
+    cvrecarga: () => { const pv = S.preview; if (pv) { delete pv.carga; refrescar(); } },
+    cvsug: sugerir, cvcopy: copiar, cvcsv: baixarCsv,
+  });
+  const xlFecha = () => document.querySelectorAll('.xl-dd.open').forEach(e => e.classList.remove('open'));
+
+  /* ------------------------------------------------------------------ eventos (delegados no document) */
+  document.addEventListener('input', e => {
+    if (e.target.id === 'pvq') { CUBO.q = e.target.value; const q = CUBO.q.trim().toLowerCase(); document.querySelectorAll('#pv .pv-f').forEach(f => { f.hidden = !!q && !f.dataset.campo.toLowerCase().includes(q); }); }
+    else if (e.target.id === 'pvfq') { CUBO.pq = e.target.value; const l = $('#pvlist'); if (l) l.innerHTML = popLista(); }
+  });
+  document.addEventListener('change', e => {
+    const el = e.target;
+    if (el.dataset.cv === 'fsel') {
+      const c = norm(S.atual.cubo), f = c.filtros[CUBO.pop?.i]; if (!f) return;
+      const todos = unicos(f.campo).map(x => x.v), set = new Set(f.sel ?? todos); el.checked ? set.add(el.dataset.v) : set.delete(el.dataset.v);
+      f.sel = set.size === todos.length ? null : [...set]; mudou(c);
+      const t = popEl()?.querySelector('.pv-ph2'); if (t) t.textContent = `Filtrar “${f.campo}”`;
+    } else if (el.dataset.cv === 'medgraf') opcao('medGraf', +el.value);
+  });
+  document.addEventListener('dblclick', e => { const td = e.target.closest('.pv-t td[data-n]'); if (td) detalhar(+td.dataset.n, +td.dataset.k); });
+  document.addEventListener('mousedown', e => { if (CUBO.pop && !e.target.closest('#pv-pop') && !e.target.closest('[data-act="cvchip"]')) fecharPop(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && CUBO.pop) { fecharPop(); e.stopPropagation(); } }, true);
+
+  /* arrastar e soltar */
+  document.addEventListener('dragstart', e => {
+    const f = e.target.closest?.('#pv .pv-f, #pv .pv-c'); if (!f) return;
+    CUBO.drag = f.classList.contains('pv-f') ? { campo: f.dataset.campo, de: '', i: -1 } : { campo: f.dataset.campo, de: f.dataset.z, i: +f.dataset.i };
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', CUBO.drag.campo); f.classList.add('drag');
+  });
+  const limpaDrag = () => document.querySelectorAll('#pv .over,#pv .drag').forEach(x => x.classList.remove('over', 'drag'));
+  document.addEventListener('dragover', e => { if (!CUBO.drag) return; const z = e.target.closest?.('#pv .pv-z, #pv .pv-fields'); if (!z) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; z.classList.add('over'); });
+  document.addEventListener('dragleave', e => { const z = e.target.closest?.('#pv .pv-z, #pv .pv-fields'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
+  document.addEventListener('drop', e => {
+    if (!CUBO.drag) return; const z = e.target.closest?.('#pv .pv-z, #pv .pv-fields'); if (!z) return;
+    e.preventDefault(); const d = CUBO.drag; CUBO.drag = null; limpaDrag();
+    const chip = e.target.closest('.pv-c'), idx = chip && chip.closest('.pv-z') === z ? +chip.dataset.i : -1;
+    if (!z.classList.contains('pv-z') && !d.de) return;                       // soltou da lista na própria lista: nada
+    mover(d.campo, d.de, d.i, z.classList.contains('pv-z') ? z.dataset.z : '', idx);
+  });
+  document.addEventListener('dragend', () => { CUBO.drag = null; limpaDrag(); });
+
+  const fech = v => { if (v) CUBO.fech = v; return CUBO.fech; };
+  return { html, ribbon, painel, agrupar, limpar, contagem, norm, sync, fech, fecharPop };
+};

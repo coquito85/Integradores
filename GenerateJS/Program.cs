@@ -1,3 +1,4 @@
+ 
 namespace GenerateJS
 {
     internal static class Program
@@ -11,7 +12,12 @@ namespace GenerateJS
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
-            Application.Run(new Form1());
+            Application.ThreadException += (_, e) =>
+                MessageBox.Show(e.Exception.Message, "GeneratorJS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Application.Run(new Gerenciador.frmTelaGeneratorJS());
         }
     }
 }
+
+
+

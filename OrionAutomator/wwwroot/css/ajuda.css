@@ -1,0 +1,335 @@
+import {
+    app, catalogoDe
+}
+
+from "../estado.js";
+import {
+    h, trocar
+}
+
+from "../util.js";
+import {
+    icone
+}
+
+from "../icones.js";
+import {
+    TIPOS_FLUXO
+}
+
+from "../editor/modelo.js";
+
+const TIPO_PROP = {
+    texto: "Texto", textoLongo: "Texto longo", int: "Número inteiro", numero: "Número", bool: "Sim / Não", lista: "Lista", arquivo: "Arquivo",
+}
+
+;
+const PROPS_COMUNS = new Set(["titulo", "descricao", "emerro"]);
+
+const kbd = (...t) = > h("span", null, ...t.map((x, i) => [i ? " + " : "", h("kbd", null, x)]).flat());
+const lista = (...itens) = > h("ul", { class: "aj-lista" }, itens.map((i) => h("li", null, i)));
+const p = (...c) = > h("p", null, ...c);
+const cod = (t) = > h("code", null, t);
+
+function tabelaSimples(cabecalho, linhas) {
+    return h("div", { class: "card tabela-wrap aj-tab" }, h("table", { class: "tabela" }, h("thead", null, h("tr", null, cabecalho.map((c) => h("th", null, c)))), h("tbody", null, linhas.map((l) => h("tr", null, l.map((c, i) => h("td", { class: i === 0 ? "nome-col" : "" }, c)))))));
+}
+
+const SECOES = [ {
+    id: "visao", titulo: "Visão geral", icone: "orbita", corpo: () => [
+      p("O Orion Automator monta automações como um ", h("b", null, "fluxo"), ": uma sequência de ", h("b", null, "cards"),
+        " (ações) ligados por setas. A execução começa no card ", h("b", null, "Início"), " e segue as ligações na ordem indicada."),
+      lista(
+        [h("b", null, "Fluxos"), " — lista dos seus fluxos recentes, agendamento e criação de novos."],
+        [h("b", null, "Editor"), " — onde você desenha o fluxo: escolhe ações, liga os cards e configura as propriedades."],
+        [h("b", null, "Histórico"), " — resultado da última execução de cada fluxo."],
+        [h("b", null, "Conta"), " — licença, versão e aparência do aplicativo."]),
+      p("Cada fluxo é salvo em um arquivo ", cod(".uax"), "."),
+    ],
+}
+
+,
+{
+    id: "tipos", titulo: "Tipos de fluxo", icone: "fluxo",
+    corpo: () = > [
+    p("O tipo é escolhido ao criar o fluxo e ", h("b", null, "não pode ser alterado depois"), ": cada tipo tem o seu próprio catálogo de ações e a sua forma de executar."),
+    tabelaSimples(["Tipo", "Situação", "Para que serve"], TIPOS_FLUXO.map((t) => [
+        h("span", { class: "aj-tipo" }, icone(t.icone, 15), t.rotulo),
+        t.emBreve ? h("span", { class: "aj-selo breve" }, "Em breve") : h("span", { class: "aj-selo ok" }, "Disponível"),
+        t.descricao,
+      ])),
+    ],
+}
+
+,
+{
+    id: "comecar", titulo: "Criando um fluxo", icone: "mais", corpo: () => [
+      lista(
+        ["Em ", h("b", null, "Fluxos"), ", clique em ", h("b", null, "Novo fluxo"), " e escolha o tipo. Dentro do editor, ", h("b", null, "Novo"), " ou o ", h("b", null, "+"), " das abas abrem outro fluxo do mesmo tipo."],
+        ["No painel ", h("b", null, "Ações"), " (à esquerda), arraste uma ação para o canvas ou dê dois cliques. Use a busca para achar rápido."],
+        ["Para ligar dois cards, arraste do círculo de saída de um até o outro. Um card pode ter várias saídas: o número na seta é a ordem de execução."],
+        ["Dá para ligar a ", h("b", null, "qualquer card"), ", inclusive um que já recebe outras ligações ou que vem antes na sequência: o fluxo volta e repete esse trecho até chegar a um ", h("b", null, "Fim"), ", a um card sem saída ou até você clicar em ", h("b", null, "Parar"), ". Para repetir um número definido de vezes, use um laço."],
+        ["Clique em um card para editar suas ", h("b", null, "propriedades"), " no painel da direita."],
+        ["Clique com o botão direito no card ou na seta para copiar, duplicar, ignorar, definir ponto de pausa ou excluir."],
+        [h("b", null, "Salvar"), " grava o arquivo ", cod(".uax"), ". ", h("b", null, "Organizar"), " reposiciona os cards automaticamente."]),
+    ],
+}
+
+,
+{
+    id: "executar", titulo: "Executando e depurando", icone: "play", corpo: () => [
+      lista(
+        [h("b", null, "Executar"), " roda o fluxo desde o Início. No menu do card há também ", h("b", null, "Executar a partir daqui"), "."],
+        [h("b", null, "Pausar / Retomar"), " e ", h("b", null, "Parar"), " controlam a execução em andamento. Durante a execução o editor fica somente leitura."],
+        [h("b", null, "Ponto de pausa"), " (menu do card): a execução pausa ao chegar nele."],
+        [h("b", null, "Ignorar"), " (menu do card): o card é pulado sem ser excluído."],
+        ["O painel ", h("b", null, "Registro de execução"), " mostra o que cada card fez, incluindo a saída de scripts e os erros."]),
+      h("h4", null, "Em caso de erro"),
+      p("Todo card tem a propriedade ", h("b", null, "Em caso de erro"), ":"),
+      tabelaSimples(["Opção", "O que acontece"], [
+        ["Stop", "Interrompe o fluxo no card que falhou (padrão)."],
+        ["Continue", "Registra o erro e segue para o próximo card."],
+        ["Retry", "Tenta o card novamente, até 3 vezes."],
+      ]),
+    ],
+}
+
+,
+{
+    id: "variaveis", titulo: "Variáveis e textos", icone: "copiar", corpo: () => [
+      p("Os campos de texto aceitam variáveis no formato ", cod("{{nome}}"), ". Na execução o Orion troca pelo valor atual."),
+      lista(
+        ["Crie variáveis com as ações da categoria ", h("b", null, "Variáveis"), "; muitas ações também gravam o resultado em uma variável (campos “Guardar … em”)."],
+        ["Linhas de uma tabela de dados: ", cod("{{tabela[1].campo}}"), " ou ", cod("{{tabela[contador].campo}}"), " (a linha pode ser um número ou outra variável; a 1ª linha de dados é a 1)."],
+        ["Variável inexistente vira texto vazio."],
+        ["Para segredos (como tokens), prefira variáveis ao invés de gravar o valor no fluxo."]),
+    ],
+}
+
+,
+{
+    id: "condicoes", titulo: "Condições (If / Else If)", icone: "trocar", corpo: () => [
+      p("O ", h("b", null, "If / Else"), " testa uma comparação. Se o resultado for verdadeiro o fluxo segue pela ", h("b", null, "porta ✓ (Sim)"),
+        "; se for falso, pela ", h("b", null, "porta ✗ (Não)"), ". O ", h("b", null, "Else If"), " é outra condição ligada na porta ✗ do If (ou de outro Else If)."),
+      p("Se Valor A e Valor B forem números, a comparação é numérica (", cod("1.234,5"), " = ", cod("1234.5"), "); senão é de texto, sem diferenciar maiúsculas."),
+      tabelaSimples(["Operadores", "Observação"], [
+        ["igual a · diferente de · maior que · maior ou igual a · menor que · menor ou igual a", "Números ou texto."],
+        ["contém · não contém · começa com · termina com", "Texto."],
+        ["está vazio · não está vazio", "O Valor B não é usado."],
+        ["está na lista · não está na lista", "Valor A = item procurado; Valor B = a lista (" + "{{minhaLista}}" + " ou só o nome da variável)."],
+      ]),
+      h("h4", null, "Combinando várias condições"),
+      p("Marque ", h("b", null, "Adicionar condição 2"), " (e depois 3 e 4) para testar mais de uma comparação no mesmo card. Cada condição extra escolhe como se combina com o resultado acumulado até ali:"),
+      tabelaSimples(["Combinar", "Resultado"], [
+        [h("b", null, "E (AND)"), "Verdadeiro só se o resultado até aqui e esta condição forem verdadeiros."],
+        [h("b", null, "OU (OR)"), "Verdadeiro se pelo menos um dos dois for verdadeiro."],
+        [h("b", null, "OU SENÃO (OrElse)"), "Como o OU, mas esta condição só é testada se o resultado até aqui for falso."],
+      ]),
+      p("As condições são avaliadas em ordem, da esquerda para a direita, ", h("b", null, "sem precedência"), ": ", cod("A E B OU C"), " significa ", cod("(A E B) OU C"),
+        ". O registro de execução mostra cada teste e o resultado final."),
+    ],
+}
+
+,
+{
+    id: "lacos", titulo: "Laços de repetição", icone: "atualizar", corpo: () => [
+      p(h("b", null, "For (contador)"), ", ", h("b", null, "While (condição)"), " e ", h("b", null, "ForEach (lista)"), " têm três portas: ", h("b", null, "↻"),
+        " (embaixo) é o ", h("b", null, "corpo"), ", repetido a cada volta; ", h("b", null, "✓"), " segue quando o laço termina normalmente; ", h("b", null, "✗"), " segue quando um \"Sair do loop\" interrompe o laço (sem ligação, segue pela ✓)."),
+      lista(
+        ["No editor, o laço e os cards do corpo ficam dentro de uma ", h("b", null, "borda tracejada"), " com o rótulo ", h("b", null, "↻ corpo do laço"),
+          ". No For, e no ForEach com lista escrita no card, aparece também ", h("b", null, "×N repetições"), "."],
+        [h("b", null, "Próximo loop"), " pula para a próxima volta e ", h("b", null, "Sair do loop"), " encerra o laço. Só funcionam dentro do corpo de um laço."],
+        ["Não ligue o corpo de volta ao próprio laço: o corpo já se repete sozinho. Para parar antes, use ", h("b", null, "Sair do loop"), "."],
+        ["Laços podem ficar dentro de laços; a borda do laço de fora envolve a do de dentro."]),
+    ],
+}
+
+,
+{
+    id: "listas", titulo: "Listas", icone: "organizar", corpo: () => [
+      p("Uma lista é uma variável de texto com ", h("b", null, "um item por linha"), ". Por isso ela funciona direto no ", h("b", null, "ForEach"),
+        " (Separador = Quebra de linha) e em qualquer campo com ", cod("{{lista}}"), ". Nos campos de lista dá para digitar ", cod("{{lista}}"), " ou só o nome da variável."),
+      tabelaSimples(["Ação", "O que faz"], [
+        [h("b", null, "Criar lista"), "Monta a lista a partir de um texto (vírgula, linha, ponto e vírgula…) ou de uma coluna de uma tabela lida por Extração de Dados."],
+        [h("b", null, "Adicionar à lista"), "Acrescenta um item ao fim da lista. Pode ignorar o item se ele já existir."],
+        [h("b", null, "Item existe na lista"), "Guarda True ou False numa variável. Para decidir o caminho do fluxo, use o operador “está na lista” direto no If."],
+        [h("b", null, "Operar lista"), "Aplica uma operação sobre a lista e guarda o resultado (veja abaixo)."],
+      ]),
+      h("h4", null, "Operações de “Operar lista”"),
+      tabelaSimples(["Devolvem", "Operações"], [
+        ["Uma lista", "Distinct (remover repetidos) · Agrupar e contar (linhas valor|quantidade) · Ordenar crescente/decrescente · Inverter · Embaralhar · Remover vazios · Filtrar (contém / não contém) · Adicionar item · Remover item · Fatia (trecho) · União · Interseção · Diferença"],
+        ["Um valor", "Contar itens · Primeiro item · Último item · Item na posição · Posição do item · Contém item · Juntar em texto · Somar · Média · Mínimo · Máximo"],
+      ]),
+      p("Posições começam em 0. As opções ", h("b", null, "Ignorar maiúsculas/minúsculas"), " e ", h("b", null, "Tratar como números"), " valem para as operações em que fazem sentido."),
+      h("h4", null, "Exemplo: emails únicos de um CSV"),
+      lista(
+        ["Extrair CSV carrega a tabela ", cod("dados"), "."],
+        ["Criar lista com ", h("b", null, "Ler de uma tabela"), " marcado, tabela ", cod("dados"), " e campo ", cod("Email"), " guarda em ", cod("emails"), "."],
+        ["Operar lista, Distinct, origem ", cod("{{emails}}"), ", guarda em ", cod("unicos"), "; depois um ForEach percorre ", cod("unicos"), "."]),
+    ],
+}
+
+,
+{
+    id: "dados", titulo: "Dados e CSV", icone: "arquivo", corpo: () => [
+      p("As ações de ", h("b", null, "Extração de Dados"), " (CSV, Excel, JSON, XML, PDF e TXT) leem um arquivo e guardam uma ", h("b", null, "tabela"), " no fluxo, com escolha de campos, filtros, remoção de duplicadas e limite de linhas."),
+      h("h4", null, "Gravar no CSV"),
+      p("Escreve de volta no próprio CSV, por exemplo uma resposta ao lado de cada linha tratada. Em ", h("b", null, "Valores a gravar"), " use uma linha por coluna, no formato ", cod("Coluna|valor"),
+        " (o valor aceita variáveis). Se a coluna não existir, ela é criada no cabeçalho."),
+      tabelaSimples(["Onde gravar", "Como funciona"], [
+        [h("b", null, "Linha pelo número"), "Grava na linha N (1 = primeira linha de dados). Aceita variável, como o contador do laço."],
+        [h("b", null, "Linha pela chave"), "Acha a linha em que a coluna chave tem o valor chave (ex.: Email = " + "{{dados[i].Email}}" + "). É o mais seguro quando o Extrair CSV usou filtro, duplicadas ou limite."],
+        [h("b", null, "Última linha"), "Grava na última linha de dados."],
+        [h("b", null, "Nova linha no final"), "Acrescenta uma linha. Se o arquivo não existir, ele é criado."],
+      ]),
+      lista(
+        ["O separador, a codificação e as quebras de linha do arquivo são mantidos."],
+        ["O arquivo não pode estar aberto no Excel durante a gravação."],
+        ["A tabela já carregada no fluxo não muda: para ler o que foi gravado, rode o Extrair CSV de novo."]),
+    ],
+}
+
+,
+{
+    id: "atalhos", titulo: "Atalhos de teclado", icone: "editor", depois: true, corpo: () => [
+      tabelaSimples(["Atalho", "Ação"], [
+        [kbd("Ctrl", "S"), "Salvar"], [kbd("Ctrl", "Shift", "S"), "Salvar como…"], [kbd("Ctrl", "O"), "Abrir fluxo"],
+        [kbd("Ctrl", "W"), "Fechar a aba"], [kbd("Ctrl", "Tab"), "Próxima aba (com Shift, anterior)"],
+        [kbd("Ctrl", "Z"), "Desfazer"], [kbd("Ctrl", "Y"), "Refazer (ou Ctrl+Shift+Z)"],
+        [kbd("Ctrl", "C") , "Copiar cards selecionados"], [kbd("Ctrl", "V"), "Colar"], [kbd("Ctrl", "A"), "Selecionar tudo"],
+        [kbd("Delete"), "Excluir a seleção"], [kbd("Esc"), "Cancelar / limpar seleção"],
+        [kbd("Ctrl", "0"), "Zoom 100%"], [kbd("Ctrl", "B"), "Recolher ou expandir o menu lateral"],
+        [kbd("F5"), "Executar (Shift+F5 para parar)"], [kbd("F6"), "Pausar / retomar a execução"], [kbd("F9"), "Ponto de pausa no card selecionado"],
+      ]),
+    ],
+}
+
+,
+{
+    id: "agenda", titulo: "Agendamento", icone: "calendario", depois: true, corpo: () => [
+      p("Em ", h("b", null, "Fluxos"), ", selecione um fluxo e use o painel ", h("b", null, "Agendamento"),
+        " para definir data, hora de início e de fim. A ", h("b", null, "Ordem"), " indica a sequência quando vários fluxos são agendados."),
+      p("O resultado de cada execução, manual ou agendada, aparece em ", h("b", null, "Histórico"), ". Se o horário passar sem executar, o fluxo aparece como ", h("b", null, "Ignorado"), "."),
+    ],
+}
+
+,
+];
+
+function linhaPropriedade(x) {
+    const opcoes = x.tipo === "lista" && x.opcoes?.length ? h("div", { class: "aj-ops" }, x.opcoes.join(" · ")) : null;
+    const padrao = x.padrao !== "" && x.padrao != null ? h("div", { class: "aj-padrao" }, "Padrão: ", cod(String(x.padrao))) : null;
+    const faixa = x.min != null || x.max != null ? h("div", { class: "aj-padrao" }, `Faixa: ${x.min ?? "—"} a ${x.max ?? "—"}`) : null;
+    return h("tr", null, h("td", { class: "n" }, x.rotulo, x.obrigatorio ? h("span", { class: "aj-obrig", title: "Obrigatório" }, "*") : null), h("td", { class: "t" }, TIPO_PROP[x.tipo] ?? x.tipo, opcoes), h("td", { class: "d" }, x.descricao || "—", padrao, faixa));
+}
+
+function tabelaPropriedades(props) {
+    const visiveis = props.filter((x) => !PROPS_COMUNS.has(x.nome.toLowerCase()));
+
+    if (!visiveis.length) return h("p", { class: "aj-nota" }, "Esta ação não tem propriedades além das comuns.");
+    const grupos = new Map();
+    for (const x of visiveis) {
+        const g = x.categoria || "Geral";
+        if (!grupos.has(g)) grupos.set(g, []);
+        grupos .get(g).push(x);
+    }
+
+    return h("div", { class: "aj-props" }, [...grupos].map(([grupo, itens]) => h("div", null, h("div", { class: "aj-grupo" }, grupo.replace(/^\d+\s*-\s*/, "")), h("table", { class: "aj-tabela-prop" }, h("tbody", null, itens.map(linhaPropriedade))))));
+}
+
+function cartaoAcao(a) {
+    const det = h("details", { class: "aj-acao", dataset: { busca: `${a.rotulo} ${a.descricao} ${a.categoria}`.toLowerCase() } }, h("summary", null, h("span", { class: "aj-acao-ic" }, a.icone || "•"), h("span", { class: "aj-acao-txt" }, h("b", null, a.rotulo), h("span", null, a.descricao || "")), icone("chevron", 15)), h("div", { class: "aj-acao-corpo" }, tabelaPropriedades(a.propriedades ?? [])));
+    return det;
+}
+
+function catalogoDoTipo(tipo) {
+    const cat = catalogoDe(tipo.id);
+    const temProprio = !!app.catalogos?.[tipo.id];
+    if (tipo.emBreve && !temProprio) return h("div", { class: "card aj-embreve" }, icone(tipo.icone, 30), h("b", null, `${tipo.rotulo} — em breve`), h("span", null, "Este tipo ainda está em desenvolvimento e não tem ações disponíveis."));
+    if (!cat) return h("p", { class: "aj-nota" }, "Catálogo indisponível no momento.");
+
+    return h("div", null, cat.categorias.map((c) => {
+    const acoes = c.itens.filter((i) => i.acao).map((i) => i.acao);
+    if (!acoes.length) return null;
+    return h("section", { class: "aj-cat", dataset: { cat: c.nome } },
+      h("h4", null, h("span", { class: "aj-cat-cor", style: { background: c.cor } }), c.nome, h("small", null, `${acoes.length} ação(ões)`)),
+      acoes.map(cartaoAcao));
+  }));
+}
+
+function secaoCatalogo() {
+    let tipoAtual = TIPOS_FLUXO.find((t) => !t.emBreve)?.id ?? "assistida";
+
+    const busca = h("input", { type: "search", class: "aj-busca", placeholder: "Buscar ação…", "aria-label": "Buscar ação" });
+    const abas = h("div", { class: "aj-abas", role: "tablist" });
+    const corpo = h("div", { class: "aj-cat-corpo" });
+    const vazio = h("p", { class: "aj-nota oculto" }, "Nenhuma ação encontrada.");
+
+    function desenhar() {
+        abas .classList.toggle("oculto", TIPOS_FLUXO.length < 2);
+        trocar(abas, TIPOS_FLUXO.map((t) => h("button", {
+      type: "button", role: "tab", class: "aj-aba", "aria-selected": String(t.id === tipoAtual),
+      onclick: () => { tipoAtual = t.id; desenhar(); },
+    }, icone(t.icone, 14), t.curto, t.emBreve ? h("em", null, "em breve") : null)));
+        trocar(corpo, catalogoDoTipo(TIPOS_FLUXO.find((t) => t.id === tipoAtual)));
+        filtrar();
+    }
+
+    function filtrar() {
+        const q = busca.value.trim().toLowerCase();
+        let achou = 0;
+        corpo.querySelectorAll(".aj-acao").forEach((d) => {
+      const ok = !q || d.dataset.busca.includes(q);
+      d.classList.toggle("oculto", !ok);
+      if (q && ok) d.open = true; else if (!q) d.open = false;
+      if (ok) achou++;
+    });
+        corpo.querySelectorAll(".aj-cat").forEach((s) => s.classList.toggle("oculto", !s.querySelector(".aj-acao:not(.oculto)")));
+        vazio.classList.toggle("oculto", !q || achou > 0);
+    }
+
+    busca .addEventListener("input", filtrar);
+
+    const el = [
+    p("Todas as ações disponíveis em cada tipo de fluxo, geradas direto do catálogo do aplicativo. Clique em uma ação para ver as propriedades. ", h("span", { class: "aj-obrig" }, "*"), " = obrigatória."),
+    h("div", { class: "aj-barra" }, abas, busca),
+    corpo, vazio,
+    h("h4", null, "Propriedades comuns a todas as ações"),
+    tabelaSimples(["Propriedade", "Para que serve"], [
+      ["Nome do card", "Título mostrado no cartão do fluxo."],
+      ["Descrição do card", "Nota curta que aparece abaixo do nome no cartão. Se vazia, o cartão mostra o resumo automático da ação."],
+      ["Em caso de erro", "Stop, Continue ou Retry (veja “Executando e depurando”)."],
+    ]),
+    ];
+    desenhar();
+    return el;
+}
+
+export default {
+    id: "ajuda",
+    montar(el) {
+        const todas = [...SECOES.filter((x) => !x.depois), {
+            id: "catalogo", titulo: "Catálogo de ações", icone: "raio", corpo: secaoCatalogo
+        }
+
+        , ...SECOES.filter((x) => x.depois)];
+        const corpo = h("div", { class: "aj-conteudo" }, todas.map((s) => h("section", { class: "aj-secao", id: `aj-${s.id}`, "aria-labelledby": `aj-t-${s.id}` }, h("h2", { id: `aj-t-${s.id}` }, icone(s.icone, 20), s.titulo), s.corpo())));
+
+        const indice = h("nav", { class: "aj-indice", "aria-label": "Nesta página" }, todas.map((s) => h("a", { href: `#aj-${s.id}`, onclick: (e) => { e.preventDefault(); document.getElementById(`aj-${s.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } }, icone(s.icone, 15), s.titulo)));
+
+        const area = h("div", { class: "pagina-corpo aj-corpo" }, indice, corpo);
+        el.append( h("header", { class: "pagina-topo" }, h("div", null, h("h1", null, "Ajuda"), h("p", { class: "sub" }, "Como o Orion Automator funciona: tipos de fluxo, editor, condições, laços, listas, dados, atalhos e todas as ações disponíveis."))), area);
+
+        const links = [...indice.querySelectorAll("a")];
+        const obs = new IntersectionObserver((ents) => {
+      const v = ents.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (v) links.forEach((a) => a.classList.toggle("ativo", a.getAttribute("href") === `#${v.target.id}`));
+    }, { root: area, rootMargin: "0px 0px -70% 0px" });
+        corpo.querySelectorAll(".aj-secao").forEach((s) => obs.observe(s));
+        return () = > obs.disconnect();
+    }
+
+    ,
+}
+
+;

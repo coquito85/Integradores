@@ -5,21 +5,57 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- o ExecutorService usa WPF; sem isto o WindowsBase 10.0 nao e referenciado e da conflito com o WindowsBase 4.0 das dependencias -->
+    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
-
-	  <PackageId>BetaAnalytics.GenerateJS</PackageId>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+	   <PackageId>BetaAnalytics.GeneratorJS</PackageId>
 	  <RootNamespace>$(MSBuildProjectName.Replace(" ", "_"))</RootNamespace>
-	  <AssemblyName>BetaAnalytics.GenerateJS</AssemblyName>
-
-	  <!-- Remove pastas net-windows e similares -->
+	  <AssemblyName>BetaAnalytics.GeneratorJS</AssemblyName>
+	  <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+	 
+	 <!-- Remove pastas net10.0-windows e similares -->
 	  <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 	  <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
 
 	  <!-- Saída direta em bin\Debug / bin\Release -->
 	  <OutputPath>bin\$(Configuration)\</OutputPath>
-	  <AssemblyVersion>1.0.0.1</AssemblyVersion>
-	  <FileVersion>1.0.0.1</FileVersion>
-	  <Version>1.0</Version>
-	  <AssemblyInformationalVersion>1.0</AssemblyInformationalVersion>
+	  <!-- <OutputPath>bin\$(Configuration)\$(Platform)\</OutputPath>-->
+	  <Platforms>x86;x64</Platforms>
+	  <AssemblyVersion>1.2.25</AssemblyVersion>
+   <Version>1.0.2.25</Version>
   </PropertyGroup>
+	
+		<!-- x86 -->
+	<PropertyGroup Condition="'$(Platform)'=='x86'">
+		<PlatformTarget>x86</PlatformTarget>
+		<Prefer32Bit>false</Prefer32Bit>
+	</PropertyGroup>
+	<!-- x64 -->
+	<PropertyGroup Condition="'$(Platform)'=='x64'">
+		<PlatformTarget>x64</PlatformTarget>
+		<Prefer32Bit>true</Prefer32Bit>
+	</PropertyGroup>
+
+	<!-- AnyCPU -->
+	<PropertyGroup Condition="'$(Platform)'=='AnyCPU'">
+		<PlatformTarget>AnyCPU</PlatformTarget>
+		<Prefer32Bit>false</Prefer32Bit>
+	</PropertyGroup>
+
+	
+
+  <ItemGroup>
+    <!-- Tela (HTML/CSS/JS) fica ao lado do executavel. Os layouts XML ficam embutidos no ReferenciaStandard. -->
+    <Content Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A tela só conhece o ExecutorService (GeneratorJsController); ele traz o ReferenciaFactory e o ReferenciaStandard. -->
+    <ProjectReference Include="..\ExecutorService\ExecutorService.csproj" />
+  </ItemGroup>
+
+<ItemGroup>
+		<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+	</ItemGroup>
 </Project>

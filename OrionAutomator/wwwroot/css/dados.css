@@ -1,0 +1,18 @@
+/* Pre-visualizacao de dados (js/editor/dados-previa.js) */
+.modal-dados { width: min(980px, calc(100vw - 48px)); max-height: calc(100vh - 64px); display: flex; flex-direction: column; gap: 10px; }
+.modal-dados .dp-dica { font-size: 12px; margin: 0; }
+.dp-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dp-resumo { color: var(--texto-secundario); font-size: 12px; margin-left: auto; }
+.dp-aviso { color: var(--aviso); font-size: 12px; }
+.dp-sub { font-size: 12px; font-weight: 600; color: var(--primaria); margin-bottom: 6px; }
+.dp-filtros { border: 1px solid var(--borda); border-radius: var(--raio); padding: 10px; background: var(--superficie-alt); }
+.dp-filtro { display: grid; grid-template-columns: 1.2fr 1fr 1.4fr auto; gap: 8px; margin-bottom: 6px; align-items: center; }
+.dp-tabela { overflow: auto; border: 1px solid var(--borda); border-radius: var(--raio); min-height: 140px; flex: 1 1 auto; }
+.dp-tabela table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12px; font-family: var(--fonte-mono); }
+.dp-tabela th, .dp-tabela td { padding: 5px 10px; border-bottom: 1px solid var(--borda); text-align: left; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.dp-tabela th { position: sticky; top: 0; background: var(--superficie-alt); z-index: 1; font-family: var(--fonte-ui); }
+.dp-tabela th label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.dp-tabela .dp-n { color: var(--texto-desabilitado); width: 1%; }
+.dp-tabela .dp-off { opacity: .35; }
+.modal-dados .rodape { margin-top: 6px; }
+.prop-acoes .btn.dados { width: 100%; justify-content: center; }
