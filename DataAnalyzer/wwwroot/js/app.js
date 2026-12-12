@@ -43,7 +43,7 @@
     const MODOS = { append: 'Adicionar registros', replace: 'Substituir tudo (limpa o destino)', upsert: 'Atualizar/Inserir (chave)' };
 
     const S = {
-        cheio: false, license: null, perfil: {}, page: 'gerenciador', tab: 'previa', rb: 'inicio', rbMin: false, sec: {}, pane: (() => { try { return localStorage.getItem('da.painel') === '1'; } catch (e) { return false; } })(), modo: 'corrigido', processos: [], conexoes: [], historico: [], atual: null, dirty: false,
+        cheio: false, lay: null, aba: '', license: null, perfil: {}, page: 'gerenciador', tab: 'previa', rb: 'inicio', rbMin: false, sec: {}, pane: (() => { try { return localStorage.getItem('da.painel') === '1'; } catch (e) { return false; } })(), modo: 'corrigido', processos: [], conexoes: [], historico: [], atual: null, dirty: false,
         preview: null, ran: false, log: [], busy: '', pct: 0, colunas: [], info: {}, testes: {}
     };
     const novoProc = () => ({
@@ -92,7 +92,7 @@
 
     /* ---------------------------------------------------------------- Gerenciador (editor estilo planilha) */
     const colLetra = i => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
-    const RBT = [['inicio', 'Início'], ['correcoes', 'Correções'], ['cubo', 'Cubo'], ['destino', 'Destino'], ['exibir', 'Exibir']];
+    const RBT = [['inicio', 'Início'], ['operacoes', 'Operações'], ['colunas', 'Colunas'], ['linhas', 'Linhas'], ['celulas', 'Células'], ['formatar', 'Formatar'], ['correcoes', 'Correções'], ['cubo', 'Cubo'], ['destino', 'Destino'], ['exibir', 'Exibir']];
     const MODO_CURTO = { append: 'Adicionar', replace: 'Substituir', upsert: 'Atualizar / Inserir' };
     const CONT_NOME = { dados: 'Dados corrigidos', cubo: 'Cubo', ambos: 'Dados e cubo' };
     const RW = 52;   // largura da coluna de números de linha
@@ -189,7 +189,7 @@
                 + rbG('Origem', rbB('pickcon', 'plug', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="origem"', sub: oc?.nome || 'Selecionar…' }),
                     oc?.tipo === 'db' ? rbC(CQ.definida(p) ? `<span class="rb-note">Consulta visual: ${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}</span>` : rbIn('Tabela, view ou SELECT', 'origem.objeto', p.origem.objeto, { ph: 'Ex.: CLIENTES' }), rbB('qeditor', 'db', 'Editor de consulta', { tip: 'Escolha tabelas, campos, joins, filtros e agrupamentos' })) : oc ? rbC(`<span class="rb-note">${esc(oc.arquivo || '')}</span>`) : '')
                 + rbG('Dados', rbB('preview', 'refresh', 'Atualizar dados', { big: 1, dis: busy, tip: 'F5' }),
-                    rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv })))
+                    rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv || !!S.filtro })))
                 + rbG('Executar', rbExec())
                 + rbG('Editar', rbC(rbB('xlcopy', 'copy', 'Copiar', { a: 'data-needcopy', dis: 1, tip: 'Ctrl+C' }), rbB('xlfind', 'search', 'Pesquisar', { a: 'data-needgrid', dis: 1, tip: 'Ctrl+F' }))
                     + rbB('xldesf', 'refresh', 'Descartar edições', { big: 1, dis: !(p.edicoes || []).length, tip: 'Volta as células editadas à mão para o valor lido/corrigido' }));
@@ -202,6 +202,11 @@
                 + rbG('Limpeza', rbB('xlrm', 'trash', 'Remover duplicados', { big: 1, a: `data-t="dup" ${SEL}`, dis: 1 }), rbB('xlmais', 'wand', 'Mais correções…', { big: 1, a: SEL, dis: 1 }))
                 + rbG('Regras do processo', rbRegras(p), rbB('addr', 'plus', 'Adicionar correção', { big: 1 }), rbC(`<span class="rb-note">${ativ} ativa(s) de ${tot}</span>`, rbB('limparr', 'trash', 'Limpar todas', { dis: !tot })));
         },
+        operacoes() { return OPS.ribbon(); },
+        colunas() { return COL.ribbon(); },
+        linhas() { return COL.ribbonLinhas(); },
+        celulas() { return COL.ribbonCelulas(); },
+        formatar() { return COL.ribbonFormatar(); },
         cubo() { return CB.ribbon(); },
         destino() {
             const d = S.atual.destino, dc = conn(d.conexaoId);
@@ -283,6 +288,7 @@
         if (S.tab === 'previa') {
             if (!pv) body = blankSheet('eye', 'Nenhum dado carregado', oc ? 'Leia a origem para ver os dados. As células alteradas pelas correções ficam destacadas.' : 'Escolha a conexão de origem para começar.',
                 oc ? ['preview', 'refresh', 'Atualizar dados'] : ['pickcon', 'plug', 'Escolher origem', 'data-alvo="origem"']);
+            else if (S.filtro) body = xlHtml('previa', pv.colunas, OPS.linhas(), {});
             else {
                 const dados = S.modo === 'original' ? pv.original : pv.corrigido;
                 body = xlHtml('previa', pv.colunas, dados, { chg: (r, c) => S.modo === 'corrigido' && dados[r][c] !== pv.original[r][c], tip: (r, c) => 'Original: ' + (pv.original[r][c] ?? '(nulo)'), editavel: S.modo === 'corrigido', edt: (r, c) => XL.edSet.has(xlChaveEd(r, c)) });
@@ -303,11 +309,11 @@
         } else {
             body = `<div class="doc"><div class="panel">${S.log.length ? `<div class="log">${S.log.map(l => `<div class="${l.nivel}"><time>${l.hora}</time>${esc(l.msg)}</div>`).join('')}</div>` : empty('list', 'Nenhuma execução ainda', 'O andamento do processo aparece aqui em tempo real.')}</div></div>`;
         }
-        const n = { previa: pv?.corrigido?.length, cubo: CB.contagem(), log: S.log.length };
+        const n = { previa: pv && pv.corrigido.length - COL.fora().size, cubo: CB.contagem(), log: S.log.length };
         const T = (k, i, t) => `<button class="stab ${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${ic(i, 14)}${t}${n[k] ? `<span class="n">${n[k].toLocaleString('pt-BR')}</span>` : ''}</button>`;
-        el.innerHTML = `<div class="sheet">${body}</div><div class="stabs">${T('previa', 'eye', 'Prévia')}${T('cubo', 'cube', 'Cubo')}${T('fluxo', 'flow', 'Fluxo')}${T('log', 'list', 'Log')}</div>`;
+        el.innerHTML = `<div class="sheet">${body}</div><div class="stabs"><button class="stab ${S.tab === 'previa' && !S.aba ? 'on' : ''}" data-act="colaba" data-v="">${ic('eye', 14)}Prévia${n.previa ? `<span class="n">${n.previa.toLocaleString('pt-BR')}</span>` : ''}</button>${COL.botoesAbas()}${T('cubo', 'cube', 'Cubo')}${T('fluxo', 'flow', 'Fluxo')}${T('log', 'list', 'Log')}</div>`;
         const av = S.tab === 'previa' && pv?.avisos?.length ? pv.avisos : [];
-        $('#msgbar').innerHTML = av.map(a => `<div class="msg">${ic('alert', 15)}${esc(a)}</div>`).join('');
+        $('#msgbar').innerHTML = (S.tab === 'previa' && S.filtro && pv ? OPS.barraFiltro() : '') + av.map(a => `<div class="msg">${ic('alert', 15)}${esc(a)}</div>`).join('');
         xlMontar();
     }
     const empty = (i, t, d) => `<div class="empty">${ic(i, 30)}<h4>${t}</h4><p>${d}</p></div>`;
@@ -317,12 +323,12 @@
         const nb = $('#nbox'), fx = $('#fxval'), fo = $('#fxorig'); if (!nb) return;
         const s = $('.xl-wrap') ? xlSelRange() : null;
         if (!s) { nb.textContent = ''; fx.textContent = ''; fx.title = ''; fx.contentEditable = 'false'; fo.innerHTML = ''; return; }
-        const ref = (r, c) => colLetra(XL.vis[c]) + (r + 2);
+        const ref = (r, c) => colLetra(XL.vis[c]) + (r + (XL.topo ? 1 : 2));
         nb.textContent = s.r1 === s.r2 && s.c1 === s.c2 ? ref(s.r1, s.c1) : `${ref(s.r1, s.c1)}:${ref(s.r2, s.c2)}`;
         const ri = XL.ord[XL.f.r], ci = XL.vis[XL.f.c], v = XL.rows[ri]?.[ci];
-        fx.textContent = v == null ? '' : xlTxt(ri, ci); fx.title = XL.cols[ci] || '';
+        fx.textContent = v == null ? '' : XL.kind === 'previa' ? String(v) : xlTxt(ri, ci); fx.title = XL.cols[ci] || '';
         fx.contentEditable = XL.editavel && !S.busy ? 'plaintext-only' : 'false';
-        fo.innerHTML = XL.opt.chg?.(ri, ci) ? `<span class="chip warn">${esc(XL.opt.tip(ri, ci))}</span>` : `<span class="chip">${esc(XL.cols[ci] || '')}</span>`;
+        fo.innerHTML = XL.opt.chg?.(ri, ci) ? `<span class="chip warn">${esc(XL.opt.tip(ri, ci))}</span>` : `<span class="chip">${esc((XL.kind === 'previa' ? COL.nome(XL.cols[ci]) : XL.cols[ci]) || '')}</span>`;
     }
 
     function renderFoot() {
@@ -341,20 +347,20 @@
 
     /* ---------------------------------------------------------------- ações do processo */
     async function salvarProc() {
-        S.atual = await call('processos.save', S.atual); S.processos = await call('processos.list'); S.dirty = false;
+        S.atual = await call('processos.save', S.atual); COL.salvar(); S.processos = await call('processos.list'); S.dirty = false;
         renderSide(); renderLeft(); renderFoot(); renderRibbon(); toast('Processo salvo.');
     }
     function falhaOrigem() { const v = validar().find(x => x.req && !x.ok); return v?.t; }
     async function preview() {
         const f = falhaOrigem(); if (f) { S.tab = 'fluxo'; renderRight(); return toast(f, 'err'); }
         S.busy = 'prev'; renderFoot(); renderRibbon();
-        try { S.preview = await call('run.preview', { processo: S.atual }); S.colunas = S.preview.colunas; if (S.tab !== 'cubo') S.tab = 'previa'; }
+        try { S.preview = await call('run.preview', { processo: S.atual }); S.colunas = S.preview.colunas; if (S.tab !== 'cubo') S.tab = 'previa'; S.busy = ''; await OPS.reaplicar(); }
         catch { /* toast já exibido */ } finally { S.busy = ''; renderLeft(); renderRight(); renderFoot(); renderRibbon(); }
     }
     async function executar() {
         const f = falhaOrigem(); if (f) { S.tab = 'fluxo'; renderRight(); return toast(f, 'err'); }
         if (S.dirty || !S.atual.id) await salvarProc();
-        S.busy = 'exec'; S.pct = 0; S.log = []; S.ran = false; S.tab = 'log'; XL.a = XL.f = null; renderRight(false); renderFoot(); renderRibbon();
+        S.busy = 'exec'; S.filtro = null; S.pct = 0; S.log = []; S.ran = false; S.tab = 'log'; XL.a = XL.f = null; renderRight(false); renderFoot(); renderRibbon();
         try { S.preview = await call('run.execute', { processo: S.atual }); S.colunas = S.preview.colunas; S.ran = true; toast('Processo concluído.'); }
         catch { S.log.push({ hora: new Date().toLocaleTimeString('pt-BR'), msg: 'Execução interrompida.', nivel: 'erro' }); }
         finally { S.busy = ''; S.historico = await call('historico.list'); renderRight(); renderFoot(); renderRibbon(); renderLeft(); }
@@ -461,7 +467,7 @@
     async function recarregar() { S.conexoes = await call('conexoes.list'); renderSide(); }
     const A = {
         go: b => go(b.dataset.p),
-        tab: b => { S.tab = b.dataset.t; XL.a = XL.f = null; renderRight(false); },
+        tab: b => { S.tab = b.dataset.t; XL.a = XL.f = null; renderRight(false); renderRibbon(); },
         modo: b => { S.modo = b.dataset.m; renderRight(); renderRibbon(); },
         novo: () => { closeModal(); abaNova(); },
         salvar: salvarProc, preview, executar, cancelar: () => call('run.cancel'),
@@ -494,7 +500,7 @@
             viewCon();
             toast(ligar ? `"${c.nome}" fixada: ela vem primeiro e já entra nos processos novos.` : 'Conexão desafixada.');
         },
-        pick: b => { S.atual[b.dataset.alvo].conexaoId = b.dataset.id; closeModal(); dirty(); renderLeft(); renderRight(); if (S.page === 'consulta') CQ.abrir(); },
+        pick: b => { if (b.dataset.alvo === 'origem' && S.atual.origem.conexaoId !== b.dataset.id) { S.lay = COL.vazio(); S.aba = ''; COL.salvar(); } S.atual[b.dataset.alvo].conexaoId = b.dataset.id; closeModal(); dirty(); renderLeft(); renderRight(); if (S.page === 'consulta') CQ.abrir(); },
         newcon: () => modalCon(),
         editcon: b => modalCon(conn(b.dataset.id)),
         delcon: async b => { if (!await confirmar('Excluir esta conexão?', 'Excluir')) return; await call('conexoes.delete', { id: b.dataset.id }); await recarregar(); viewCon(); },
@@ -1339,31 +1345,36 @@
         XL.ord = ord;
     }
 
+    const xlOcultas = k => k === 'previa' ? S.lay.ocultas : XL.hidden[k];
+
     function xlHtml(kind, cols, rows, opt = {}) {
+        if (kind === 'previa') opt = { ...opt, fmt: (v, ci) => COL.formatar(v, cols[ci]) };
         XL.kind = kind; XL.cols = cols; XL.rows = rows; XL.opt = opt; XL.ro = !!opt.somenteLeitura; XL.editavel = !!opt.editavel;
         XL.edSet = new Set(kind === 'previa' ? (S.atual.edicoes || []).map(e => e.linha + '|' + e.coluna) : []);
-        XL.vis = cols.map((_, i) => i).filter(i => !XL.hidden[kind].includes(cols[i]));
+        XL.vis = cols.map((_, i) => i).filter(i => !xlOcultas(kind).includes(cols[i]) && (kind !== 'previa' || COL.visivel(cols[i])));
         if (XL.sort[kind] && !XL.vis.includes(XL.sort[kind].ci)) XL.sort[kind] = null;
         xlOrdenar();
+        if (kind === 'previa' && !S.filtro) { const fora = COL.fora(); if (fora.size) XL.ord = XL.ord.filter(ri => !fora.has(S.preview?.indices?.[ri] ?? ri)); }
         const w = ci => XL.larg[kind][cols[ci]] || 140;
         const total = RW + XL.vis.reduce((s, ci) => s + w(ci), 0);
         const busca = `<div class="xl-find" ${XL.busca.aberta ? '' : 'hidden'}>${ic('search', 14)}<input type="text" id="xlq" placeholder="Pesquisar nos dados…" value="${esc(XL.busca.q)}" autocomplete="off">
     <span class="xl-hits" id="xlhits"></span><button class="ibtn" data-act="xlprev" title="Anterior (Shift+Enter)">▲</button><button class="ibtn" data-act="xlnext" title="Próximo (Enter)">▼</button><button class="ibtn" data-act="xlclose">${ic('x', 15)}</button></div>`;
+        XL.topo = kind === 'previa' && S.lay.cabLinhas.length > 0;
         const letras = XL.vis.map(ci => `<th class="xl-ch" data-ci="${ci}">${colLetra(ci)}<i class="xl-rs" data-ci="${ci}"></i></th>`).join('');
         const nomes = XL.vis.map(ci => {
             const s = XL.sort[kind], num = opt.numFrom != null && ci >= opt.numFrom;
-            return `<th class="xl-hd ${num ? 'num' : ''}" data-ci="${ci}" title="${esc(cols[ci])}"><span class="xl-ct">${esc(cols[ci])}</span>
-      <button class="xl-so ${s && s.ci === ci ? 'on' : ''}" data-act="xlsort" data-ci="${ci}" title="Classificar">${s && s.ci === ci ? (s.dir === 'asc' ? '▲' : '▼') : ic('sort', 12)}</button></th>`;
+            return `<th class="${XL.topo ? 'xl-ch ' : ''}xl-hd ${num ? 'num' : ''}" data-ci="${ci}" title="${esc(cols[ci])}"><span class="xl-ct">${esc(cols[ci])}</span>
+      <button class="xl-so ${s && s.ci === ci ? 'on' : ''}" data-act="xlsort" data-ci="${ci}" title="Classificar">${s && s.ci === ci ? (s.dir === 'asc' ? '▲' : '▼') : ic('sort', 12)}</button>${XL.topo ? `<i class="xl-rs" data-ci="${ci}"></i>` : ''}</th>`;
         }).join('');
-        const corpo = XL.ord.map((ri, r) => `<tr><th class="xl-rn" data-r="${r}">${r + 2}</th>${XL.vis.map((ci, c) => {
+        const corpo = XL.ord.map((ri, r) => `<tr><th class="xl-rn" data-r="${r}">${r + (XL.topo ? 1 : 2)}</th>${XL.vis.map((ci, c) => {
             const v = rows[ri][ci], ch = opt.chg && opt.chg(ri, ci), ed = opt.edt && opt.edt(ri, ci), num = opt.numFrom != null ? ci >= opt.numFrom : v != null && xlNum(v) != null;
             return `<td data-r="${r}" data-c="${c}" class="${ch ? 'chg' : ''} ${ed ? 'edt' : ''} ${v == null ? 'nul' : ''} ${num ? 'num' : ''}" ${ed ? `title="${esc('Editada manualmente · ' + opt.tip(ri, ci))}"` : ch && opt.tip ? `title="${esc(opt.tip(ri, ci))}"` : ''}>${v == null ? 'nulo' : esc(opt.fmt ? opt.fmt(v, ci) : v)}</td>`;
         }).join('')}</tr>`).join('');
         return `<div class="xl-wrap" data-xl="${kind}">${busca}<div class="xl-scroll" tabindex="0">
     <table class="xl ${XL.fmt.zebra ? 'zebra' : ''} ${XL.fmt.grade ? '' : 'nogrid'} ${XL.fmt.compacto ? 'compact' : ''} ${XL.fmt.quebra ? 'wrap' : ''}" style="width:${total}px">
       <colgroup><col style="width:${RW}px">${XL.vis.map(ci => `<col data-ci="${ci}" style="width:${w(ci)}px">`).join('')}</colgroup>
-      <thead><tr class="xl-l"><th class="xl-corner" data-act="xlall" title="Selecionar tudo"></th>${letras}</tr>
-        <tr class="xl-h"><th class="xl-rn1">1</th>${nomes}</tr></thead><tbody>${corpo}</tbody></table></div></div>`;
+      <thead>${XL.topo ? `<tr class="xl-h topo"><th class="xl-corner" data-act="xlall" title="Selecionar tudo"></th>${nomes}</tr>` : `<tr class="xl-l"><th class="xl-corner" data-act="xlall" title="Selecionar tudo"></th>${letras}</tr>
+        <tr class="xl-h"><th class="xl-rn1">1</th>${nomes}</tr>`}</thead><tbody>${corpo}</tbody></table></div></div>`;
     }
 
     /* chamado depois de renderRight(): liga as células, restaura rolagem/seleção */
@@ -1373,7 +1384,7 @@
         if (XL.scroll) { sc.scrollTop = XL.scroll.t; sc.scrollLeft = XL.scroll.l; }
         const nr = XL.ord.length, nc = XL.vis.length;
         if (XL.a && (XL.a.r >= nr || XL.a.c >= nc || XL.f.r >= nr || XL.f.c >= nc)) XL.a = XL.f = null;
-        xlPintar(); xlBuscar(true);
+        COL.pintar(); xlPintar(); xlBuscar(true);
     }
     function xlSelRange() {
         if (!XL.a) return null;
@@ -1403,7 +1414,7 @@
     function xlStatus() {
         const el = $('#xlstatus'); if (!el) return;
         if (!$('.xl-wrap')) { el.innerHTML = ''; return; }
-        const s = xlSelRange(), nr = XL.ord.length, ocultas = XL.hidden[XL.kind].length;
+        const s = xlSelRange(), nr = XL.ord.length, ocultas = xlOcultas(XL.kind).length;
         let t = `<span>${nr.toLocaleString('pt-BR')} linha(s) · ${XL.vis.length} coluna(s)${ocultas ? ` · ${ocultas} oculta(s)` : ''}</span>`;
         if (s) {
             const nl = s.r2 - s.r1 + 1, nc = s.c2 - s.c1 + 1;
@@ -1461,6 +1472,7 @@
         XL.larg[XL.kind][XL.cols[ci]] = px;
         const col = $(`.xl col[data-ci="${ci}"]`); if (col) col.style.width = px + 'px';
         const t = $('table.xl'); if (t) t.style.width = (RW + XL.vis.reduce((s, i) => s + (XL.larg[XL.kind][XL.cols[i]] || 140), 0)) + 'px';
+        COL.pintar();
     }
 
     /* ---- ações que viram Correções / Cubo do processo */
@@ -1479,7 +1491,7 @@
     function xlCopiar() {
         const s = xlSelRange(); if (!s) return;
         const linhas = [];
-        if (s.r1 === 0 && s.r2 === XL.ord.length - 1) linhas.push(XL.vis.slice(s.c1, s.c2 + 1).map(ci => XL.cols[ci]).join('\t'));   // colunas inteiras: leva o cabeçalho
+        if (s.r1 === 0 && s.r2 === XL.ord.length - 1) linhas.push(XL.vis.slice(s.c1, s.c2 + 1).map(ci => XL.kind === 'previa' ? COL.nome(XL.cols[ci]) : XL.cols[ci]).join('\t'));   // colunas inteiras: leva o cabeçalho
         for (let r = s.r1; r <= s.r2; r++) { const l = []; for (let c = s.c1; c <= s.c2; c++) l.push(xlTxt(XL.ord[r], XL.vis[c]).replace(/[\t\r\n]+/g, ' ')); linhas.push(l.join('\t')); }
         copiarTexto(linhas.join('\r\n')).then(() => toast(`${(s.r2 - s.r1 + 1) * (s.c2 - s.c1 + 1)} célula(s) copiada(s).`, 'ok'));
     }
@@ -1510,8 +1522,8 @@
         xlrm: b => {
             xlFechaMenus(); const t = b.dataset.t;
             if (t === 'dup') xlCorrecao('dedupe');
-            else if (t === 'ocultar') { XL.hidden[XL.kind].push(...xlColsSel()); XL.a = XL.f = null; renderRight(); }
-            else if (t === 'mostrar') { XL.hidden[XL.kind] = []; XL.a = XL.f = null; renderRight(); }
+            else if (t === 'ocultar') { xlOcultas(XL.kind).push(...xlColsSel()); COL.salvar(); XL.a = XL.f = null; renderRight(); }
+            else if (t === 'mostrar') { if (XL.kind === 'previa') { S.lay.ocultas = []; COL.salvar(); } else XL.hidden[XL.kind] = []; XL.a = XL.f = null; renderRight(); }
         },
     });
 
@@ -1519,7 +1531,7 @@
     const xlChaveEd = (ri, ci) => ((S.preview?.indices?.[ri] ?? ri) + '|' + XL.cols[ci]);
     function xlPodeEditar(avisar) {
         if (XL.kind !== 'previa' || !$('.xl-wrap') || !S.preview) return false;
-        if (!XL.editavel) { if (avisar) toast('Para editar, troque a visualização para “Corrigido”.', 'err'); return false; }
+        if (!XL.editavel) { if (avisar) toast(S.filtro ? 'Limpe o filtro para editar as células.' : 'Para editar, troque a visualização para “Corrigido”.', 'err'); return false; }
         return !S.busy;
     }
     function xlRepintar(r, c) {
@@ -1647,7 +1659,7 @@
         else if (e.key === 'Home') c = 0; else if (e.key === 'End') c = nc; else d = false;
         if (!d) return;
         if (e.ctrlKey && e.key === 'Home') { r = 0; c = 0; } else if (e.ctrlKey && e.key === 'End') { r = nr; c = nc; }
-        e.preventDefault(); xlSel(e.shiftKey ? XL.a : { r, c }, { r, c });
+        ({ r, c } = COL.pular(r, c, XL.f)); e.preventDefault(); xlSel(e.shiftKey ? XL.a : { r, c }, { r, c });
     });
 
 
@@ -1655,10 +1667,10 @@
     /* O estado da aba ATIVA vive em S (S.atual, S.preview…); as inativas guardam um instantâneo em abas[i].snap. */
     let uidSeq = 0; const novoUid = () => 'a' + (++uidSeq);
     S.abas = [{ uid: novoUid(), snap: null }]; S.ai = 0;
-    const vazioAba = () => ({ atual: novoProc(), dirty: false, preview: null, ran: false, log: [], tab: 'previa', colunas: [], modo: 'corrigido', fech: new Set() });
-    const guardarAba = () => ({ atual: S.atual, dirty: S.dirty, preview: S.preview, ran: S.ran, log: S.log, tab: S.tab, colunas: S.colunas, modo: S.modo, fech: CB.fech() });
+    const vazioAba = () => ({ atual: novoProc(), dirty: false, preview: null, ran: false, log: [], tab: 'previa', colunas: [], modo: 'corrigido', filtro: null, lay: COL.vazio(), aba: '', fech: new Set() });
+    const guardarAba = () => ({ atual: S.atual, dirty: S.dirty, preview: S.preview, ran: S.ran, log: S.log, tab: S.tab, colunas: S.colunas, modo: S.modo, filtro: S.filtro, lay: S.lay, aba: S.aba, fech: CB.fech() });
     function restaurarAba(n) {
-        S.atual = n.atual; S.dirty = n.dirty; S.preview = n.preview; S.ran = n.ran; S.log = n.log; S.tab = n.tab; S.colunas = n.colunas; S.modo = n.modo;
+        S.atual = n.atual; S.dirty = n.dirty; S.preview = n.preview; S.ran = n.ran; S.log = n.log; S.tab = n.tab; S.colunas = n.colunas; S.modo = n.modo; S.filtro = n.filtro; S.lay = n.lay; S.aba = n.aba;
         CB.fech(n.fech); CB.fecharPop(); XL.a = XL.f = null; XL.scroll = null;
     }
     const abaProc = i => (i === S.ai ? S.atual : S.abas[i].snap.atual);
@@ -1682,7 +1694,7 @@
         const k = S.abas.findIndex((_, j) => abaProc(j).id === id);
         if (k >= 0) return abaTrocar(k);
         const orig = S.processos.find(p => p.id === id); if (!orig) return;
-        const sn = { ...vazioAba(), atual: structuredClone(orig) };
+        const sn = { ...vazioAba(), atual: structuredClone(orig), lay: COL.carregar(orig.id) };
         if (!S.atual.id && !S.dirty && !S.preview) { restaurarAba(sn); go('gerenciador'); }   // aba nova e intocada: reaproveita
         else abaNova(sn);
     }
@@ -1718,6 +1730,11 @@
     /* ---------------------------------------------------------------- cubo dinâmico (js/cubo.js) */
     const CB = CuboDinamico({ S, A, XL, $, esc, ic, IC, xlNum, toast, dirty, renderLeft, renderRight, renderRibbon, openModal, copiarTexto, rbB, rbG, rbC, rbM, SEL, blankSheet });
 
+    const OPS = Operacoes({ S, A, XL, $, esc, ic, IC, xlNum, call, toast, dirty, conn, preview, confirmar, openModal, closeModal, renderLeft, renderRight, renderRibbon, renderFoot, rbB, rbG, rbC, novoLayout: () => COL.vazio(), salvarLayout: () => COL.salvar(), linhasFora: () => COL.fora(), nomeCol: c => COL.nome(c) });
+
+    const COL = Colunas({ S, A, XL, $, esc, ic, IC, toast, confirmar, openModal, closeModal, renderRight, renderRibbon, rbB, rbG, xlNum, call, conn, dirty, preview, reaplicar: () => OPS.reaplicar(), renderLeft, xlSelRange, xlColsSel, xlAutoLargura, xlLargura, RW });
+    S.lay = COL.vazio();
+
     const CQ = EditorConsulta({ S, A, $, esc, ic, call, toast, dirty, conn, descCon, sig, go, executar });
 
     /* ---------------------------------------------------------------- start */
@@ -1730,6 +1747,7 @@
             S.info = await iniciar('app.info');
             [S.processos, S.conexoes, S.license, S.perfil] = await Promise.all(['processos.list', 'conexoes.list', 'license.get', 'profile.get'].map(iniciar));
             S.atual = S.processos[0] ? structuredClone(S.processos[0]) : novoProc();
+            S.lay = COL.carregar(S.atual.id);
             if (Bridge.mock) document.title += ' — DEMONSTRAÇÃO';
             go('gerenciador');
             applyLicenseLock();

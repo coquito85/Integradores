@@ -3835,3 +3835,32 @@ table.xl {
     max-width: 340px;
     white-space: normal
 }
+
+/* ---- Operações (filtro, duplicados, encoding, análise) */
+.modal:has(.op-tab, .op-cond) { width: min(820px, 94vw); }
+.op-cond { display: flex; gap: 8px; margin: 8px 0; align-items: center; }
+.op-cond > select, .op-cond > input { flex: 1; min-width: 0; }
+.op-cols { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.op-tab { max-height: 300px; overflow: auto; margin: 10px 0; }
+.op-tab table { width: 100%; border-collapse: collapse; }
+.op-tab th, .op-tab td { text-align: left; padding: 4px 8px; border-bottom: 1px solid rgba(128, 128, 128, .3); white-space: pre; }
+.op-tab th { font-weight: 600; }
+.op-sug { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin: 6px 0; }
+.op-warn { font-weight: 600; }
+
+/* ---- menu Colunas */
+.xl td.frz { position: sticky; z-index: 1; background-color: var(--card); }
+.xl.zebra tbody tr td.frz:not(.chg):not(.sel):not(.hit) { background-color: var(--card); }
+.xl thead th.frz { z-index: 4; }
+.xl .frz-fim { border-right: 2px solid var(--pri); }
+.xl .xl-h th.col-centro, .xl .xl-h th.col-centro .xl-ct { text-align: center; }
+.xl .xl-h th.col-centro { padding: 0 24px; }
+.col-cores { display: flex; gap: 10px; flex-wrap: wrap; }
+.col-cores button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(128, 128, 128, .5); cursor: pointer; }
+.col-destinos { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.xl td.mesclada { vertical-align: middle; }
+
+/* muitas abas: em janela estreita a barra rola */
+.rb-tabs { overflow-x: auto; scrollbar-width: thin; }
+.rb-tabs .rb-tab { flex: none; white-space: nowrap; }
+.xl .xl-h.topo th { top: 0; }
