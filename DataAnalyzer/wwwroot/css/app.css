@@ -2141,6 +2141,22 @@ dialog {
         padding-left: 14px
     }
 
+/* títulos de seção dentro dos menus da faixa */
+.xl-mh {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--mut);
+    padding: 6px 10px 2px
+}
+
+.xl-mi .ck.gl {
+    width: 26px;
+    font-size: 11px;
+    font-weight: 700
+}
+
 /* barra de fórmulas */
 .fbar {
     display: flex;
@@ -2614,11 +2630,21 @@ table.xl {
 }
 
 .xl thead .xl-rn1 {
-    top: 22px;
-    z-index: 5;
-    cursor: default;
-    border-bottom: 2px solid var(--field-line)
+    top: auto;
+    z-index: 2;
+    cursor: default
 }
+
+/* linha 1 = linha comum; só A, B, C… (ou a linha promovida) é cabeçalho */
+.xl thead .xl-r1c {
+    background: var(--card);
+    cursor: cell;
+    font-weight: 400
+}
+.xl.compact thead .xl-r1c { height: 21px; font-size: 12px }
+.xl .xl-l th { font-weight: 600; color: var(--txt); border-bottom: 2px solid var(--field-line) }
+.xl-ch:hover .xl-so { opacity: 1 }
+.xl .xl-l th .xl-so { right: 4px }
 
 .xl td {
     cursor: cell
@@ -3864,3 +3890,34 @@ table.xl {
 .rb-tabs { overflow-x: auto; scrollbar-width: thin; }
 .rb-tabs .rb-tab { flex: none; white-space: nowrap; }
 .xl .xl-h.topo th { top: 0; }
+
+/* cabeçalho da Prévia: por padrão rola junto com os dados; fixo só com "Congelar cabeçalho" */
+.xl:not(.frz-lin) thead th { top: auto !important; }
+.xl.frz-on thead tr:first-child th { border-bottom: 2px solid var(--pri); }
+
+/* faixa de abas: a aba ativa tinha margin-bottom:-1px, o que gerava uma barra de rolagem vertical minúscula à direita */
+.rb-tabs { overflow-y: hidden; }
+.rb-tabs .rb-tab { margin-bottom: 0; }
+.rb-tabs .ibtn { flex: none; }
+
+/* menus da faixa com exemplos à direita: sem quebra de linha nos rótulos */
+.xl-menu.fecha {
+    min-width: 290px
+}
+
+    .xl-menu.fecha .xl-mi span:not(.ck) {
+        white-space: nowrap
+    }
+
+.xl-menu.fecha .xl-mi small {
+    white-space: nowrap
+}
+
+/* linhas congeladas (Planilha > Linhas > Congelar linha) */
+.xl td.frz-r, .xl th.xl-rn.frz-r { position: sticky; background-color: var(--card); }
+.xl td.frz-r { z-index: 3; }
+.xl th.xl-rn.frz-r { z-index: 5; background-color: var(--field); }
+.xl td.frz.frz-r { z-index: 4; }
+.xl.frz-lin thead th { z-index: 8; }
+.xl.frz-lin thead .xl-corner { z-index: 9; }
+.xl tr:has(.frz-rfim) > * { border-bottom: 2px solid var(--pri); }

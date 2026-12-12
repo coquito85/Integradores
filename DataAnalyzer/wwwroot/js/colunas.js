@@ -3,7 +3,7 @@
 window.Colunas = function (ctx) {
     'use strict';
     const { S, A, XL, $, esc, ic, IC, toast, confirmar, openModal, closeModal, renderRight, renderRibbon,
-        rbB, rbG, xlNum, call, conn, dirty, preview, reaplicar, renderLeft, xlSelRange, xlColsSel, xlAutoLargura, xlLargura, RW } = ctx;
+        rbB, rbG, rbC, rbM, rbI, rbH, xlNum, call, conn, dirty, preview, reaplicar, renderLeft, xlSelRange, xlColsSel, xlAutoLargura, xlLargura, RW } = ctx;
 
     Object.assign(IC, {
         alesq: '<path d="M3 6h18M3 12h11M3 18h15"/>', aldir: '<path d="M3 6h18M10 12h11M6 18h15"/>', alcen: '<path d="M3 6h18M7 12h10M5 18h14"/>',
@@ -12,7 +12,7 @@ window.Colunas = function (ctx) {
     IC.pin = '<path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4z"/>';
     const CORES = [['Amarelo', '#facc15'], ['Verde', '#22c55e'], ['Azul', '#3b82f6'], ['Rosa', '#ec4899'], ['Laranja', '#f97316'], ['Roxo', '#8b5cf6']];
 
-    const vazio = () => ({ ocultas: [], removidas: [], nomes: {}, cores: {}, centro: [], congelar: '', aba: {}, cabLinhas: [], linhasRem: [], cel: {}, mesclas: [], fmt: {} });
+    const vazio = () => ({ ocultas: [], removidas: [], nomes: {}, cores: {}, centro: [], congelar: '', frzLin: 0, aba: {}, cab1: false, cabLinhas: [], linhasRem: [], cel: {}, mesclas: [], fmt: {} });
     const carregar = id => {
         try { return { ...vazio(), ...JSON.parse((id && localStorage.getItem('da.lay.' + id)) || '{}') }; } catch (e) { return vazio(); }
     };
@@ -29,16 +29,18 @@ window.Colunas = function (ctx) {
     /* aplica no DOM: nomes, cor, centralização e congelamento */
     function pintar() {
         const t = $('.xl-wrap[data-xl="previa"] table.xl'); if (!t) return;
-        const L = S.lay, ths = [...t.querySelectorAll('thead .xl-ch')], hds = [...t.querySelectorAll('thead .xl-hd')];
+        const L = S.lay, ths = [...t.querySelectorAll('thead .xl-ch')], hds = [...t.querySelectorAll('thead .xl-hd')], r1 = [...t.querySelectorAll('thead .xl-r1c')];
         const linhas = [...t.querySelectorAll('tbody tr')].map(tr => tr.querySelectorAll('td'));
         const fim = XL.vis.findIndex(ci => XL.cols[ci] === L.congelar);
         let esq = RW;
         XL.vis.forEach((ci, c) => {
             const col = XL.cols[ci], cor = L.cores[col], frz = c <= fim;
-            const celulas = [ths[c], hds[c], ...linhas.map(l => l[c])];
-            hds[c].querySelector('.xl-ct').textContent = nome(col);
-            hds[c].title = L.nomes[col] ? `${nome(col)} (original: ${col})` : col;
-            hds[c].classList.toggle('col-centro', L.centro.includes(col));
+            const celulas = [ths[c], hds[c], r1[c], ...linhas.map(l => l[c])];
+            /* com cabeçalho: o nome aparece na própria linha de cabeçalho; sem ele, o nome renomeado substitui só a letra */
+            const topo = hds[c] || ths[c];
+            topo.querySelector('.xl-ct').textContent = hds[c] ? nome(col) : (L.nomes[col] || ths[c].dataset.let);
+            topo.title = L.nomes[col] ? `${nome(col)} (original: ${col})` : (hds[c] ? col : ths[c].dataset.let);
+            topo.classList.toggle('col-centro', L.centro.includes(col));
             celulas.forEach(el => {
                 if (!el) return;
                 el.classList.toggle('frz', frz); el.classList.toggle('frz-fim', c === fim);
@@ -48,6 +50,13 @@ window.Colunas = function (ctx) {
             esq += XL.larg.previa[col] || 140;
         });
         pintarCelulas(linhas);
+        /* linhas congeladas: as n primeiras linhas da grade ficam fixas logo abaixo da barra de letras */
+        const n = L.frzLin || 0; let topo = t.querySelector('thead')?.offsetHeight || 0;
+        t.querySelectorAll('tbody tr').forEach((tr, i) => {
+            const f = i < n;
+            tr.querySelectorAll('th,td').forEach(el => { el.classList.toggle('frz-r', f); el.classList.toggle('frz-rfim', f && i === n - 1); el.style.top = f ? topo + 'px' : ''; });
+            if (f) topo += tr.offsetHeight;
+        });
     }
 
     /* colunas selecionadas na grade; avisa se não houver */
@@ -62,6 +71,13 @@ window.Colunas = function (ctx) {
         if (S.lay.congelar) { S.lay.congelar = ''; return redesenhar(false); }
         const cols = selecao(); if (!cols.length) return;
         S.lay.congelar = cols.at(-1); redesenhar(false);
+    }
+    /* congelar linha: fixa no topo as linhas da 1 até a última selecionada (de novo = descongela) */
+    function congelarLin() {
+        if (S.lay.frzLin) { S.lay.frzLin = 0; return redesenhar(false); }
+        const sel = S.tab === 'previa' && $('.xl-wrap') ? xlSelRange() : null;
+        if (!sel) return toast('Selecione uma célula ou linha: serão fixas as linhas até ela.', 'err');
+        S.lay.frzLin = sel.r2 + 1; redesenhar(false);
     }
     function ocultarMostrar() {
         const sel = S.tab === 'previa' && $('.xl-wrap') ? xlColsSel() : [];
@@ -78,9 +94,12 @@ window.Colunas = function (ctx) {
         if (!await confirmar(`Remover da grade: ${cols.map(nome).join(', ')}? A origem e o destino não mudam.`, 'Remover')) return;
         S.lay.removidas.push(...cols); redesenhar();
     }
-    function ajustar() {
+    function ajustar(btn) {
         if (!$('.xl-wrap')) return;
-        const s = xlSelRange(), alvo = s ? XL.vis.slice(s.c1, s.c2 + 1) : XL.vis;
+        const t = btn?.dataset?.t, s = t === 'todas' ? null : xlSelRange();
+        if (t === 'padrao') { XL.larg[XL.kind] = {}; return renderRight(); }
+        if (t === 'sel' && !s) return toast('Selecione uma ou mais colunas.', 'err');
+        const alvo = s ? XL.vis.slice(s.c1, s.c2 + 1) : XL.vis;
         alvo.forEach(ci => {
             const titulo = nome(XL.cols[ci]).length * 8 + 44;       // nome renomeado também precisa caber
             xlLargura(ci, Math.min(420, Math.max(xlAutoLargura(ci), titulo)));
@@ -125,7 +144,7 @@ window.Colunas = function (ctx) {
     }
 
     Object.assign(A, {
-        colfrz: congelar, colocu: ocultarMostrar, colrem: remover, colaj: ajustar, colcen: centralizar, colren: renomear, colcor: cor, colmov: mover,
+        colfrz: congelar, linfrz: congelarLin, colocu: ocultarMostrar, colrem: remover, colaj: ajustar, colcen: centralizar, colren: renomear, colcor: cor, colmov: mover,
         coldesf: () => { S.lay.removidas = []; redesenhar(); },
         colok: () => {
             document.querySelectorAll('[data-colv]').forEach(i => {
@@ -166,6 +185,7 @@ window.Colunas = function (ctx) {
        (arquivos com título antes do cabeçalho precisam de dois cliques). */
     async function cabecalho() {
         if (!gradePronta()) return;
+        if (!S.lay.cab1 && !S.lay.cabLinhas.length) { S.lay.cab1 = true; return atualizar(); }   // 1º clique: a linha 1 (nomes lidos) vira o cabeçalho no lugar de A, B, C…
         const pv = S.preview, ja = fora(), dados = S.modo === 'original' ? pv.original : pv.corrigido;
         const ri = dados.findIndex((_, i) => !ja.has(indice(i))); if (ri < 0) return toast('Não há linhas para usar como cabeçalho.', 'err');
         const usados = new Set(), nomes = {};
@@ -178,28 +198,18 @@ window.Colunas = function (ctx) {
     }
     async function desfazerCabecalho() {
         if (!gradePronta()) return;
-        S.lay.cabLinhas = []; S.lay.nomes = {}; await atualizar();
+        S.lay.cab1 = false; S.lay.cabLinhas = []; S.lay.nomes = {}; await atualizar();
     }
     async function removerLinhas() {
         if (!gradePronta()) return;
         const s = xlSelRange(); if (!s) return toast('Selecione uma ou mais linhas (clique no número da linha).', 'err');
         const linhas = XL.ord.slice(s.r1, s.r2 + 1).map(indice);
-        if (!await confirmar(`Remover ${linhas.length} linha(s) da grade? A origem e o destino não mudam.`, 'Remover')) return;
-        S.lay.linhasRem.push(...linhas); await atualizar();
+        S.lay.linhasRem.push(...linhas); toast(`${linhas.length} linha(s) oculta(s). Use Ocultar/Mostrar > Mostrar todas para reexibir.`); await atualizar();
     }
     Object.assign(A, {
         lincab: cabecalho, lincabdesf: desfazerCabecalho, linrem: removerLinhas,
         lindesf: () => { S.lay.linhasRem = []; return atualizar(); },
     });
-    const ribbonLinhas = () => {
-        const dis = !S.preview || S.tab !== 'previa' || !!S.busy, n = S.lay.linhasRem.length;
-        const b = (act, ico, lbl, tip, o = {}) => rbB(act, ico, lbl, { big: 1, dis, tip, ...o });
-        return rbG('Cabeçalho', b('lincab', 'table', 'Usar primeira linha como cabeçalho', 'A primeira linha passa a ser o nome das colunas'),
-                S.lay.cabLinhas.length ? b('lincabdesf', 'refresh', 'Desfazer cabeçalho', 'Volta aos nomes originais') : '')
-            + rbG('Linhas', b('linrem', 'trash', 'Remover linha(s) selecionada(s)', 'Selecione pelo número da linha'),
-                n ? b('lindesf', 'refresh', `Desfazer remoção (${n})`, 'Traz de volta as linhas removidas') : '');
-    };
-
     /* ------------------------------------------------------------------ menu Células */
     const chave = (ri, ci) => indice(ri) + '|' + XL.cols[ci];
     function pintarCelulas(linhas) {
@@ -294,32 +304,39 @@ window.Colunas = function (ctx) {
         celpintar: b => { marcar(blocoCor, 'cor', b.dataset.v ?? $('#colcor').value); closeModal(); pintar(); },
         fmtcol: b => aplicarFormato(b.dataset.v),
     });
-    const ribbonCelulas = () => {
-        const dis = !S.preview || S.tab !== 'previa' || !!S.busy;
-        const b = (act, ico, lbl, o = {}) => rbB(act, ico, lbl, { big: 1, dis, ...o });
-        return rbG('Aparência', b('celcor', 'wand', 'Cor de fundo'))
-            + rbG('Alinhamento', b('celesq', 'alesq', 'Alinhar à esquerda'), b('celdir', 'aldir', 'Alinhar à direita'), b('celcen', 'alcen', 'Centralizar'))
-            + rbG('Mesclagem', b('celmes', 'mesclar', 'Mesclar'), b('celdes', 'table', 'Desmesclar'));
-    };
-    const ribbonFormatar = () => {
-        const dis = !S.preview || S.tab !== 'previa' || !!S.busy;
-        const b = (v, g, l, tip) => rbB('fmtcol', '', l, { big: 1, dis, tip, a: `data-v="${v}"`, g });
-        return rbG('Formato da coluna', b('numero', '123', FMT.numero, 'Inteiro com separador de milhar'), b('decimal', '0,00', FMT.decimal, 'Duas casas decimais'),
-            b('moeda', 'R$', FMT.moeda, 'Real (R$)'), b('data', '31/12', FMT.data, 'dd/MM/aaaa'))
-            + rbG('Desfazer', b('', 'Aa', 'Geral', 'Volta a mostrar o valor como está'));
-    };
-
+    /* ------------------------------------------------------------------ aba Planilha (Colunas + Linhas + Células + Formato)
+       Botões pequenos empilhados de 3 em 3, como no Excel; "Desfazer…" só aparece quando há o que desfazer. */
     const ribbon = () => {
-        const dis = !S.preview || S.tab !== 'previa' || !!S.busy, n = S.lay.removidas.length;
-        const b = (act, ico, lbl, tip, o = {}) => rbB(act, ico, lbl, { big: 1, dis, tip, ...o });
-        return rbG('Exibição', b('colfrz', 'pin', S.lay.congelar ? 'Descongelar' : 'Congelar', 'Fixa as colunas até a selecionada', { on: !!S.lay.congelar }),
-            b('colocu', 'eye', 'Ocultar/ Mostrar', 'Com seleção: oculta. Sem seleção: escolhe o que mostrar'), b('colrem', 'trash', 'Remover', 'Tira as colunas selecionadas da grade'),
-            n ? b('coldesf', 'refresh', `Desfazer remoção (${n})`, 'Traz de volta as colunas removidas') : '')
-            + rbG('Cabeçalho e formato', b('colaj', 'resize', 'Auto ajuste', 'Largura pelo conteúdo (seleção ou todas)'), b('colcen', 'list', 'Centralizar cabeçalho', 'Liga/desliga'),
-                b('colren', 'edit', 'Renomear cabeçalho', 'Renomeia a primeira coluna selecionada'), b('colcor', 'wand', 'Cor de fundo', 'Pinta as colunas selecionadas'))
-            + rbG('Organizar', b('colmov', 'layers', 'Mover para aba…', 'Leva as colunas para outra aba da planilha'));
+        const dis = !S.preview || S.tab !== 'previa' || !!S.busy, L = S.lay, nRem = L.removidas.length, nLin = L.linhasRem.length;
+        const b = (act, ico, lbl, tip, o = {}) => rbB(act, ico, lbl, { dis, tip, ...o });
+        const m = (ico, lbl, itens, tip, o = {}) => rbM(ico, lbl, itens, { dis, tip, cls: 'fecha', ...o });
+        const fm = (v, l, ex, tip) => rbI('fmtcol', l, { a: `data-v="${v}"`, ex, tip });          // só muda a exibição na grade
+        const rg = (op, l, ex, tip) => rbI('xlop', l, { a: `data-op="${op}"`, sel: 1, ex, tip });  // vira regra de correção
+        return rbG('Colunas',
+                rbC(b('colren', 'edit', 'Renomear', 'Renomeia a primeira coluna selecionada'), b('colocu', 'eye', 'Ocultar / Mostrar', 'Com seleção: oculta. Sem seleção: escolhe o que mostrar'), b('colrem', 'trash', 'Remover', 'Tira as colunas selecionadas da grade')),
+                rbC(b('colfrz', 'pin', L.congelar ? 'Descongelar' : 'Congelar', 'Fixa as colunas até a selecionada', { on: !!L.congelar }),
+                    m('resize', 'Auto ajuste', rbI('colaj', 'Colunas selecionadas', { a: 'data-t="sel"', ico: 'resize' }) + rbI('colaj', 'Todas as colunas', { a: 'data-t="todas"', ico: 'resize' }) + '<hr>' + rbI('colaj', 'Largura padrão', { a: 'data-t="padrao"', ico: 'refresh' }), 'Largura das colunas'),
+                    b('colmov', 'layers', 'Mover para aba…', 'Leva as colunas para outra aba da planilha')),
+                nRem ? rbC(b('coldesf', 'refresh', `Desfazer remoção (${nRem})`, 'Traz de volta as colunas removidas')) : '')
+            + rbG('Linhas',
+                rbC(b('lincab', 'table', 'Linha como cabeçalho', 'A linha 1 passa a ser o cabeçalho, no lugar de A, B, C… Cada novo clique promove a linha seguinte'),
+                    b('linfrz', 'pin', L.frzLin ? 'Descongelar linha' : 'Congelar linha', 'Fixa no topo as linhas até a linha selecionada', { on: !!L.frzLin }),
+                    m('eye', 'Ocultar / Mostrar', rbI('linrem', 'Ocultar linhas selecionadas', { ico: 'x' }) + rbI('lindesf', `Mostrar todas${nLin ? ` (${nLin} oculta${nLin > 1 ? 's' : ''})` : ''}`, { ico: 'eye', a: nLin ? '' : 'disabled' }), 'Oculta as linhas selecionadas ou volta a mostrar as ocultas')),
+                L.cab1 || L.cabLinhas.length ? rbC(b('lincabdesf', 'refresh', 'Desfazer cabeçalho', 'Volta aos nomes originais')) : '')
+            + rbG('Aparência',
+                rbC(m('wand', 'Cor', rbI('colcor', 'Cor da coluna…', { ico: 'wand' }) + rbI('celcor', 'Cor das células…', { ico: 'wand' }), 'Cor de fundo'),
+                    m('alesq', 'Alinhar', rbI('celesq', 'Esquerda', { ico: 'alesq' }) + rbI('celcen', 'Centro', { ico: 'alcen' }) + rbI('celdir', 'Direita', { ico: 'aldir' }), 'Alinhamento do conteúdo das células'),
+                    m('mesclar', 'Mesclar', rbI('celmes', 'Mesclar células', { ico: 'mesclar' }) + rbI('celdes', 'Desmesclar', { ico: 'table' }), 'Juntar ou separar células')))
+            + rbG('Texto, número e data',
+                rbC(m('', 'Texto', rbH('Corrigir (vira regra)') + rg('trim', 'Remover espaços', '‹A›', 'Remove espaços das pontas') + rg('upper', 'MAIÚSCULAS', 'ABC') + rg('lower', 'minúsculas', 'abc') + rg('title', 'Nome Próprio', 'Ab Cd'), 'Padronização de texto', { g: 'Ab' }),
+                    m('', 'Número', rbH('Exibir na grade') + fm('numero', 'Inteiro', '1.235', 'Inteiro com separador de milhar') + fm('decimal', 'Decimal', '1.234,50', 'Duas casas decimais') + fm('moeda', 'Moeda', 'R$ 1.234,50', 'Real (R$)') + fm('', 'Geral (como está)', '', 'Volta a mostrar o valor como está')
+                        + '<hr>' + rbH('Corrigir (vira regra)') + rg('numberbr', 'Número pt-BR → decimal', '1.234,50 → 1234.50') + rg('digits', 'Manter somente dígitos', '12a3 → 123'), 'Formato e correção de números', { g: '123' }),
+                    m('', 'Data', rbH('Exibir na grade') + fm('data', 'dd/MM/aaaa', '31/12/2026', 'Mostra a data no padrão brasileiro') + fm('', 'Geral (como está)', '', 'Volta a mostrar o valor como está')
+                        + '<hr>' + rbH('Corrigir (vira regra)') + rg('date', 'dd/MM/aaaa → yyyy-MM-dd', '2026-12-31', 'Converte a data para o padrão ISO'), 'Formato e correção de datas', { g: '31/12' })),
+                rbC(rbB('xlrm', 'trash', 'Remover duplicados', { dis: 1, a: 'data-t="dup" data-needsel', tip: 'Cria a regra com as colunas selecionadas como chave' }),
+                    rbB('xlmais', 'wand', 'Mais correções…', { dis: 1, a: 'data-needsel', tip: 'Substituir texto, regex, valor padrão…' })));
     };
     const botoesAbas = () => abas().map(a => `<button class="stab ${S.tab === 'previa' && S.aba === a ? 'on' : ''}" data-act="colaba" data-v="${esc(a)}">${ic('layers', 14)}${esc(a)}</button>`).join('');
 
-    return { vazio, carregar, salvar, nome, visivel, pintar, ribbon, ribbonLinhas, ribbonCelulas, ribbonFormatar, formatar, pular, fora, botoesAbas };
+    return { vazio, carregar, salvar, nome, visivel, pintar, ribbon, formatar, pular, fora, botoesAbas };
 };

@@ -143,17 +143,19 @@ window.CuboDinamico = function (ctx) {
     const nos = new Map(), cols = new Map(), tot = C.length ? TOT : '';
     const no = (key, path) => { let n = nos.get(key); if (!n) nos.set(key, n = { key, path, nivel: path.length, cel: new Map() }); return n; };
     const cel = (n, ck) => { let a = n.cel.get(ck); if (!a) n.cel.set(ck, a = novo()); return a; };
-    let usadas = 0;
+    let usadas = 0; const achou = V.map(() => 0);
     const passa = r => !Fil.length || Fil.every(f => f.sel.has(f.g(r)));
     for (const r of pv.corrigido) {
       if (!passa(r)) continue; usadas++;
-      const rp = Lg.map(g => g(r)), cp = Cg.map(g => g(r)), ck = C.length ? cp.join(SEP) : '', x = med.map(m => m(r));
+      const rp = Lg.map(g => g(r)), cp = Cg.map(g => g(r)), ck = C.length ? cp.join(SEP) : '', x = med.map(m => m(r)); x.forEach((val, j) => { if (val != null) achou[j]++; });
       for (let lv = 0; lv <= rp.length; lv++) {
         const path = rp.slice(0, lv), n = no(path.join(SEP), path);
         acum(cel(n, ck), x); if (C.length) acum(cel(n, TOT), x);
       }
       if (C.length && !cols.has(ck)) cols.set(ck, cp);
     }
+    /* Soma/Média/Mín/Máx num campo sem números ficariam em branco: avisa em vez de deixar o usuário sem resposta */
+    V.forEach((v, j) => { if (usadas && v.f && !achou[j] && ['soma', 'media', 'min', 'max'].includes(v.agg)) avisos.add(`“${v.campo}” não tem valores numéricos, então ${AGG[v.agg]} fica em branco. Clique no valor em Valores e escolha Contagem ou Contagem distinta.`); });
     const colunas = [...cols].map(([key, path]) => ({ key, path })).sort((a, b) => cmpPath(a.path, b.path));
     const filhos = new Map();
     for (const n of nos.values()) { if (!n.nivel) continue; const pk = n.path.slice(0, -1).join(SEP); (filhos.get(pk) || filhos.set(pk, []).get(pk)).push(n); }
@@ -405,7 +407,15 @@ window.CuboDinamico = function (ctx) {
     const c = norm(S.atual.cubo); c.ativo = true;
     if (tipo === 'dim') cols.forEach(n => { if (!c.linhas.includes(n) && !c.colunas.includes(n) && !c.filtros.some(x => x.campo === n)) c.linhas.push(n); });
     else if (tipo === 'contagem') { if (!c.valores.some(m => m.agg === 'contagem' && !m.campo)) c.valores.push({ campo: '', agg: 'contagem', mostrar: 'valor' }); }
-    else cols.forEach(n => c.valores.push({ campo: n, agg: tipo, mostrar: 'valor' }));
+    else {
+      const lista = campos(), texto = [];
+      cols.forEach(n => {
+        const f = lista.find(x => x.id === n), num = ['soma', 'media', 'min', 'max'].includes(tipo);
+        if (num && f && f.tipo !== 'num') { texto.push(n); c.valores.push({ campo: n, agg: 'distintos', mostrar: 'valor' }); }   // campo de texto não soma: conta os distintos
+        else c.valores.push({ campo: n, agg: tipo, mostrar: 'valor' });
+      });
+      if (texto.length) toast(`${texto.join(', ')}: não é numérico, então não dá para ${AGG[tipo].toLowerCase()}. Usei Contagem distinta.`);
+    }
     sync(c);
   }
 
@@ -494,14 +504,13 @@ window.CuboDinamico = function (ctx) {
     const c = norm(S.atual.cubo), o = c.opc, pv = S.preview, busy = !!S.busy, sem = !pv, n = c.linhas.length + c.colunas.length + c.valores.length;
     const me = (t, g, l) => rbB('xlagr', '', l, { g, a: `data-t="${t}" ${SEL}`, dis: 1 });
     const top = TOPS.map(v => `<button class="xl-mi ${o.topN === v ? 'cur' : ''}" data-act="cvtop" data-v="${v}"><span class="ck">${o.topN === v ? ic('check', 13) : ''}</span>${v ? 'Top ' + v : 'Todos os itens'}</button>`).join('');
-    return rbG('Cubo', rbB('cubotog', 'cube', c.ativo ? 'Cubo ativo' : 'Cubo desligado', { big: 1, on: c.ativo, tip: 'Liga/desliga a geração do cubo na execução do processo' }), rbB('cubover', 'eye', 'Ver cubo', { big: 1 }))
-      + rbG('Dados', rbM('layers', `Linhas: ${rotLim(CUBO.limite)}`, LIMITES.map(v => `<button class="xl-mi ${CUBO.limite === v ? 'cur' : ''}" data-act="cvlim" data-v="${v}"><span class="ck">${CUBO.limite === v ? ic('check', 13) : ''}</span>${v ? 'Até ' + rotLim(v) + ' linhas' : 'Todas as linhas'}</button>`).join('') + '<hr><div class="xl-mi" style="opacity:.7;cursor:default">Limite de linhas que o cubo lê da origem. Maior = mais completo, porém mais lento.</div>', { big: 1, dis: sem }))
-      + rbG('Campos', rbB('cvlado', 'list', 'Painel de campos', { big: 1, on: CUBO.side, tip: 'Mostra/oculta a lista de campos e áreas' }), rbB('cvsug', 'wand', 'Sugerir cubo', { big: 1, dis: sem, tip: 'Monta um cubo inicial a partir do tipo das colunas' }))
+    const lim = rbM('layers', `Linhas: ${rotLim(CUBO.limite)}`, LIMITES.map(v => `<button class="xl-mi ${CUBO.limite === v ? 'cur' : ''}" data-act="cvlim" data-v="${v}"><span class="ck">${CUBO.limite === v ? ic('check', 13) : ''}</span>${v ? 'Até ' + rotLim(v) + ' linhas' : 'Todas as linhas'}</button>`).join('') + '<hr><div class="xl-mi" style="opacity:.7;cursor:default">Limite de linhas que o cubo lê da origem. Maior = mais completo, porém mais lento.</div>', { big: 1, dis: sem });
+    return rbG('Cubo', rbB('cubotog', 'cube', c.ativo ? 'Cubo ativo' : 'Cubo desligado', { big: 1, on: c.ativo, tip: 'Liga/desliga a geração do cubo na execução do processo' }), rbB('cubover', 'eye', 'Ver cubo', { big: 1 }),
+        rbC(rbB('cvsug', 'wand', 'Sugerir cubo', { dis: sem, tip: 'Monta um cubo inicial a partir do tipo das colunas' }), rbB('cvlado', 'list', 'Painel de campos', { on: CUBO.side, tip: 'Mostra/oculta a lista de campos e áreas' }), rbB('cubolimpar', 'trash', 'Limpar cubo', { dis: !n })))
+      + rbG('Montar a partir da Prévia', rbB('xlagr', 'list', 'Agrupar por', { big: 1, a: `data-t="dim" ${SEL}`, dis: 1, tip: 'As colunas selecionadas na Prévia viram Linhas do cubo' }), rbC(me('soma', 'Σ', 'Somar'), me('media', 'μ', 'Média de')), rbC(me('min', 'Mín', 'Mínimo de'), me('max', 'Máx', 'Máximo de')), rbB('xlagr', 'list', 'Contar linhas', { big: 1, a: 'data-t="contagem"', dis: busy }))
       + rbG('Layout', rbC(rbB('cvexp', 'expand', 'Expandir tudo', { dis: sem }), rbB('cvrec', 'collapse', 'Recolher tudo', { dis: sem })), rbC(rbB('cvtl', '', 'Total das linhas', { chk: 1, on: o.totLin }), rbB('cvtc', '', 'Total das colunas', { chk: 1, on: o.totCol })))
-      + rbG('Exibir', rbB('cvvis', o.grafico ? 'table' : 'chart', o.grafico ? 'Ver tabela' : 'Ver gráfico', { big: 1, dis: sem, a: `data-v="${o.grafico ? 't' : 'g'}"` }), rbB('cvcalor', 'heat', 'Mapa de calor', { big: 1, on: o.calor, dis: sem }), rbM('top', o.topN ? 'Top ' + o.topN : 'Todos', top, { big: 1, dis: sem }))
-      + rbG('Da seleção da Prévia', rbB('xlagr', 'list', 'Agrupar por', { big: 1, a: `data-t="dim" ${SEL}`, dis: 1, tip: 'As colunas selecionadas na Prévia viram Linhas do cubo' }), rbC(me('soma', 'Σ', 'Somar'), me('media', 'μ', 'Média de')), rbC(me('min', 'Mín', 'Mínimo de'), me('max', 'Máx', 'Máximo de')), rbB('xlagr', 'list', 'Contar linhas', { big: 1, a: 'data-t="contagem"', dis: busy }))
-      + rbG('Exportar', rbB('cvcopy', 'copy', 'Copiar', { big: 1, dis: sem || !n, tip: 'Copia a tabela plana (para colar no Excel)' }), rbB('cvcsv', 'download', 'CSV', { big: 1, dis: sem || !n, tip: 'Baixa a tabela plana em CSV (;)' }))
-      + rbG('Cubo gerado', rbB('cubolimpar', 'trash', 'Limpar cubo', { big: 1, dis: !n }));
+      + rbG('Exibição', rbB('cvvis', o.grafico ? 'table' : 'chart', o.grafico ? 'Ver tabela' : 'Ver gráfico', { big: 1, dis: sem, a: `data-v="${o.grafico ? 't' : 'g'}"` }), rbB('cvcalor', 'heat', 'Mapa de calor', { big: 1, on: o.calor, dis: sem }), rbM('top', o.topN ? 'Top ' + o.topN : 'Todos', top, { big: 1, dis: sem }))
+      + rbG('Dados e exportação', lim, rbB('cvcopy', 'copy', 'Copiar', { big: 1, dis: sem || !n, tip: 'Copia a tabela plana (para colar no Excel)' }), rbB('cvcsv', 'download', 'CSV', { big: 1, dis: sem || !n, tip: 'Baixa a tabela plana em CSV (;)' }));
   }
   function painel() {
     const c = norm(S.atual.cubo);

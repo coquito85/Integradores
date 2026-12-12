@@ -39,6 +39,8 @@
         date: { n: 'Data → yyyy-MM-dd', p: [['formato', 'Formato de origem (ex.: dd/MM/yyyy)']] },
         dedupe: { n: 'Remover duplicados' },
     };
+    /* regras sem botão na faixa (as demais ficam nos menus Texto, Número e Data e em Remover duplicados) */
+    const REGRAS_AVANC = ['replace', 'regex', 'default'];
     const AGG = { soma: 'Soma', media: 'Média', contagem: 'Contagem', min: 'Mínimo', max: 'Máximo' };
     const MODOS = { append: 'Adicionar registros', replace: 'Substituir tudo (limpa o destino)', upsert: 'Atualizar/Inserir (chave)' };
 
@@ -92,7 +94,7 @@
 
     /* ---------------------------------------------------------------- Gerenciador (editor estilo planilha) */
     const colLetra = i => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
-    const RBT = [['inicio', 'Início'], ['operacoes', 'Operações'], ['colunas', 'Colunas'], ['linhas', 'Linhas'], ['celulas', 'Células'], ['formatar', 'Formatar'], ['correcoes', 'Correções'], ['cubo', 'Cubo'], ['destino', 'Destino'], ['exibir', 'Exibir']];
+    const RBT = [['inicio', 'Início'], ['planilha', 'Planilha'], ['operacoes', 'Análise'], ['cubo', 'Cubo'], ['destino', 'Destino'], ['exibir', 'Exibir']];
     const MODO_CURTO = { append: 'Adicionar', replace: 'Substituir', upsert: 'Atualizar / Inserir' };
     const CONT_NOME = { dados: 'Dados corrigidos', cubo: 'Cubo', ambos: 'Dados e cubo' };
     const RW = 52;   // largura da coluna de números de linha
@@ -167,7 +169,11 @@
 
     /* ---- faixa de opções */
     const rbB = (act, ico, lbl, o = {}) => `<button class="rb-b ${o.big ? 'big' : 'sm'}${o.wide ? ' wide' : ''}${o.on ? ' on' : ''}${o.chk ? ' chk' : ''}${o.pri ? ' pri' : ''}" data-act="${act}" ${o.a || ''} ${o.dis ? 'disabled' : ''} ${o.tip ? `title="${esc(o.tip)}"` : ''}>${o.chk ? `<span class="tk">${o.on ? ic('check', 11) : ''}</span>` : o.g ? `<span class="gl">${o.g}</span>` : ico ? ic(ico, o.big ? 22 : 15) : ''}<span class="lb">${lbl}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`;
-    const rbM = (ico, lbl, itens, o = {}) => `<div class="xl-dd rb-dd"><button class="rb-b ${o.big ? 'big' : 'sm'}" data-act="xlmenu" ${o.dis ? 'disabled' : ''}>${ico ? ic(ico, o.big ? 22 : 15) : ''}<span class="lb">${lbl} ${ic('caret', 10)}</span></button><div class="xl-menu">${itens}</div></div>`;
+    /* menu suspenso da faixa. o.g = glifo de texto no lugar do ícone; o.cls 'fecha' = fecha ao escolher um item */
+    const rbM = (ico, lbl, itens, o = {}) => `<div class="xl-dd rb-dd"><button class="rb-b ${o.big ? 'big' : 'sm'}" data-act="xlmenu" ${o.a || ''} ${o.dis ? 'disabled' : ''} ${o.tip ? `title="${esc(o.tip)}"` : ''}>${ico ? ic(ico, o.big ? 22 : 15) : o.g ? `<span class="gl">${o.g}</span>` : ''}<span class="lb">${lbl} ${ic('caret', 10)}</span></button><div class="xl-menu ${o.cls || ''}">${itens}</div></div>`;
+    /* item de menu (rbI) e título de seção dentro do menu (rbH). o.sel = precisa de seleção; o.grid = precisa da grade */
+    const rbI = (act, lbl, o = {}) => `<button class="xl-mi" data-act="${act}" ${o.a || ''}${o.sel ? ' data-needsel' : ''}${o.grid ? ' data-needgrid' : ''}${o.sel || o.grid ? ' disabled' : ''} ${o.tip ? `title="${esc(o.tip)}"` : ''}>${o.ico ? ic(o.ico, 15) : o.g ? `<span class="ck gl">${o.g}</span>` : '<span class="ck"></span>'}<span>${lbl}</span>${o.ex ? `<small>${o.ex}</small>` : ''}</button>`;
+    const rbH = t => `<div class="xl-mh">${t}</div>`;
     const rbG = (t, ...c) => `<div class="rb-g"><div class="rb-gi">${c.join('')}</div><div class="rb-gt">${t}</div></div>`;
     const rbC = (...c) => `<div class="rb-col">${c.join('')}</div>`;
     const rbExec = () => S.busy === 'exec' ? rbB('cancelar', 'stop', 'Cancelar', { big: 1 }) : rbB('executar', 'play', 'Executar processo', { big: 1, pri: 1, dis: !!S.busy, tip: 'Salva e roda o processo completo' });
@@ -178,7 +184,7 @@
     <div class="t"><b>${esc(REGRAS[r.regra]?.n || r.regra)}</b><small>${r.regra === 'dedupe' ? 'Chave: ' : 'Coluna: '}${esc(r.coluna || '(todas)')}${r.params && Object.values(r.params).some(Boolean) ? ' · ' + esc(Object.values(r.params).join(' → ')) : ''}</small></div>
     <label class="switch" title="Ativar/desativar"><input type="checkbox" ${r.ativa !== false ? 'checked' : ''} data-act="togr" data-i="${i}"><i></i></label>
     <button class="ibtn" data-act="delr" data-i="${i}" title="Remover">${ic('trash', 15)}</button></div>`).join('');
-    const rbRegras = p => `<div class="xl-dd rb-dd rb-regras"><button class="rb-b big" data-act="xlmenu">${ic('list', 22)}<span class="lb">Regras (${p.correcoes.length}) ${ic('caret', 10)}</span></button><div class="xl-menu rb-rules">${p.correcoes.length ? regrasLista(p) : '<div class="rb-vazio">Nenhuma correção ainda. Selecione colunas na grade e use os botões desta aba.</div>'}</div></div>`;
+    const rbRegras = (p, sm) => `<div class="xl-dd rb-dd rb-regras"><button class="rb-b ${sm ? 'sm' : 'big'}" data-act="xlmenu">${ic('list', sm ? 15 : 22)}<span class="lb">Regras (${p.correcoes.length}) ${ic('caret', 10)}</span></button><div class="xl-menu rb-rules">${p.correcoes.length ? regrasLista(p) : '<div class="rb-vazio">Nenhuma correção ainda. Selecione colunas na grade e use os botões desta aba.</div>'}</div></div>`;
     const manterRegras = fn => { const aberto = !!document.querySelector('.rb-regras.open'); fn(); if (aberto) document.querySelector('.rb-regras')?.classList.add('open'); };
 
     const RIB = {
@@ -189,24 +195,17 @@
                 + rbG('Origem', rbB('pickcon', 'plug', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="origem"', sub: oc?.nome || 'Selecionar…' }),
                     oc?.tipo === 'db' ? rbC(CQ.definida(p) ? `<span class="rb-note">Consulta visual: ${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}</span>` : rbIn('Tabela, view ou SELECT', 'origem.objeto', p.origem.objeto, { ph: 'Ex.: CLIENTES' }), rbB('qeditor', 'db', 'Editor de consulta', { tip: 'Escolha tabelas, campos, joins, filtros e agrupamentos' })) : oc ? rbC(`<span class="rb-note">${esc(oc.arquivo || '')}</span>`) : '')
                 + rbG('Dados', rbB('preview', 'refresh', 'Atualizar dados', { big: 1, dis: busy, tip: 'F5' }),
-                    rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv || !!S.filtro })))
-                + rbG('Executar', rbExec())
-                + rbG('Editar', rbC(rbB('xlcopy', 'copy', 'Copiar', { a: 'data-needcopy', dis: 1, tip: 'Ctrl+C' }), rbB('xlfind', 'search', 'Pesquisar', { a: 'data-needgrid', dis: 1, tip: 'Ctrl+F' }))
-                    + rbB('xldesf', 'refresh', 'Descartar edições', { big: 1, dis: !(p.edicoes || []).length, tip: 'Volta as células editadas à mão para o valor lido/corrigido' }));
+                    rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv || !!S.filtro }), rbB('oprest', 'history', 'Restaurar dados', { dis: busy || !oc, tip: 'Volta aos dados originais da origem (descarta correções, edições e filtros)' })))
+                + rbG('Editar', rbC(rbB('xlcopy', 'copy', 'Copiar', { a: 'data-needcopy', dis: 1, tip: 'Ctrl+C' }), rbB('xlfind', 'search', 'Pesquisar', { a: 'data-needgrid', dis: 1, tip: 'Ctrl+F' }), rbB('xldesf', 'refresh', 'Descartar edições', { dis: !(p.edicoes || []).length, tip: 'Volta as células editadas à mão para o valor lido/corrigido' })))
+                + rbG('Executar', rbExec());
         },
+        /* as correções (texto, número, data, duplicados) agora ficam nos menus da aba Planilha (ver Colunas.ribbon) */
         correcoes() {
             const p = S.atual, tot = p.correcoes.length, ativ = p.correcoes.filter(r => r.ativa !== false).length;
-            const op = (k, g, l) => rbB('xlop', '', l, { g, a: `data-op="${k}" ${SEL}`, dis: 1, tip: XL_OPS[k] });
-            return rbG('Texto', rbC(op('trim', '‹A›', 'Remover espaços'), op('upper', 'AB', 'MAIÚSCULAS')), rbC(op('lower', 'ab', 'minúsculas'), op('title', 'Ab', 'Nome Próprio')))
-                + rbG('Números e datas', rbC(op('digits', '123', 'Somente dígitos'), op('numberbr', '1,5', 'Número pt-BR → decimal'), op('date', '31/12', 'Data → yyyy-MM-dd')))
-                + rbG('Limpeza', rbB('xlrm', 'trash', 'Remover duplicados', { big: 1, a: `data-t="dup" ${SEL}`, dis: 1 }), rbB('xlmais', 'wand', 'Mais correções…', { big: 1, a: SEL, dis: 1 }))
-                + rbG('Regras do processo', rbRegras(p), rbB('addr', 'plus', 'Adicionar correção', { big: 1 }), rbC(`<span class="rb-note">${ativ} ativa(s) de ${tot}</span>`, rbB('limparr', 'trash', 'Limpar todas', { dis: !tot })));
+            return rbG('Regras do processo', rbC(rbRegras(p, true), rbB('addr', 'plus', 'Adicionar correção'), rbB('limparr', 'trash', 'Limpar todas', { dis: !tot, tip: `${ativ} ativa(s) de ${tot}` })));
         },
         operacoes() { return OPS.ribbon(); },
-        colunas() { return COL.ribbon(); },
-        linhas() { return COL.ribbonLinhas(); },
-        celulas() { return COL.ribbonCelulas(); },
-        formatar() { return COL.ribbonFormatar(); },
+        planilha() { return COL.ribbon() + RIB.correcoes(); },
         cubo() { return CB.ribbon(); },
         destino() {
             const d = S.atual.destino, dc = conn(d.conexaoId);
@@ -220,9 +219,8 @@
         },
         exibir() {
             const f = XL.fmt, tg = (k, l) => rbB('xlfmt', '', l, { a: `data-k="${k}"`, chk: 1, on: f[k] });
-            return rbG('Planilha', rbC(tg('zebra', 'Linhas zebradas'), tg('grade', 'Mostrar grade')), rbC(tg('compacto', 'Linhas compactas'), tg('quebra', 'Quebrar texto')))
-                + rbG('Colunas', rbC(rbB('xlaj', 'resize', 'Ajustar todas', { a: 'data-t="todas" data-needgrid', dis: 1 }), rbB('xlaj', 'resize', 'Largura padrão', { a: 'data-t="padrao" data-needgrid', dis: 1 })),
-                    rbC(rbB('xlrm', 'x', 'Ocultar selecionadas', { a: `data-t="ocultar" ${SEL}`, dis: 1 }), rbB('xlrm', 'eye', 'Mostrar todas', { a: 'data-t="mostrar" data-needgrid', dis: 1 })))
+            return rbG('Grade', rbC(tg('zebra', 'Linhas zebradas'), tg('grade', 'Mostrar grade')), rbC(tg('compacto', 'Linhas compactas'), tg('quebra', 'Quebrar texto')))
+                + rbG('Colunas', rbM('resize', 'Colunas', rbI('xlaj', 'Ajustar todas à largura do conteúdo', { ico: 'resize', a: 'data-t="todas"', grid: 1 }) + rbI('xlaj', 'Largura padrão', { ico: 'refresh', a: 'data-t="padrao"', grid: 1 }) + '<hr>' + rbI('xlrm', 'Ocultar selecionadas', { ico: 'x', a: 'data-t="ocultar"', sel: 1 }) + rbI('xlrm', 'Mostrar todas', { ico: 'eye', a: 'data-t="mostrar"', grid: 1 }), { big: 1, cls: 'fecha', tip: 'Largura e visibilidade das colunas' }))
                 + rbG('Classificação', rbB('xlaj', 'sort', 'Limpar classificação', { big: 1, a: 'data-t="ordem" data-needgrid', dis: 1 }))
                 + rbG('Janela', rbB('panetog', 'list', 'Painel do processo', { big: 1, on: S.pane }), rbB('cheiotog', 'resize', 'Tela cheia', { big: 1, on: S.cheio, tip: 'Esconde o menu lateral (Esc volta)' }));
         },
@@ -291,7 +289,7 @@
             else if (S.filtro) body = xlHtml('previa', pv.colunas, OPS.linhas(), {});
             else {
                 const dados = S.modo === 'original' ? pv.original : pv.corrigido;
-                body = xlHtml('previa', pv.colunas, dados, { chg: (r, c) => S.modo === 'corrigido' && dados[r][c] !== pv.original[r][c], tip: (r, c) => 'Original: ' + (pv.original[r][c] ?? '(nulo)'), editavel: S.modo === 'corrigido', edt: (r, c) => XL.edSet.has(xlChaveEd(r, c)) });
+                body = xlHtml('previa', pv.colunas, dados, { chg: (r, c) => r >= 0 && S.modo === 'corrigido' && dados[r][c] !== pv.original[r][c], tip: (r, c) => 'Original: ' + (pv.original[r][c] ?? '(nulo)'), editavel: S.modo === 'corrigido', edt: (r, c) => XL.edSet.has(xlChaveEd(r, c)) });
             }
         } else if (S.tab === 'cubo') {
             body = CB.html();
@@ -323,7 +321,7 @@
         const nb = $('#nbox'), fx = $('#fxval'), fo = $('#fxorig'); if (!nb) return;
         const s = $('.xl-wrap') ? xlSelRange() : null;
         if (!s) { nb.textContent = ''; fx.textContent = ''; fx.title = ''; fx.contentEditable = 'false'; fo.innerHTML = ''; return; }
-        const ref = (r, c) => colLetra(XL.vis[c]) + (r + (XL.topo ? 1 : 2));
+        const ref = (r, c) => colLetra(XL.vis[c]) + (r + XL.base);
         nb.textContent = s.r1 === s.r2 && s.c1 === s.c2 ? ref(s.r1, s.c1) : `${ref(s.r1, s.c1)}:${ref(s.r2, s.c2)}`;
         const ri = XL.ord[XL.f.r], ci = XL.vis[XL.f.c], v = XL.rows[ri]?.[ci];
         fx.textContent = v == null ? '' : XL.kind === 'previa' ? String(v) : xlTxt(ri, ci); fx.title = XL.cols[ci] || '';
@@ -444,11 +442,12 @@
     }
 
     function modalRegra(col = '') {
-        const ed = { coluna: typeof col === 'string' ? col : '', regra: 'trim', params: {}, ativa: true };
+        const ed = { coluna: typeof col === 'string' ? col : '', regra: 'replace', params: {}, ativa: true };
         M = {
             ed, title: 'Adicionar correção',
             body: () => `<label class="lbl">${ed.regra === 'dedupe' ? 'Colunas-chave' : 'Coluna(s)'}</label><input data-m="coluna" list="cols" value="${esc(ed.coluna)}" placeholder="Nome da coluna — várias separadas por vírgula, * = todas">
-      <label class="lbl">Regra</label><select data-m="regra" data-rr="1">${Object.entries(REGRAS).map(([k, v]) => `<option value="${k}" ${ed.regra === k ? 'selected' : ''}>${v.n}</option>`).join('')}</select>
+      <label class="lbl">Regra</label><select data-m="regra" data-rr="1">${REGRAS_AVANC.map(k => `<option value="${k}" ${ed.regra === k ? 'selected' : ''}>${REGRAS[k].n}</option>`).join('')}</select>
+      <p class="hint">Espaços, maiúsculas, número, data e duplicados ficam nos menus da aba Planilha.</p>
       ${(REGRAS[ed.regra].p || []).map(([k, l]) => `<label class="lbl">${l}</label><input data-mp="${k}" value="${esc(ed.params[k] ?? '')}">`).join('')}`,
             footer: () => `<span class="sp"></span><button class="btn" data-act="mclose">Cancelar</button><button class="btn pri" data-act="msaver">${ic('check')} Adicionar</button>`
         };
@@ -533,7 +532,7 @@
         rbtab: b => { S.rb = b.dataset.t; S.rbMin = false; renderRibbon(); },
         rbmin: () => { S.rbMin = !S.rbMin; renderRibbon(); },
         sec: b => { S.sec[b.dataset.k] = S.sec[b.dataset.k] === false; renderLeft(); },
-        secgo: b => { S.sec[b.dataset.k] = true; S.rb = { origem: 'inicio' }[b.dataset.k] || b.dataset.k; S.rbMin = false; renderRibbon(); renderLeft(); },
+        secgo: b => { S.sec[b.dataset.k] = true; S.rb = { origem: 'inicio', correcoes: 'planilha' }[b.dataset.k] || b.dataset.k; S.rbMin = false; renderRibbon(); renderLeft(); },
         panetog: () => { S.pane = !S.pane; try { localStorage.setItem('da.painel', S.pane ? '1' : '0'); } catch (e) { } $('#xlapp')?.classList.toggle('nopane', !S.pane); renderRibbon(); },
         cheiotog: () => setCheio(!S.cheio),
         cubotog: () => { const c = S.atual.cubo; c.ativo = !c.ativo; dirty(); renderLeft(); renderRight(); },
@@ -544,7 +543,7 @@
         abrirmenu: b => { xlFechaMenus(); abrirProc(b.dataset.id); },
         xlcopy: () => xlCopiar(),
     });
-    document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && b.type !== 'checkbox') A[b.dataset.act]?.(b, e); });
+    document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && b.type !== 'checkbox') { if (b.dataset.act !== 'xlmenu' && b.closest('.xl-menu.fecha')) xlFechaMenus(); A[b.dataset.act]?.(b, e); } });
     document.addEventListener('change', async e => {
         const el = e.target;
         if (el.dataset.act === 'togr') return A.togr(el);
@@ -1354,27 +1353,33 @@
         XL.vis = cols.map((_, i) => i).filter(i => !xlOcultas(kind).includes(cols[i]) && (kind !== 'previa' || COL.visivel(cols[i])));
         if (XL.sort[kind] && !XL.vis.includes(XL.sort[kind].ci)) XL.sort[kind] = null;
         xlOrdenar();
+        /* linha 1 = nomes lidos da origem: linha comum, selecionável e copiável como as demais (índice -1; só leitura).
+           Some quando ela vira o cabeçalho. */
+        XL.r1 = kind === 'previa' && !(S.lay.cab1 || S.lay.cabLinhas.length > 0);
+        if (XL.r1) { rows[-1] = cols; XL.ord.unshift(-1); } else delete rows[-1];
         if (kind === 'previa' && !S.filtro) { const fora = COL.fora(); if (fora.size) XL.ord = XL.ord.filter(ri => !fora.has(S.preview?.indices?.[ri] ?? ri)); }
         const w = ci => XL.larg[kind][cols[ci]] || 140;
         const total = RW + XL.vis.reduce((s, ci) => s + w(ci), 0);
         const busca = `<div class="xl-find" ${XL.busca.aberta ? '' : 'hidden'}>${ic('search', 14)}<input type="text" id="xlq" placeholder="Pesquisar nos dados…" value="${esc(XL.busca.q)}" autocomplete="off">
     <span class="xl-hits" id="xlhits"></span><button class="ibtn" data-act="xlprev" title="Anterior (Shift+Enter)">▲</button><button class="ibtn" data-act="xlnext" title="Próximo (Enter)">▼</button><button class="ibtn" data-act="xlclose">${ic('x', 15)}</button></div>`;
-        XL.topo = kind === 'previa' && S.lay.cabLinhas.length > 0;
-        const letras = XL.vis.map(ci => `<th class="xl-ch" data-ci="${ci}">${colLetra(ci)}<i class="xl-rs" data-ci="${ci}"></i></th>`).join('');
+        /* A linha 1 é uma linha comum (os nomes lidos da origem). Só vira cabeçalho, no lugar de A, B, C…, quando o usuário pede. */
+        const cabUsada = kind === 'previa' && (S.lay.cab1 || S.lay.cabLinhas.length > 0);
+        XL.topo = cabUsada; XL.base = cabUsada ? 2 + S.lay.cabLinhas.length : 1;
+        const sortBtn = ci => { const s = XL.sort[kind]; return `<button class="xl-so ${s && s.ci === ci ? 'on' : ''}" data-act="xlsort" data-ci="${ci}" title="Classificar">${s && s.ci === ci ? (s.dir === 'asc' ? '▲' : '▼') : ic('sort', 12)}</button>`; };
+        const letras = XL.vis.map(ci => `<th class="xl-ch" data-ci="${ci}" data-let="${colLetra(ci)}"><span class="xl-ct">${colLetra(ci)}</span>${sortBtn(ci)}<i class="xl-rs" data-ci="${ci}"></i></th>`).join('');
         const nomes = XL.vis.map(ci => {
             const s = XL.sort[kind], num = opt.numFrom != null && ci >= opt.numFrom;
             return `<th class="${XL.topo ? 'xl-ch ' : ''}xl-hd ${num ? 'num' : ''}" data-ci="${ci}" title="${esc(cols[ci])}"><span class="xl-ct">${esc(cols[ci])}</span>
       <button class="xl-so ${s && s.ci === ci ? 'on' : ''}" data-act="xlsort" data-ci="${ci}" title="Classificar">${s && s.ci === ci ? (s.dir === 'asc' ? '▲' : '▼') : ic('sort', 12)}</button>${XL.topo ? `<i class="xl-rs" data-ci="${ci}"></i>` : ''}</th>`;
         }).join('');
-        const corpo = XL.ord.map((ri, r) => `<tr><th class="xl-rn" data-r="${r}">${r + (XL.topo ? 1 : 2)}</th>${XL.vis.map((ci, c) => {
+        const corpo = XL.ord.map((ri, r) => `<tr class="${ri < 0 ? 'xl-r1' : ''}"><th class="xl-rn" data-r="${r}">${r + XL.base}</th>${XL.vis.map((ci, c) => {
             const v = rows[ri][ci], ch = opt.chg && opt.chg(ri, ci), ed = opt.edt && opt.edt(ri, ci), num = opt.numFrom != null ? ci >= opt.numFrom : v != null && xlNum(v) != null;
             return `<td data-r="${r}" data-c="${c}" class="${ch ? 'chg' : ''} ${ed ? 'edt' : ''} ${v == null ? 'nul' : ''} ${num ? 'num' : ''}" ${ed ? `title="${esc('Editada manualmente · ' + opt.tip(ri, ci))}"` : ch && opt.tip ? `title="${esc(opt.tip(ri, ci))}"` : ''}>${v == null ? 'nulo' : esc(opt.fmt ? opt.fmt(v, ci) : v)}</td>`;
         }).join('')}</tr>`).join('');
         return `<div class="xl-wrap" data-xl="${kind}">${busca}<div class="xl-scroll" tabindex="0">
-    <table class="xl ${XL.fmt.zebra ? 'zebra' : ''} ${XL.fmt.grade ? '' : 'nogrid'} ${XL.fmt.compacto ? 'compact' : ''} ${XL.fmt.quebra ? 'wrap' : ''}" style="width:${total}px">
+    <table class="xl ${kind !== 'previa' || S.lay.frzLin ? 'frz-lin' : ''} ${XL.fmt.zebra ? 'zebra' : ''} ${XL.fmt.grade ? '' : 'nogrid'} ${XL.fmt.compacto ? 'compact' : ''} ${XL.fmt.quebra ? 'wrap' : ''}" style="width:${total}px">
       <colgroup><col style="width:${RW}px">${XL.vis.map(ci => `<col data-ci="${ci}" style="width:${w(ci)}px">`).join('')}</colgroup>
-      <thead>${XL.topo ? `<tr class="xl-h topo"><th class="xl-corner" data-act="xlall" title="Selecionar tudo"></th>${nomes}</tr>` : `<tr class="xl-l"><th class="xl-corner" data-act="xlall" title="Selecionar tudo"></th>${letras}</tr>
-        <tr class="xl-h"><th class="xl-rn1">1</th>${nomes}</tr>`}</thead><tbody>${corpo}</tbody></table></div></div>`;
+      <thead>${XL.topo ? `<tr class="xl-h topo"><th class="xl-corner" data-act="xlall" title="Selecionar tudo"></th>${nomes}</tr>` : `<tr class="xl-l"><th class="xl-corner" data-act="xlall" title="Selecionar tudo"></th>${letras}</tr>`}</thead><tbody>${corpo}</tbody></table></div></div>`;
     }
 
     /* chamado depois de renderRight(): liga as células, restaura rolagem/seleção */
@@ -1414,7 +1419,7 @@
     function xlStatus() {
         const el = $('#xlstatus'); if (!el) return;
         if (!$('.xl-wrap')) { el.innerHTML = ''; return; }
-        const s = xlSelRange(), nr = XL.ord.length, ocultas = xlOcultas(XL.kind).length;
+        const s = xlSelRange(), nr = XL.ord.length - (XL.ord[0] < 0 ? 1 : 0), ocultas = xlOcultas(XL.kind).length;
         let t = `<span>${nr.toLocaleString('pt-BR')} linha(s) · ${XL.vis.length} coluna(s)${ocultas ? ` · ${ocultas} oculta(s)` : ''}</span>`;
         if (s) {
             const nl = s.r2 - s.r1 + 1, nc = s.c2 - s.c1 + 1;
@@ -1544,6 +1549,7 @@
     }
     function xlGravarCelula(r, c, valor) {
         const ri = XL.ord[r], ci = XL.vis[c], atual = XL.rows[ri][ci];
+        if (ri < 0) return false;                      // linha 1 (nomes lidos): só leitura
         if ((atual ?? null) === (valor ?? null)) { xlRepintar(r, c); return false; }
         const linha = S.preview.indices?.[ri] ?? ri, coluna = XL.cols[ci], lista = S.atual.edicoes ||= [];
         const k = lista.find(e => e.linha === linha && e.coluna === coluna);
@@ -1554,6 +1560,7 @@
     }
     function xlEditarAbrir(r, c, inicial) {
         if (!xlPodeEditar(true)) return;
+        if (XL.ord[r] < 0) return toast('A linha 1 mostra os nomes lidos da origem e não pode ser editada.', 'err');
         xlEditarFechar(true);
         const td = XL.cells[r]?.[c]; if (!td) return;
         const atual = XL.rows[XL.ord[r]][XL.vis[c]], inp = document.createElement('input');
@@ -1579,6 +1586,7 @@
     }
     function xlFormulaConfirmar() {
         const fx = $('#fxval'), s = XL.f; if (!fx || !s || !xlPodeEditar(true)) return;
+        if (XL.ord[s.r] < 0) return;
         const t = fx.textContent.replace(/[\r\n]+/g, ' ');
         if (xlGravarCelula(s.r, s.c, t === '' ? null : t)) renderFormula();
     }
@@ -1732,7 +1740,7 @@
 
     const OPS = Operacoes({ S, A, XL, $, esc, ic, IC, xlNum, call, toast, dirty, conn, preview, confirmar, openModal, closeModal, renderLeft, renderRight, renderRibbon, renderFoot, rbB, rbG, rbC, novoLayout: () => COL.vazio(), salvarLayout: () => COL.salvar(), linhasFora: () => COL.fora(), nomeCol: c => COL.nome(c) });
 
-    const COL = Colunas({ S, A, XL, $, esc, ic, IC, toast, confirmar, openModal, closeModal, renderRight, renderRibbon, rbB, rbG, xlNum, call, conn, dirty, preview, reaplicar: () => OPS.reaplicar(), renderLeft, xlSelRange, xlColsSel, xlAutoLargura, xlLargura, RW });
+    const COL = Colunas({ S, A, XL, $, esc, ic, IC, toast, confirmar, openModal, closeModal, renderRight, renderRibbon, rbB, rbG, rbC, rbM, rbI, rbH, xlNum, call, conn, dirty, preview, reaplicar: () => OPS.reaplicar(), renderLeft, xlSelRange, xlColsSel, xlAutoLargura, xlLargura, RW });
     S.lay = COL.vazio();
 
     const CQ = EditorConsulta({ S, A, $, esc, ic, call, toast, dirty, conn, descCon, sig, go, executar });

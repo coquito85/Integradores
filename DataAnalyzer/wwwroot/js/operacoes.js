@@ -249,8 +249,7 @@ window.Operacoes = function (ctx) {
     /* ------------------------------------------------------------------ faixa de opções e ações */
     const ribbon = () => {
         const dis = !!S.busy || !S.atual.origem.conexaoId, b = (act, ico, lbl, tip, o = {}) => rbB(act, ico, lbl, { big: 1, dis, tip, ...o });
-        return rbG('Filtrar', b('opfiltro', 'filter', 'Filtro avançado', 'Várias condições com E / OU', { on: !!S.filtro }), b('oprest', 'history', 'Restaurar dados', 'Volta aos dados originais da origem'))
-            + rbG('Resumir', b('opdup', 'copy', 'Contar duplicados', 'Valores repetidos e quantas vezes aparecem'), b('opdin', 'table', 'Tabela dinâmica…', 'Abre o cubo dinâmico'))
+        return rbG('Explorar', b('opfiltro', 'filter', 'Filtro avançado', 'Várias condições com E / OU', { on: !!S.filtro }), b('opdup', 'copy', 'Contar duplicados', 'Valores repetidos e quantas vezes aparecem'), b('opdin', 'table', 'Tabela dinâmica…', 'Abre o cubo dinâmico'))
             + rbG('Inteligência', b('openc', 'wand', 'Corrigir Encoding (UTF-8)', 'Corrige acentos quebrados, como Ã£ → ã'), b('opanalise', 'search', 'Análise Inteligente', 'Perfil das colunas e sugestões de correção'));
     };
 
