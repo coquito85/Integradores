@@ -423,5 +423,5 @@ window.EditorConsulta = function (ctx) {
     });
     window.addEventListener('resize', () => { if (S.page === 'consulta') linhas(); });
 
-    return { abrir, definida };
+    return { abrir, definida, passo: v => { V.passo = v; } };
 };

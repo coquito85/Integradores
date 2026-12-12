@@ -43,7 +43,7 @@
     const MODOS = { append: 'Adicionar registros', replace: 'Substituir tudo (limpa o destino)', upsert: 'Atualizar/Inserir (chave)' };
 
     const S = {
-        cheio: false, license: null, perfil: {}, page: 'gerenciador', tab: 'previa', rb: 'inicio', rbMin: false, sec: {}, pane: (() => { try { return localStorage.getItem('da.pane') !== '0'; } catch (e) { return true; } })(), modo: 'corrigido', processos: [], conexoes: [], historico: [], atual: null, dirty: false,
+        cheio: false, license: null, perfil: {}, page: 'gerenciador', tab: 'previa', rb: 'inicio', rbMin: false, sec: {}, pane: (() => { try { return localStorage.getItem('da.painel') === '1'; } catch (e) { return false; } })(), modo: 'corrigido', processos: [], conexoes: [], historico: [], atual: null, dirty: false,
         preview: null, ran: false, log: [], busy: '', pct: 0, colunas: [], info: {}, testes: {}
     };
     const novoProc = () => ({
@@ -173,16 +173,26 @@
     const rbExec = () => S.busy === 'exec' ? rbB('cancelar', 'stop', 'Cancelar', { big: 1 }) : rbB('executar', 'play', 'Executar processo', { big: 1, pri: 1, dis: !!S.busy, tip: 'Salva e roda o processo completo' });
     const SEL = 'data-needsel';
 
+    const rbIn = (lbl, caminho, valor, o = {}) => `<label class="rb-in"><span>${lbl}</span><input ${bind(caminho)} ${o.num ? 'type="number" min="1" data-num="1"' : ''} ${o.list ? 'list="cols"' : ''} value="${esc(valor ?? '')}" placeholder="${esc(o.ph || '')}" spellcheck="false" autocomplete="off"></label>`;
+    const regrasLista = p => p.correcoes.map((r, i) => `<div class="rule ${r.ativa === false ? 'off' : ''}"><span class="n">${i + 1}</span>
+    <div class="t"><b>${esc(REGRAS[r.regra]?.n || r.regra)}</b><small>${r.regra === 'dedupe' ? 'Chave: ' : 'Coluna: '}${esc(r.coluna || '(todas)')}${r.params && Object.values(r.params).some(Boolean) ? ' · ' + esc(Object.values(r.params).join(' → ')) : ''}</small></div>
+    <label class="switch" title="Ativar/desativar"><input type="checkbox" ${r.ativa !== false ? 'checked' : ''} data-act="togr" data-i="${i}"><i></i></label>
+    <button class="ibtn" data-act="delr" data-i="${i}" title="Remover">${ic('trash', 15)}</button></div>`).join('');
+    const rbRegras = p => `<div class="xl-dd rb-dd rb-regras"><button class="rb-b big" data-act="xlmenu">${ic('list', 22)}<span class="lb">Regras (${p.correcoes.length}) ${ic('caret', 10)}</span></button><div class="xl-menu rb-rules">${p.correcoes.length ? regrasLista(p) : '<div class="rb-vazio">Nenhuma correção ainda. Selecione colunas na grade e use os botões desta aba.</div>'}</div></div>`;
+    const manterRegras = fn => { const aberto = !!document.querySelector('.rb-regras.open'); fn(); if (aberto) document.querySelector('.rb-regras')?.classList.add('open'); };
+
     const RIB = {
         inicio() {
             const p = S.atual, oc = conn(p.origem.conexaoId), pv = S.preview, busy = !!S.busy;
             const abrir = S.processos.length ? S.processos.map(x => `<button class="xl-mi ${x.id === p.id ? 'cur' : ''}" data-act="abrirmenu" data-id="${x.id}">${ic('flow', 14)}${esc(x.nome)}</button>`).join('') : '<div class="xl-mi" style="opacity:.6">Nenhum processo salvo</div>';
             return rbG('Processo', rbB('novo', 'plus', 'Novo', { big: 1 }), rbB('salvar', 'save', 'Salvar', { big: 1, tip: 'Ctrl+S' }), rbM('folder', 'Abrir', abrir, { big: 1 }))
-                + rbG('Origem', rbB('pickcon', 'plug', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="origem"', sub: oc?.nome || 'Selecionar…' }))
+                + rbG('Origem', rbB('pickcon', 'plug', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="origem"', sub: oc?.nome || 'Selecionar…' }),
+                    oc?.tipo === 'db' ? rbC(CQ.definida(p) ? `<span class="rb-note">Consulta visual: ${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}</span>` : rbIn('Tabela, view ou SELECT', 'origem.objeto', p.origem.objeto, { ph: 'Ex.: CLIENTES' }), rbB('qeditor', 'db', 'Editor de consulta', { tip: 'Escolha tabelas, campos, joins, filtros e agrupamentos' })) : oc ? rbC(`<span class="rb-note">${esc(oc.arquivo || '')}</span>`) : '')
                 + rbG('Dados', rbB('preview', 'refresh', 'Atualizar dados', { big: 1, dis: busy, tip: 'F5' }),
                     rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv })))
                 + rbG('Executar', rbExec())
-                + rbG('Editar', rbC(rbB('xlcopy', 'copy', 'Copiar', { a: 'data-needcopy', dis: 1, tip: 'Ctrl+C' }), rbB('xlfind', 'search', 'Pesquisar', { a: 'data-needgrid', dis: 1, tip: 'Ctrl+F' })));
+                + rbG('Editar', rbC(rbB('xlcopy', 'copy', 'Copiar', { a: 'data-needcopy', dis: 1, tip: 'Ctrl+C' }), rbB('xlfind', 'search', 'Pesquisar', { a: 'data-needgrid', dis: 1, tip: 'Ctrl+F' }))
+                    + rbB('xldesf', 'refresh', 'Descartar edições', { big: 1, dis: !(p.edicoes || []).length, tip: 'Volta as células editadas à mão para o valor lido/corrigido' }));
         },
         correcoes() {
             const p = S.atual, tot = p.correcoes.length, ativ = p.correcoes.filter(r => r.ativa !== false).length;
@@ -190,15 +200,17 @@
             return rbG('Texto', rbC(op('trim', '‹A›', 'Remover espaços'), op('upper', 'AB', 'MAIÚSCULAS')), rbC(op('lower', 'ab', 'minúsculas'), op('title', 'Ab', 'Nome Próprio')))
                 + rbG('Números e datas', rbC(op('digits', '123', 'Somente dígitos'), op('numberbr', '1,5', 'Número pt-BR → decimal'), op('date', '31/12', 'Data → yyyy-MM-dd')))
                 + rbG('Limpeza', rbB('xlrm', 'trash', 'Remover duplicados', { big: 1, a: `data-t="dup" ${SEL}`, dis: 1 }), rbB('xlmais', 'wand', 'Mais correções…', { big: 1, a: SEL, dis: 1 }))
-                + rbG('Regras do processo', rbC(`<span class="rb-note">${ativ} ativa(s) de ${tot}</span>`, rbB('secgo', 'list', 'Ver regras', { a: 'data-k="correcoes"' }), rbB('limparr', 'trash', 'Limpar todas', { dis: !tot })));
+                + rbG('Regras do processo', rbRegras(p), rbB('addr', 'plus', 'Adicionar correção', { big: 1 }), rbC(`<span class="rb-note">${ativ} ativa(s) de ${tot}</span>`, rbB('limparr', 'trash', 'Limpar todas', { dis: !tot })));
         },
         cubo() { return CB.ribbon(); },
         destino() {
             const d = S.atual.destino, dc = conn(d.conexaoId);
             const it = (k, v, l, cur) => `<button class="xl-mi ${cur === v ? 'cur' : ''}" data-act="setd" data-k="${k}" data-v="${v}"><span class="ck">${cur === v ? ic('check', 13) : ''}</span>${l}</button>`;
-            return rbG('Destino', rbB('pickcon', 'db', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="destino"', sub: dc?.nome || 'Selecionar…' }))
+            const od = objDestino(dc);
+            return rbG('Destino', rbB('pickcon', 'db', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="destino"', sub: dc?.nome || 'Selecionar…' }), od ? rbC(rbIn(od.lbl, 'destino.objeto', d.objeto, { ph: od.ph })) : dc ? rbC(`<span class="rb-note">${esc(dc.arquivo || '(arquivo não definido)')}</span>`) : '')
                 + rbG('Gravar', rbM('wand', CONT_NOME[d.conteudo] || 'Dados', Object.entries(CONT_NOME).map(([k, v]) => it('conteudo', k, v, d.conteudo)).join(''), { big: 1 }))
-                + rbG('Modo de gravação', rbM('refresh', MODO_CURTO[d.modo] || d.modo, Object.entries(MODOS).map(([k, v]) => it('modo', k, v, d.modo)).join(''), { big: 1 }))
+                + rbG('Modo de gravação', rbM('refresh', MODO_CURTO[d.modo] || d.modo, Object.entries(MODOS).map(([k, v]) => it('modo', k, v, d.modo)).join(''), { big: 1 }), rbC(rbIn('Lote', 'destino.lote', d.lote, { num: 1 }), d.modo === 'upsert' ? rbIn('Chave (separe por vírgula)', 'destino.chave', d.chave || '', { list: 1, ph: 'Ex.: CODIGO' }) : ''))
+                + rbG('Campos', rbB('mapear', 'flow', 'Mapear campos', { big: 1, tip: 'Liga cada campo da origem ao campo da tabela de destino' }))
                 + rbG('Executar', rbExec());
         },
         exibir() {
@@ -273,7 +285,7 @@
                 oc ? ['preview', 'refresh', 'Atualizar dados'] : ['pickcon', 'plug', 'Escolher origem', 'data-alvo="origem"']);
             else {
                 const dados = S.modo === 'original' ? pv.original : pv.corrigido;
-                body = xlHtml('previa', pv.colunas, dados, { chg: (r, c) => S.modo === 'corrigido' && dados[r][c] !== pv.original[r][c], tip: (r, c) => 'Original: ' + (pv.original[r][c] ?? '(nulo)') });
+                body = xlHtml('previa', pv.colunas, dados, { chg: (r, c) => S.modo === 'corrigido' && dados[r][c] !== pv.original[r][c], tip: (r, c) => 'Original: ' + (pv.original[r][c] ?? '(nulo)'), editavel: S.modo === 'corrigido', edt: (r, c) => XL.edSet.has(xlChaveEd(r, c)) });
             }
         } else if (S.tab === 'cubo') {
             body = CB.html();
@@ -304,11 +316,12 @@
     function renderFormula() {
         const nb = $('#nbox'), fx = $('#fxval'), fo = $('#fxorig'); if (!nb) return;
         const s = $('.xl-wrap') ? xlSelRange() : null;
-        if (!s) { nb.textContent = ''; fx.textContent = ''; fx.title = ''; fo.innerHTML = ''; return; }
+        if (!s) { nb.textContent = ''; fx.textContent = ''; fx.title = ''; fx.contentEditable = 'false'; fo.innerHTML = ''; return; }
         const ref = (r, c) => colLetra(XL.vis[c]) + (r + 2);
         nb.textContent = s.r1 === s.r2 && s.c1 === s.c2 ? ref(s.r1, s.c1) : `${ref(s.r1, s.c1)}:${ref(s.r2, s.c2)}`;
         const ri = XL.ord[XL.f.r], ci = XL.vis[XL.f.c], v = XL.rows[ri]?.[ci];
         fx.textContent = v == null ? '' : xlTxt(ri, ci); fx.title = XL.cols[ci] || '';
+        fx.contentEditable = XL.editavel && !S.busy ? 'plaintext-only' : 'false';
         fo.innerHTML = XL.opt.chg?.(ri, ci) ? `<span class="chip warn">${esc(XL.opt.tip(ri, ci))}</span>` : `<span class="chip">${esc(XL.cols[ci] || '')}</span>`;
     }
 
@@ -458,8 +471,10 @@
         delp: async b => { if (!await confirmar('Excluir este processo?', 'Excluir')) return; await call('processos.delete', { id: b.dataset.id }); S.processos = await call('processos.list'); for (let k = S.abas.length - 1; k >= 0; k--) if (abaProc(k).id === b.dataset.id) await abaFechar(k, true); go('processos'); },
         cheioOn: () => setCheio(true), cheioOff: () => setCheio(false),
         addr: () => modalRegra(),
-        delr: b => { S.atual.correcoes.splice(+b.dataset.i, 1); dirty(); renderLeft(); renderRight(); },
-        togr: b => { const r = S.atual.correcoes[+b.dataset.i]; r.ativa = b.checked; dirty(); renderLeft(); renderRight(); },
+        qeditor: () => { CQ.passo('consulta'); go('consulta'); },
+        mapear: () => { CQ.passo('mapa'); go('consulta'); },
+        delr: b => { manterRegras(() => { S.atual.correcoes.splice(+b.dataset.i, 1); dirty(); }); renderLeft(); renderRight(); },
+        togr: b => { const r = S.atual.correcoes[+b.dataset.i]; r.ativa = b.checked; manterRegras(dirty); renderLeft(); renderRight(); },
         pickcon: b => modalPick(b.dataset.alvo),
         pickall: b => modalPick(b.dataset.alvo, true),
         fixcon: async b => {
@@ -512,8 +527,8 @@
         rbtab: b => { S.rb = b.dataset.t; S.rbMin = false; renderRibbon(); },
         rbmin: () => { S.rbMin = !S.rbMin; renderRibbon(); },
         sec: b => { S.sec[b.dataset.k] = S.sec[b.dataset.k] === false; renderLeft(); },
-        secgo: b => { S.sec[b.dataset.k] = true; if (!S.pane) A.panetog(); renderLeft(); },
-        panetog: () => { S.pane = !S.pane; try { localStorage.setItem('da.pane', S.pane ? '1' : '0'); } catch (e) { } $('#xlapp')?.classList.toggle('nopane', !S.pane); renderRibbon(); },
+        secgo: b => { S.sec[b.dataset.k] = true; S.rb = { origem: 'inicio' }[b.dataset.k] || b.dataset.k; S.rbMin = false; renderRibbon(); renderLeft(); },
+        panetog: () => { S.pane = !S.pane; try { localStorage.setItem('da.painel', S.pane ? '1' : '0'); } catch (e) { } $('#xlapp')?.classList.toggle('nopane', !S.pane); renderRibbon(); },
         cheiotog: () => setCheio(!S.cheio),
         cubotog: () => { const c = S.atual.cubo; c.ativo = !c.ativo; dirty(); renderLeft(); renderRight(); },
         cubover: () => { S.tab = 'cubo'; XL.a = XL.f = null; renderRight(false); },
@@ -529,6 +544,7 @@
         if (el.dataset.act === 'togr') return A.togr(el);
         if (el.dataset.change === 'abrirproc') { if (!el.value) return; if (S.dirty && !await confirmar('Descartar as alterações não salvas?', 'Descartar')) return renderLeft(); return A.abrir({ dataset: { id: el.value } }); }
         if (el.dataset.m && M) { M.ed[el.dataset.m] = el.type === 'checkbox' ? el.checked : el.value; if (el.dataset.rr || el.dataset.m === 'winauth') renderModal(); return; }
+        if (el.dataset.bind && el.tagName === 'INPUT' && el.type !== 'checkbox' && el.closest('#rb')) { renderRibbon(); renderLeft(); return; }
         if (el.dataset.bind && (el.tagName === 'SELECT' || el.type === 'checkbox')) {
             setP(S.atual, el.dataset.bind, el.type === 'checkbox' ? el.checked : el.value); dirty(); if (el.dataset.rr) { renderLeft(); } renderRight();
         }
@@ -538,7 +554,10 @@
         if (el.dataset.mp && M) return void (M.ed.params[el.dataset.mp] = el.value);
         if (el.dataset.m && M && el.tagName !== 'SELECT' && el.type !== 'checkbox') return void (M.ed[el.dataset.m] = el.value);
         if (el.dataset.csv) { setP(S.atual, el.dataset.csv, el.value.split(',').map(s => s.trim()).filter(Boolean)); dirty(); return renderRight(); }
-        if (el.dataset.bind && el.tagName !== 'SELECT' && el.type !== 'checkbox') { setP(S.atual, el.dataset.bind, el.dataset.num ? Number(el.value) : el.value); dirty(); }
+        if (el.dataset.bind && el.tagName !== 'SELECT' && el.type !== 'checkbox') {
+            setP(S.atual, el.dataset.bind, el.dataset.num ? Number(el.value) : el.value);
+            if (el.closest('#rb')) { S.dirty = true; renderFoot(); renderLeft(); } else dirty();
+        }
     });
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
@@ -1321,7 +1340,8 @@
     }
 
     function xlHtml(kind, cols, rows, opt = {}) {
-        XL.kind = kind; XL.cols = cols; XL.rows = rows; XL.opt = opt; XL.ro = !!opt.somenteLeitura;
+        XL.kind = kind; XL.cols = cols; XL.rows = rows; XL.opt = opt; XL.ro = !!opt.somenteLeitura; XL.editavel = !!opt.editavel;
+        XL.edSet = new Set(kind === 'previa' ? (S.atual.edicoes || []).map(e => e.linha + '|' + e.coluna) : []);
         XL.vis = cols.map((_, i) => i).filter(i => !XL.hidden[kind].includes(cols[i]));
         if (XL.sort[kind] && !XL.vis.includes(XL.sort[kind].ci)) XL.sort[kind] = null;
         xlOrdenar();
@@ -1336,8 +1356,8 @@
       <button class="xl-so ${s && s.ci === ci ? 'on' : ''}" data-act="xlsort" data-ci="${ci}" title="Classificar">${s && s.ci === ci ? (s.dir === 'asc' ? '▲' : '▼') : ic('sort', 12)}</button></th>`;
         }).join('');
         const corpo = XL.ord.map((ri, r) => `<tr><th class="xl-rn" data-r="${r}">${r + 2}</th>${XL.vis.map((ci, c) => {
-            const v = rows[ri][ci], ch = opt.chg && opt.chg(ri, ci), num = opt.numFrom != null ? ci >= opt.numFrom : v != null && xlNum(v) != null;
-            return `<td data-r="${r}" data-c="${c}" class="${ch ? 'chg' : ''} ${v == null ? 'nul' : ''} ${num ? 'num' : ''}" ${ch && opt.tip ? `title="${esc(opt.tip(ri, ci))}"` : ''}>${v == null ? 'nulo' : esc(opt.fmt ? opt.fmt(v, ci) : v)}</td>`;
+            const v = rows[ri][ci], ch = opt.chg && opt.chg(ri, ci), ed = opt.edt && opt.edt(ri, ci), num = opt.numFrom != null ? ci >= opt.numFrom : v != null && xlNum(v) != null;
+            return `<td data-r="${r}" data-c="${c}" class="${ch ? 'chg' : ''} ${ed ? 'edt' : ''} ${v == null ? 'nul' : ''} ${num ? 'num' : ''}" ${ed ? `title="${esc('Editada manualmente · ' + opt.tip(ri, ci))}"` : ch && opt.tip ? `title="${esc(opt.tip(ri, ci))}"` : ''}>${v == null ? 'nulo' : esc(opt.fmt ? opt.fmt(v, ci) : v)}</td>`;
         }).join('')}</tr>`).join('');
         return `<div class="xl-wrap" data-xl="${kind}">${busca}<div class="xl-scroll" tabindex="0">
     <table class="xl ${XL.fmt.zebra ? 'zebra' : ''} ${XL.fmt.grade ? '' : 'nogrid'} ${XL.fmt.compacto ? 'compact' : ''} ${XL.fmt.quebra ? 'wrap' : ''}" style="width:${total}px">
@@ -1495,9 +1515,85 @@
         },
     });
 
+    /* ---- edição de células (Prévia, modo Corrigido): vira "edicoes" do processo e vale também na execução */
+    const xlChaveEd = (ri, ci) => ((S.preview?.indices?.[ri] ?? ri) + '|' + XL.cols[ci]);
+    function xlPodeEditar(avisar) {
+        if (XL.kind !== 'previa' || !$('.xl-wrap') || !S.preview) return false;
+        if (!XL.editavel) { if (avisar) toast('Para editar, troque a visualização para “Corrigido”.', 'err'); return false; }
+        return !S.busy;
+    }
+    function xlRepintar(r, c) {
+        const td = XL.cells[r]?.[c]; if (!td) return;
+        const ri = XL.ord[r], ci = XL.vis[c], v = XL.rows[ri][ci], ed = XL.edSet.has(xlChaveEd(ri, ci)), ch = XL.opt.chg?.(ri, ci);
+        td.textContent = v == null ? 'nulo' : String(XL.opt.fmt ? XL.opt.fmt(v, ci) : v);
+        td.classList.remove('editing'); td.classList.toggle('nul', v == null); td.classList.toggle('edt', ed); td.classList.toggle('chg', !!ch);
+        td.classList.toggle('num', v != null && xlNum(v) != null);
+        if (ed) td.title = 'Editada manualmente · ' + XL.opt.tip(ri, ci); else if (ch) td.title = XL.opt.tip(ri, ci); else td.removeAttribute('title');
+    }
+    function xlGravarCelula(r, c, valor) {
+        const ri = XL.ord[r], ci = XL.vis[c], atual = XL.rows[ri][ci];
+        if ((atual ?? null) === (valor ?? null)) { xlRepintar(r, c); return false; }
+        const linha = S.preview.indices?.[ri] ?? ri, coluna = XL.cols[ci], lista = S.atual.edicoes ||= [];
+        const k = lista.find(e => e.linha === linha && e.coluna === coluna);
+        if (k) k.valor = valor; else lista.push({ linha, coluna, valor });
+        XL.rows[ri][ci] = valor; XL.edSet.add(linha + '|' + coluna);
+        xlRepintar(r, c); dirty();
+        return true;
+    }
+    function xlEditarAbrir(r, c, inicial) {
+        if (!xlPodeEditar(true)) return;
+        xlEditarFechar(true);
+        const td = XL.cells[r]?.[c]; if (!td) return;
+        const atual = XL.rows[XL.ord[r]][XL.vis[c]], inp = document.createElement('input');
+        inp.className = 'xl-edit'; inp.spellcheck = false; inp.autocomplete = 'off'; inp.value = inicial ?? atual ?? '';
+        td.classList.add('editing'); td.textContent = ''; td.append(inp);
+        XL.ed = { r, c, inp };
+        inp.focus();
+        if (inicial == null) inp.select(); else inp.setSelectionRange(inp.value.length, inp.value.length);
+        inp.addEventListener('keydown', ev => {
+            ev.stopPropagation();
+            if (ev.key === 'Enter') { ev.preventDefault(); xlEditarFechar(true, { r: ev.shiftKey ? -1 : 1, c: 0 }); }
+            else if (ev.key === 'Tab') { ev.preventDefault(); xlEditarFechar(true, { r: 0, c: ev.shiftKey ? -1 : 1 }); }
+            else if (ev.key === 'Escape') { ev.preventDefault(); xlEditarFechar(false); }
+        });
+        inp.addEventListener('blur', () => { if (XL.ed?.inp === inp) xlEditarFechar(true); });
+    }
+    function xlEditarFechar(salvar, mover) {
+        const e = XL.ed; if (!e) return; XL.ed = null;
+        if (salvar) xlGravarCelula(e.r, e.c, e.inp.value === '' ? null : e.inp.value); else xlRepintar(e.r, e.c);
+        if (!mover) return;
+        const r = Math.max(0, Math.min(XL.ord.length - 1, e.r + mover.r)), c = Math.max(0, Math.min(XL.vis.length - 1, e.c + mover.c));
+        xlSel({ r, c }, { r, c }); $('.xl-scroll')?.focus({ preventScroll: true });
+    }
+    function xlFormulaConfirmar() {
+        const fx = $('#fxval'), s = XL.f; if (!fx || !s || !xlPodeEditar(true)) return;
+        const t = fx.textContent.replace(/[\r\n]+/g, ' ');
+        if (xlGravarCelula(s.r, s.c, t === '' ? null : t)) renderFormula();
+    }
+    function xlLimparSelecao() {
+        const s = xlSelRange(); if (!s || !xlPodeEditar(true)) return;
+        let n = 0; for (let r = s.r1; r <= s.r2; r++) for (let c = s.c1; c <= s.c2; c++) if (xlGravarCelula(r, c, null)) n++;
+        renderFormula(); if (n) toast(`${n} célula(s) esvaziada(s).`, 'ok');
+    }
+    document.addEventListener('keydown', e => {
+        if (e.target.id !== 'fxval' || !XL.f) return;
+        if (e.key === 'Enter') { e.preventDefault(); xlFormulaConfirmar(); $('.xl-scroll')?.focus({ preventScroll: true }); }
+        else if (e.key === 'Escape') { e.preventDefault(); renderFormula(); $('.xl-scroll')?.focus({ preventScroll: true }); }
+    });
+    Object.assign(A, {
+        xldesf: async () => {
+            const n = (S.atual.edicoes || []).length; if (!n) return;
+            if (!await confirmar(`Descartar as ${n} edição(ões) manual(is) deste processo?`, 'Descartar')) return;
+            S.atual.edicoes = []; dirty(); await preview();
+        },
+    });
+
     /* ---- mouse e teclado da grade */
     document.addEventListener('mousedown', e => {
         if (!e.target.closest('.xl-dd')) xlFechaMenus();
+        if (e.target.classList?.contains('xl-edit')) return;
+        if (XL.ed) xlEditarFechar(true);
+        if (document.activeElement?.id === 'fxval' && !e.target.closest('#fxval')) xlFormulaConfirmar();
         const rs = e.target.closest('.xl-rs');
         if (rs) { const ci = +rs.dataset.ci; XL.redim = { ci, x: e.clientX, w: XL.larg[XL.kind][XL.cols[ci]] || 140 }; e.preventDefault(); return; }
         const sc = e.target.closest('.xl-scroll'); if (!sc) return;
@@ -1519,11 +1615,15 @@
     });
     document.addEventListener('mousemove', e => { if (XL.redim) xlLargura(XL.redim.ci, Math.max(50, Math.round(XL.redim.w + e.clientX - XL.redim.x))); });
     document.addEventListener('mouseup', () => { XL.arrasto = false; XL.redim = null; });
-    document.addEventListener('dblclick', e => { const rs = e.target.closest('.xl-rs'); if (rs) xlLargura(+rs.dataset.ci, xlAutoLargura(+rs.dataset.ci)); });
+    document.addEventListener('dblclick', e => {
+        const rs = e.target.closest('.xl-rs'); if (rs) return xlLargura(+rs.dataset.ci, xlAutoLargura(+rs.dataset.ci));
+        const td = e.target.closest('td[data-r]');
+        if (td && !td.classList.contains('editing')) xlEditarAbrir(+td.dataset.r, +td.dataset.c);
+    });
     document.addEventListener('input', e => { if (e.target.id === 'xlq') { XL.busca.q = e.target.value; xlBuscar(false); if (XL.busca.hits.length) xlHit(true); } });
     document.addEventListener('keydown', e => {
         if (S.page !== 'gerenciador' || !$('.xl-wrap') || M) return;
-        const alvo = e.target, digitando = alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA';
+        const alvo = e.target, digitando = alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA' || alvo.isContentEditable;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && (S.tab === 'previa' || S.tab === 'cubo')) { e.preventDefault(); return xlAbrirBusca(); }
         if (alvo.id === 'xlq') {
             if (e.key === 'Enter') { e.preventDefault(); xlPasso(e.shiftKey ? -1 : 1); }
@@ -1535,6 +1635,11 @@
         if (!XL.a && !['a'].includes(e.key.toLowerCase())) { if (e.key.startsWith('Arrow') && XL.ord.length && XL.vis.length && alvo.closest?.('.xl-scroll')) { xlSel({ r: 0, c: 0 }, { r: 0, c: 0 }); e.preventDefault(); } return; }
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { if (alvo.closest?.('.xl-scroll')) { e.preventDefault(); A.xlall(); } return; }
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') { if (XL.a) { e.preventDefault(); xlCopiar(); } return; }
+        if (!e.ctrlKey && !e.metaKey && !e.altKey && alvo.closest?.('.xl-scroll')) {
+            if (e.key === 'F2' || e.key === 'Enter') { e.preventDefault(); return xlEditarAbrir(XL.f.r, XL.f.c); }
+            if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return xlLimparSelecao(); }
+            if (e.key.length === 1) { e.preventDefault(); return xlEditarAbrir(XL.f.r, XL.f.c, e.key); }
+        }
         const nr = XL.ord.length - 1, nc = XL.vis.length - 1; let { r, c } = XL.f, d = true;
         if (e.key === 'ArrowDown') r = Math.min(nr, r + 1); else if (e.key === 'ArrowUp') r = Math.max(0, r - 1);
         else if (e.key === 'ArrowRight') c = Math.min(nc, c + 1); else if (e.key === 'ArrowLeft') c = Math.max(0, c - 1);

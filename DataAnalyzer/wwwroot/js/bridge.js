@@ -82,13 +82,14 @@
         const alvos = r => !r.coluna || r.coluna === '*' ? COLS.map((_, i) => i)
             : r.coluna.split(',').map(s => s.trim()).filter(Boolean).map(n => { const i = COLS.findIndex(c => c.toLowerCase() === n.toLowerCase()); if (i < 0) avisos.push(`Coluna '${n}' não existe na origem.`); return i; }).filter(i => i >= 0);
         cor.forEach(l => regras.filter(r => r.regra !== 'dedupe').forEach(r => alvos(r).forEach(i => l[i] = regra(r.regra, l[i], r.params))));
-        let removidas = 0, O = orig, C = cor;
+        (p.edicoes || []).forEach(e => { const i = COLS.findIndex(c => c.toLowerCase() === String(e.coluna).toLowerCase()); if (i >= 0 && cor[e.linha]) cor[e.linha][i] = e.valor; });
+        let removidas = 0, O = orig, C = cor, IX = DADOS.map((_, k) => k);
         regras.filter(r => r.regra === 'dedupe').forEach(r => {
-            const ch = alvos(r), seen = new Set(), no = [], nc = [];
-            C.forEach((l, k) => { const key = ch.map(i => l[i]).join('\u001f'); if (seen.has(key)) removidas++; else { seen.add(key); nc.push(l); no.push(O[k]); } }); O = no; C = nc;
+            const ch = alvos(r), seen = new Set(), no = [], nc = [], ni = [];
+            C.forEach((l, k) => { const key = ch.map(i => l[i]).join('\u001f'); if (seen.has(key)) removidas++; else { seen.add(key); nc.push(l); no.push(O[k]); ni.push(IX[k]); } }); O = no; C = nc; IX = ni;
         });
         let alt = 0; C.forEach((l, k) => l.forEach((v, i) => { if (v !== O[k][i]) alt++; }));
-        const out = { colunas: COLS, original: O, corrigido: C, lidas: DADOS.length, removidas, alteracoes: alt, avisos };
+        const out = { colunas: COLS, original: O, corrigido: C, lidas: DADOS.length, removidas, alteracoes: alt, avisos, indices: IX };
         const cb = p.cubo;
         if (cb && cb.ativo && ((cb.dimensoes || []).length || (cb.medidas || []).length)) {
             const di = (cb.dimensoes || []).map(d => COLS.findIndex(c => c.toLowerCase() === d.toLowerCase())).filter(i => i >= 0);
@@ -161,7 +162,7 @@
         'dialog.arquivo': () => prompt('Caminho do arquivo (demonstração):', 'C:\\dados\\arquivo.csv'),
         'dialog.salvar': () => prompt('Caminho do arquivo de destino (demonstração):', 'C:\\saida\\resultado.csv'),
         'dialog.pasta': () => prompt('Pasta:', 'C:\\saida'),
-        'run.preview': async p => { await wait(400); const r = rodar(p.processo); r.original = r.original.slice(0, 200); r.corrigido = r.corrigido.slice(0, 200); return r; },   // como o C#: prévia limitada a 200 linhas
+        'run.preview': async p => { await wait(400); const r = rodar(p.processo); r.original = r.original.slice(0, 200); r.corrigido = r.corrigido.slice(0, 200); r.indices = r.indices.slice(0, 200); return r; },   // como o C#: prévia limitada a 200 linhas
         'cubo.dados': async p => { await wait(500); const r = rodar(p.processo), n = p.limite || 1e9; r.original = []; r.corrigido = r.corrigido.slice(0, n); return r; },                                                                                      // todas as linhas corrigidas
         'run.execute': async p => {
             const t0 = Date.now(), steps = [[5, 'Lendo a origem…'], [40, 'Aplicando correções…'], [70, 'Montando o cubo…'], [85, 'Gravando no destino (simulado)…'], [95, 'Destino gravado (simulação — modo demonstração).', 'ok']];

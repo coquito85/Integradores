@@ -9,6 +9,7 @@ public sealed class ResultadoPipeline
     public List<string> Colunas { get; init; } = new();
     public List<string?[]> Original { get; init; } = new();
     public List<string?[]> Corrigido { get; init; } = new();
+    public List<int> Indices { get; } = new();
     public int Lidas { get; set; }
     public int Removidas { get; set; }
     public int Alteracoes { get; set; }
@@ -28,7 +29,10 @@ public sealed class ResultadoPipeline
             ["colunas"] = Col(Colunas),
             ["original"] = Lin(Original),
             ["corrigido"] = Lin(Corrigido),
-            ["lidas"] = Lidas, ["removidas"] = Removidas, ["alteracoes"] = Alteracoes,
+            ["indices"] = new JsonArray(Indices.Take(maxLinhas).Select(i => (JsonNode)JsonValue.Create(i)!).ToArray()),
+            ["lidas"] = Lidas,
+            ["removidas"] = Removidas,
+            ["alteracoes"] = Alteracoes,
             ["avisos"] = Col(Avisos),
         };
         if (TemCubo) o["cubo"] = new JsonObject { ["colunas"] = Col(ColunasCubo), ["linhas"] = Lin(LinhasCubo) };
@@ -53,14 +57,26 @@ public static class Pipeline
                           p: r["params"] as JsonObject))
             .ToList();
 
-        foreach (var linha in t.Linhas)
+        var edicoes = (processo["edicoes"] as JsonArray)?.OfType<JsonObject>()
+            .Select(e => (Linha: int.TryParse(e["linha"]?.ToString(), out var l) ? l : -1, Coluna: e["coluna"]?.ToString() ?? "", Valor: e["valor"]?.ToString()))
+            .Where(e => e.Linha >= 0 && idx.ContainsKey(e.Coluna))
+            .GroupBy(e => e.Linha)
+            .ToDictionary(g => g.Key, g => g.Select(e => (Ci: idx[e.Coluna], e.Valor)).ToList())
+            ?? new Dictionary<int, List<(int Ci, string? Valor)>>();
+
+        for (int n = 0; n < t.Linhas.Count; n++)
         {
+            var linha = t.Linhas[n];
             var original = (string?[])linha.Clone();
             foreach (var (tipo, alvos, p) in plano)
                 foreach (var ci in alvos)
                     linha[ci] = Aplicar(tipo, linha[ci], p);
+            if (edicoes.TryGetValue(n, out var manuais))
+                foreach (var (ci, valor) in manuais)
+                    linha[ci] = valor;
             res.Original.Add(original);
             res.Corrigido.Add(linha);
+            res.Indices.Add(n);
         }
 
         foreach (var r in regras.Where(x => x["regra"]?.ToString() == "dedupe"))
@@ -69,14 +85,16 @@ public static class Pipeline
             var vistos = new HashSet<string>();
             var novoC = new List<string?[]>(res.Corrigido.Count);
             var novoO = new List<string?[]>(res.Corrigido.Count);
+            var novoI = new List<int>(res.Corrigido.Count);
             for (int i = 0; i < res.Corrigido.Count; i++)
             {
                 var k = string.Join("\u001f", chaves.Select(c => res.Corrigido[i][c] ?? "\u0000"));
                 if (!vistos.Add(k)) { res.Removidas++; continue; }
-                novoC.Add(res.Corrigido[i]); novoO.Add(res.Original[i]);
+                novoC.Add(res.Corrigido[i]); novoO.Add(res.Original[i]); novoI.Add(res.Indices[i]);
             }
             res.Corrigido.Clear(); res.Corrigido.AddRange(novoC);
             res.Original.Clear(); res.Original.AddRange(novoO);
+            res.Indices.Clear(); res.Indices.AddRange(novoI);
         }
 
         for (int i = 0; i < res.Corrigido.Count; i++)
@@ -106,10 +124,10 @@ public static class Pipeline
         string P(string k) => p?[k]?.ToString() ?? "";
         switch (tipo)
         {
-            case "trim":   return v?.Trim();
-            case "upper":  return v?.ToUpper(new CultureInfo("pt-BR"));
-            case "lower":  return v?.ToLower(new CultureInfo("pt-BR"));
-            case "title":  return v is null ? null : new CultureInfo("pt-BR").TextInfo.ToTitleCase(v.ToLower(new CultureInfo("pt-BR")));
+            case "trim": return v?.Trim();
+            case "upper": return v?.ToUpper(new CultureInfo("pt-BR"));
+            case "lower": return v?.ToLower(new CultureInfo("pt-BR"));
+            case "title": return v is null ? null : new CultureInfo("pt-BR").TextInfo.ToTitleCase(v.ToLower(new CultureInfo("pt-BR")));
             case "replace":
                 return v is null || P("de").Length == 0 ? v : v.Replace(P("de"), P("para"));
             case "regex":
@@ -172,7 +190,10 @@ public static class Pipeline
                                    .Where(n => n.HasValue).Select(n => n!.Value).ToList();
                 linha.Add(nums.Count == 0 ? null : (agg switch
                 {
-                    "media" => nums.Average(), "min" => nums.Min(), "max" => nums.Max(), _ => nums.Sum(),
+                    "media" => nums.Average(),
+                    "min" => nums.Min(),
+                    "max" => nums.Max(),
+                    _ => nums.Sum(),
                 }).ToString(CultureInfo.InvariantCulture));
             }
             res.LinhasCubo.Add(linha.ToArray());
