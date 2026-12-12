@@ -5,6 +5,7 @@
     const IC = {
         flow: '<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/>',
         layers: '<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>',
+        star: '<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
         plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>',
         history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
         play: '<polygon points="6 4 20 12 6 20 6 4"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
@@ -46,10 +47,14 @@
         preview: null, ran: false, log: [], busy: '', pct: 0, colunas: [], info: {}, testes: {}
     };
     const novoProc = () => ({
-        id: '', nome: 'Novo processo', origem: { conexaoId: '', objeto: '' }, correcoes: [],
-        cubo: { ativo: false, dimensoes: [], medidas: [], linhas: [], colunas: [], valores: [], filtros: [], opc: {} }, destino: { conexaoId: '', objeto: '', modo: 'append', chave: '', lote: 1000, conteudo: 'dados' }
+        id: '', nome: 'Novo processo', origem: { conexaoId: fixada()?.id || '', objeto: '' }, correcoes: [],
+        cubo: { ativo: false, dimensoes: [], medidas: [], linhas: [], colunas: [], valores: [], filtros: [], opc: {} }, destino: { conexaoId: fixada()?.id || '', objeto: '', modo: 'append', chave: '', lote: 1000, conteudo: 'dados' }
     });
     const conn = id => S.conexoes.find(c => c.id === id);
+    /* Conexão fixada (estrela): uma só. Vem primeiro nas listas e já entra como origem/destino de processo novo. */
+    const fixada = () => S.conexoes.find(c => c.fixada);
+    const ordenadas = () => [...S.conexoes].sort((a, b) => (b.fixada ? 1 : 0) - (a.fixada ? 1 : 0));
+    const icEstrela = (on, s = 18) => ic('star', s).replace('fill="none"', on ? 'fill="currentColor"' : 'fill="none"');
     const TIPO_NOME = { db: 'Banco de dados', xl: 'Excel', csv: 'CSV', txt: 'TXT', json: 'JSON', xml: 'XML' };
     /* o que o campo "objeto" do destino significa para cada tipo de conexão */
     const objDestino = c => !c ? null : c.tipo === 'db' ? { lbl: 'Tabela de destino', ph: 'Ex.: CLIENTES_TRATADOS', req: true }
@@ -356,10 +361,10 @@
     }
     function viewCon() {
         $('#view').innerHTML = head('Conexões', 'Fontes e destinos: bancos, CSV, TXT, JSON e XML. As senhas ficam criptografadas neste computador.', `<button class="btn pri" data-act="newcon">${ic('plus')} Nova conexão</button>`) +
-            `<div class="body">${S.conexoes.length ? `<div class="cards">${S.conexoes.map(c => {
+            `<div class="body">${S.conexoes.length ? `<div class="cards">${ordenadas().map(c => {
                 const t = S.testes[c.id];
-                return `<div class="card"><div class="conn" style="border:0;background:none;padding:0"><div class="badge">${sig(c)}</div><div class="t"><b>${esc(c.nome)}</b><small>${esc(descCon(c))}</small></div></div>
-      <div style="margin-top:10px"><span class="chip ${t ? (t.ok ? 'ok' : 'err') : ''}">${t ? esc(t.msg) : 'Não testada'}</span></div>
+                return `<div class="card ${c.fixada ? 'fixa' : ''}"><button class="ibtn estrela ${c.fixada ? 'on' : ''}" data-act="fixcon" data-id="${c.id}" title="${c.fixada ? 'Conexão fixada: clique para desafixar' : 'Fixar esta conexão (vem primeiro e já entra nos processos novos)'}" aria-pressed="${!!c.fixada}">${icEstrela(c.fixada)}</button><div class="conn" style="border:0;background:none;padding:0;padding-right:34px"><div class="badge">${sig(c)}</div><div class="t"><b>${esc(c.nome)}</b><small>${esc(descCon(c))}</small></div></div>
+      <div style="margin-top:10px"><span class="chip ${t ? (t.ok ? 'ok' : 'err') : ''}">${t ? esc(t.msg) : 'Não testada'}</span>${c.fixada ? ' <span class="chip fix">Fixada</span>' : ''}</div>
       <div class="actions"><button class="btn sm" data-act="testcon" data-id="${c.id}">${ic('refresh', 14)} Testar</button><button class="btn sm" data-act="editcon" data-id="${c.id}">${ic('edit', 14)} Editar</button><span style="flex:1"></span><button class="ibtn" data-act="delcon" data-id="${c.id}">${ic('trash', 16)}</button></div></div>`;
             }).join('')}</div>`
                 : empty('plug', 'Nenhuma conexão', 'Cadastre uma fonte de dados para começar.')}</div>`;
@@ -430,10 +435,12 @@
         };
         renderModal();
     }
-    function modalPick(alvo) {
+    function modalPick(alvo, todas = false) {
+        const fx = fixada(), so = fx && !todas;           // com uma conexão fixada, só ela aparece (até pedir "Mostrar todas")
+        const lista = so ? [fx] : ordenadas();
         openModal({
-            title: 'Escolher conexão', body: () => `<div class="pick">${S.conexoes.map(c => `<div class="conn" data-act="pick" data-alvo="${alvo}" data-id="${c.id}"><div class="badge">${sig(c)}</div><div class="t"><b>${esc(c.nome)}</b><small>${esc(descCon(c))}</small></div></div>`).join('') || '<p class="hint">Nenhuma conexão cadastrada.</p>'}</div>`,
-            footer: () => `<button class="btn" data-act="newcon">${ic('plus')} Nova conexão</button><span class="sp"></span><button class="btn" data-act="mclose">Fechar</button>`
+            title: 'Escolher conexão', body: () => `<div class="pick">${lista.map(c => `<div class="conn" data-act="pick" data-alvo="${alvo}" data-id="${c.id}"><div class="badge">${sig(c)}</div><div class="t"><b>${esc(c.nome)}</b><small>${esc(descCon(c))}</small></div>${c.fixada ? `<span class="fx" title="Conexão fixada">${icEstrela(true, 16)}</span>` : ''}</div>`).join('') || '<p class="hint">Nenhuma conexão cadastrada.</p>'}</div>`,
+            footer: () => `<button class="btn" data-act="newcon">${ic('plus')} Nova conexão</button>${so && S.conexoes.length > 1 ? `<button class="btn" data-act="pickall" data-alvo="${alvo}">Mostrar todas (${S.conexoes.length})</button>` : ''}<span class="sp"></span><button class="btn" data-act="mclose">Fechar</button>`
         });
     }
 
@@ -454,6 +461,24 @@
         delr: b => { S.atual.correcoes.splice(+b.dataset.i, 1); dirty(); renderLeft(); renderRight(); },
         togr: b => { const r = S.atual.correcoes[+b.dataset.i]; r.ativa = b.checked; dirty(); renderLeft(); renderRight(); },
         pickcon: b => modalPick(b.dataset.alvo),
+        pickall: b => modalPick(b.dataset.alvo, true),
+        fixcon: async b => {
+            const c = conn(b.dataset.id); if (!c) return;
+            const ligar = !c.fixada;
+            try {
+                // só uma fixada por vez: tira a estrela da anterior antes de marcar esta
+                for (const o of S.conexoes.filter(x => x.fixada && x.id !== c.id)) await call('conexoes.save', { ...o, fixada: false });
+                await call('conexoes.save', { ...c, fixada: ligar });
+            } catch { return; }
+            await recarregar();
+            if (ligar) {   // completa o que estiver vazio no processo aberto
+                const p = S.atual, id = c.id;
+                if (p && !p.origem.conexaoId) p.origem.conexaoId = id;
+                if (p && !p.destino.conexaoId) p.destino.conexaoId = id;
+            }
+            viewCon();
+            toast(ligar ? `"${c.nome}" fixada: ela vem primeiro e já entra nos processos novos.` : 'Conexão desafixada.');
+        },
         pick: b => { S.atual[b.dataset.alvo].conexaoId = b.dataset.id; closeModal(); dirty(); renderLeft(); renderRight(); if (S.page === 'consulta') CQ.abrir(); },
         newcon: () => modalCon(),
         editcon: b => modalCon(conn(b.dataset.id)),

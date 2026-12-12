@@ -39,17 +39,30 @@ window.EditorConsulta = function (ctx) {
 
     async function abrir() {
         preparar();
-        V.sql = ''; V.res = null; V.tabO = {}; V.tabD = {}; V.buscaD = ''; V.trocando = false;
+        V.sql = ''; V.res = null; V.tabO = {}; V.tabD = {}; V.buscaD = ''; V.trocando = false; V.erroD = ''; V.carregandoD = null;
         render();
         const p = P();
         try {
             await lista(V.tabO, p.origem.conexaoId);
             if (oc() && !banco() && !p.consulta.tabelas.length) await addTabela(0, false);
         } catch { }
+        // O destino só é consultado no passo 2 (Mapeamento): no passo 1 só a origem importa,
+        // e um destino indisponível (ex.: Access em app 64 bits) não pode gerar erro aqui.
+        if (V.passo === 'mapa') await carregarListaDestino();
+        if (S.page === 'consulta') render();
+    }
+
+    /** Lista as tabelas do destino sem toast: a falha aparece dentro do painel do destino. */
+    async function carregarListaDestino() {
+        const p = P(), id = p.destino.conexaoId;
+        if (!id || V.tabD[id] || V.carregandoD === id) return;
+        V.carregandoD = id; V.erroD = '';
+        render();
         try {
-            await lista(V.tabD, p.destino.conexaoId);
+            V.tabD[id] = await Bridge.call('conexoes.tabelas', { conexaoId: id });
             if (dc() && !p.destino.campos.length) await carregarDestino();
-        } catch { V.tabD[p.destino.conexaoId] = []; }
+        } catch (e) { V.tabD[id] = []; V.erroD = e.message || String(e); }
+        if (V.carregandoD === id) V.carregandoD = null;
         if (S.page === 'consulta') render();
     }
 
@@ -199,12 +212,12 @@ window.EditorConsulta = function (ctx) {
         const nome = c.tipo === 'db' ? 'tabela' : 'aba';
         if (d.objeto && !V.trocando) {
             const nova = !(todas || []).some(t => full(t) === d.objeto);
-            return `<div class="cq-sel">${ic('db', 16)}<div><small>${nova ? `Nova ${nome}` : `${nome} de destino`}</small><b>${esc(d.objeto)}</b></div><button class="btn sm" data-q="trocar">Trocar ${nome}</button></div>`;
+            return `<div class="cq-sel">${ic('db', 16)}<div><small>${nova ? `Nova ${nome}` : `${nome} de destino`}</small><b>${esc(d.objeto)}</b></div><button class="btn sm" data-q="trocar">Trocar ${nome}</button></div>${V.erroD ? `<p class="hint" style="color:#b91c1c">${esc(V.erroD)}</p>` : ''}`;
         }
         const itens = (todas || []).filter(t => full(t).toLowerCase().includes(V.buscaD.toLowerCase()))
             .map(t => `<button class="cq-item ${full(t) === d.objeto ? 'on' : ''}" data-q="escolher" data-v="${esc(full(t))}">${ic('db', 14)}<span>${esc(full(t))}</span></button>`).join('');
         return `<div class="cq-escolha">
-    <small>${todas ? `${todas.length} ${nome}(s) encontrada(s). Selecione a que vai receber os dados.` : 'Carregando…'}</small>
+    ${V.erroD ? `<p class="hint" style="color:#b91c1c">${esc(V.erroD)}</p>` : `<small>${todas ? `${todas.length} ${nome}(s) encontrada(s). Selecione a que vai receber os dados.` : 'Carregando…'}</small>`}
     <input data-q="buscaD" placeholder="Filtrar…" value="${esc(V.buscaD)}">
     <div class="cq-destinos">${itens || '<p class="hint">Nada encontrado.</p>'}</div>
     <div class="row"><input id="cq-nova" placeholder="ou digite o nome de uma nova ${nome}"><button class="btn fit" data-q="novatab">Criar</button></div></div>`;
@@ -289,7 +302,7 @@ window.EditorConsulta = function (ctx) {
             try { localStorage.setItem(CHAVE_LATERAL, V.recolhida ? '1' : '0'); } catch { }
             render();
         },
-        passo: b => { V.passo = b.dataset.v; render(); },
+        passo: b => { V.passo = b.dataset.v; render(); if (V.passo === 'mapa') carregarListaDestino(); },
         aba: b => { V.aba = b.dataset.v; render(); atualizarAba(); },
         executar: () => {
             if (P().destino.conexaoId && !P().destino.mapa.length) toast('Nenhum campo ligado: a gravação vai casar os campos pelo nome.');
