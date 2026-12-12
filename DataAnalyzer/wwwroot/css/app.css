@@ -1681,8 +1681,8 @@ dialog {
 }
 
 .cor-rotulo {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 0;
+    min-width: 110px;
     font-size: 13px
 }
 
@@ -1692,7 +1692,8 @@ dialog {
         font-size: 11px
     }
 
-.cor-seletor {
+.cor-linha .cor-seletor {
+    flex: none;
     width: 38px;
     height: 30px;
     padding: 0;
@@ -1702,9 +1703,12 @@ dialog {
     cursor: pointer
 }
 
-.cor-hex {
+/* precisa de .cor-linha na frente: input[type=text] (width:100%, height:38px) é mais específico que só .cor-hex */
+.cor-linha input.cor-hex {
+    flex: none;
     width: 92px;
     height: 30px;
+    padding: 0 8px;
     font-size: 12.5px
 }
 
@@ -3747,3 +3751,14 @@ table.xl {
     flex: none;
     display: grid
 }
+
+
+/* ---- cartão "Automático": metade clara | metade escura ---- */
+.tema-card .amostra.dupla .meia {
+    flex: 1;
+    display: flex
+}
+
+    .tema-card .amostra.dupla .meia + .meia {
+        border-left: 2px solid var(--card)
+    }

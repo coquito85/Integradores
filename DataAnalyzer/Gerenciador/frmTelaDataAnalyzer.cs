@@ -35,6 +35,10 @@ namespace DataAnalyzer.Gerenciador
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsGeneralAutofillEnabled = false;
 
+            // A interface é local (wwwroot ao lado do .exe): sem cache, para o WebView2 nunca mostrar um .js/.css antigo
+            await core.CallDevToolsProtocolMethodAsync("Network.enable", "{}");
+            await core.CallDevToolsProtocolMethodAsync("Network.setCacheDisabled", "{\"cacheDisabled\":true}");
+
             core.SetVirtualHostNameToFolderMapping(Host, Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.Deny);
             core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith($"https://{Host}/", StringComparison.OrdinalIgnoreCase)) e.Cancel = true; };
             core.NewWindowRequested += (_, e) => e.Handled = true;

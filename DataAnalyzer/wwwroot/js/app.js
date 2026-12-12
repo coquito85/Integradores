@@ -1090,13 +1090,19 @@
     function painelAparencia() {
         const T = window.Tema;
         const box = h('div', { class: 'lv' });
-        const faixa = c => h('div', { class: 'amostra' }, [c.fundo, c.superficie, c.alt, c.primaria, c.texto].map(x => h('i', { style: `background:${x}` })));
+        const faixa = c => Array.isArray(c)
+            // "Automático": metade claro | metade escuro, porque segue o modo do Windows (não é igual ao Clássico)
+            ? h('div', { class: 'amostra dupla' }, c.map(p => h('div', { class: 'meia' }, [p.fundo, p.superficie, p.primaria, p.texto].map(x => h('i', { style: `background:${x}` })))))
+            : h('div', { class: 'amostra' }, [c.fundo, c.superficie, c.alt, c.primaria, c.texto].map(x => h('i', { style: `background:${x}` })));
         const cartao = (nome, cores, ativo, aoClicar) => h('button', { class: 'tema-card', type: 'button', 'aria-pressed': ativo ? 'true' : 'false', onclick: aoClicar },
             faixa(cores), h('div', { class: 'nome' }, nome, ativo ? h('span', { class: 'chip ok', text: 'ativo' }) : null));
 
         function desenhar() {
             const atual = T.estiloAtual();
-            const auto = { fundo: '#eef2f9', superficie: '#ffffff', alt: '#e8eef9', primaria: '#1560bd', texto: '#0f1b33' };
+            const auto = [
+                { fundo: '#eef2f9', superficie: '#ffffff', primaria: '#1560bd', texto: '#0f1b33' },   // Windows no modo claro
+                { fundo: '#0f1624', superficie: '#161f31', primaria: '#3b82f6', texto: '#e6ebf5' },   // Windows no modo escuro
+            ];
             const cartoes = h('div', { class: 'card' },
                 h('h3', {}, icon('palette', 'sm'), 'Tema e estilo'),
                 h('div', { class: 'hint', text: 'Escolha um estilo pronto: é uma paleta completa aplicada em todas as telas, inclusive a barra da janela. “Automático” segue o modo claro/escuro do Windows.' }),
