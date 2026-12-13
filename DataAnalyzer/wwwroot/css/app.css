@@ -4211,3 +4211,87 @@ table.xl {
     .rb-g { justify-content: flex-start; }
     .rb-g > .rb-gi { flex: 1; align-items: center; }
 }
+
+/* ---- cubo: layout tabular (campos de linha em colunas separadas, valores repetidos mesclados e centralizados) */
+.pv-t thead th.pv-ctab {
+    left: auto;
+    min-width: 130px;
+    text-align: center;
+    vertical-align: middle
+}
+
+.pv-t tbody th.pv-mg, .pv-t tbody th.pv-st {
+    position: static;
+    left: auto;
+    text-align: center;
+    vertical-align: middle;
+    white-space: normal;
+    background: var(--card);
+    border-left: 0
+}
+
+.pv-t tbody th.pv-mg .pv-cr {
+    margin-right: 4px
+}
+
+.pv-t tbody th.pv-st {
+    text-align: left;
+    font-weight: 600;
+    background: var(--bg)
+}
+
+.pv-t tr.tot th.pv-st {
+    font-weight: 700;
+    background: var(--field)
+}
+
+.pv-t tbody th.pv-mg.pv-lf {
+    text-align: left
+}
+
+/* cubo: alça na borda do painel de campos para recolher / mostrar */
+.pv-hdl-w {
+    order: 1;
+    position: relative;
+    width: 0;
+    flex: none;
+    z-index: 6
+}
+
+.pv-hdl {
+    position: absolute;
+    top: 50%;
+    left: -10px;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--mut);
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0,0,0,.12)
+}
+
+    .pv-hdl:hover {
+        color: var(--pri);
+        background: var(--pri-soft);
+        border-color: var(--pri)
+    }
+
+    .pv-hdl svg {
+        transform: rotate(-90deg);
+        transition: transform .15s
+    }
+
+.pv.noside .pv-hdl {
+    left: -20px;
+    border-radius: 10px 0 0 10px
+}
+
+    .pv.noside .pv-hdl svg {
+        transform: rotate(90deg)
+    }

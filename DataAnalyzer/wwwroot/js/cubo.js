@@ -261,14 +261,52 @@ window.CuboDinamico = function (ctx) {
 
   /* ------------------------------------------------------------------ desenho: tabela e gráfico */
   const ALT = 28;
+
+  /* ---- layout tabular (como a tabela dinâmica do Cockpit / Excel "formato tabular"):
+     cada campo de linha ocupa a sua coluna e o valor repetido vira uma célula mesclada (rowspan) centralizada;
+     só as linhas "folha" (ou grupos recolhidos) mostram valores; subtotais por grupo são opcionais (opc.subtot). */
+  function tabPlano(m, c) {
+    const nL = m.L.length, porKey = new Map(m.linhas.filter(r => r.tipo === 'no').map(r => [r.n.key, r])), out = [], span = new Map();
+    const emite = (d, cadeia) => { const i = out.length; d.cadeia = cadeia; out.push(d); cadeia.forEach(a => { let q = span.get(a.id); if (!q) span.set(a.id, q = { i, n: 0 }); q.n++; }); };
+    const visita = (r, cadeia) => {
+      const aqui = [...cadeia, r];
+      if (!r.tem || !r.aberto) return emite({ k: 'folha', r }, aqui);
+      m.kids(r.n.key).forEach(f => { const fr = porKey.get(f.key); if (fr) visita(fr, aqui); });
+      if (c.opc.subtot) emite({ k: 'sub', r }, cadeia);
+    };
+    m.linhas.filter(r => r.tipo === 'no' && r.nivel === 1).forEach(r => visita(r, []));
+    const tot = m.linhas.find(r => r.tipo === 'tot'); if (tot) emite({ k: 'tot', r: tot }, []);
+    return { nL, linhas: out, span };
+  }
+  function cantosTab(m, x) {
+    return m.L.map((f, i) => `<th class="pv-corner pv-ctab" rowspan="${x.rs}"><b>${esc(f.id)}</b>${x.sub && i === m.L.length - 1 ? `<small>${esc(x.sub)}</small>` : ''}</th>`).join('');
+  }
+  function corpoTab(m) {
+    const { nL, linhas, span } = tabPlano(m, { opc: norm(S.atual.cubo).opc });
+    const caret = r => r.tem ? `<button class="pv-cr ${r.aberto ? 'open' : ''}" data-act="cvtog" data-n="${r.id}" title="${r.aberto ? 'Recolher' : 'Expandir'}">${ic('caret', 12)}</button>` : '';
+    return linhas.map((d, i) => {
+      let h = '';
+      d.cadeia.forEach(a => {
+        const q = span.get(a.id); if (q.i !== i) return;
+        const propria = d.k === 'folha' && a === d.r, cs = propria ? nL - a.nivel + 1 : 1;
+        h += `<th class="pv-rh pv-mg${propria ? ' pv-lf' : ''}" ${q.n > 1 ? `rowspan="${q.n}"` : ''} ${cs > 1 ? `colspan="${cs}"` : ''}>${caret(a)}<span class="t" title="${esc(a.rot)}">${esc(a.rot)}</span></th>`;
+      });
+      if (d.k === 'sub') h += `<th class="pv-rh pv-st" colspan="${nL - d.r.nivel + 1}"><span class="t">Total ${esc(d.r.rot)}</span></th>`;
+      if (d.k === 'tot') h += `<th class="pv-rh pv-st" colspan="${nL}"><span class="t">${esc(d.r.rot)}</span></th>`;
+      const r = d.r;
+      return `<tr class="${d.k === 'tot' ? 'tot' : d.k === 'sub' ? 'sub' : ''}">${h}`
+        + r.cels.map((x, k) => `<td class="num ${m.vc[k].tot ? 'tot' : ''}" data-n="${r.id}" data-k="${k}" ${x.calor != null && d.k === 'folha' ? `style="background:color-mix(in srgb, var(--pri) ${Math.round(8 + x.calor * 42)}%, transparent)"` : ''}>${esc(x.t)}</td>`).join('') + '</tr>';
+    }).join('');
+  }
   function tabela(m, c) {
-    const ord = c.opc.ordem;
+    const ord = c.opc.ordem, tab = c.opc.layout === 'tab' && m.L.length > 0;     // tabular: um campo de linha por coluna, células mescladas
     const hc = (x, lv) => {
+      if (x.corner && tab) return cantosTab(m, x);
       if (x.corner) return `<th class="pv-corner" rowspan="${x.rs}"><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</th>`;
       const vcx = x.k != null ? m.vc[x.k] : null, on = vcx && ord && ord.col === vcx.ck && ord.med === vcx.j;
       return `<th class="pv-ch ${x.cls || ''} ${vcx ? 'srt' : ''}" ${x.cs > 1 ? `colspan="${x.cs}"` : ''} ${x.rs > 1 ? `rowspan="${x.rs}"` : ''} style="top:${lv * ALT}px" ${vcx ? `data-act="cvsort" data-k="${x.k}" title="Classificar por esta coluna"` : ''}>${esc(x.t)}${on ? `<i>${ord.dir === 'asc' ? '▲' : '▼'}</i>` : ''}</th>`;
     };
-    const corpo = m.linhas.map(r => `<tr class="${r.tipo === 'tot' ? 'tot' : r.tem ? 'sub' : ''}"><th class="pv-rh" style="padding-left:${8 + r.nivel * 16}px">`
+    const corpo = tab ? corpoTab(m) : m.linhas.map(r => `<tr class="${r.tipo === 'tot' ? 'tot' : r.tem ? 'sub' : ''}"><th class="pv-rh" style="padding-left:${8 + r.nivel * 16}px">`
       + `${r.tem ? `<button class="pv-cr ${r.aberto ? 'open' : ''}" data-act="cvtog" data-n="${r.id}" title="${r.aberto ? 'Recolher' : 'Expandir'}">${ic('caret', 12)}</button>` : '<span class="pv-cr sp"></span>'}`
       + `<span class="t" title="${esc(r.rot)}">${esc(r.rot)}</span></th>`
       + r.cels.map((x, k) => `<td class="num ${m.vc[k].tot ? 'tot' : ''}" data-n="${r.id}" data-k="${k}" ${x.calor != null ? `style="background:color-mix(in srgb, var(--pri) ${Math.round(8 + x.calor * 42)}%, transparent)"` : ''}>${esc(x.t)}</td>`).join('') + '</tr>').join('');
@@ -459,7 +497,8 @@ window.CuboDinamico = function (ctx) {
     return `<div class="pv ${CUBO.side ? '' : 'noside'}" id="pv"><section class="pv-main">`
       + `<div class="pv-bar"><button class="btn sm ghost ${CUBO.side ? 'on' : ''}" data-act="cvlado" title="Mostrar/ocultar a lista de campos">${ic('list', 15)} Lista de campos</button>`
       + `<div class="pv-seg"><button class="${o.grafico ? '' : 'on'}" data-act="cvvis" data-v="t">${ic('table', 14)} Tabela</button><button class="${o.grafico ? 'on' : ''}" data-act="cvvis" data-v="g">${ic('chart', 14)} Gráfico</button></div>${o.grafico ? tiposBarra(o) : ''}${seletor}${fchips}<span class="sp"></span>${info}</div>`
-      + `${notas}<div class="pv-scroll">${corpo}</div></section>${lateral(c, lista)}</div>`;
+      + `${notas}<div class="pv-scroll">${corpo}</div></section>`
+      + `<div class="pv-hdl-w"><button class="pv-hdl" data-act="cvlado" title="Recolher / mostrar a lista de campos">${ic('caret', 14)}</button></div>${lateral(c, lista)}</div>`;
   }
 
   const tiposBarra = o => `<div class="pv-seg gt">${Object.entries(GRAF).map(([k, g]) => `<button class="${(o.tipoGraf || 'barras') === k ? 'on' : ''}" data-act="cvgtipo" data-v="${k}" title="${g.n} — ${g.d}">${ic(g.i, 15)}</button>`).join('')}</div>`;
@@ -608,8 +647,36 @@ window.CuboDinamico = function (ctx) {
     else { let top = m.kids(''); if (c.opc.topN > 0) top = top.slice(0, c.opc.topN); top.forEach(desce); if (c.opc.totLin) out.push(['Total geral', ...L.slice(1).map(() => ''), ...m.vc.map((_, k) => m.celula(res.grand, k).t)]); }
     return { cab, linhas: out };
   }
+  /* tabular: copia também como HTML, e o Excel cola com as células mescladas (igual à tela) */
+  function htmlTabular(res, c) {
+    const salvo = CUBO.fech; CUBO.fech = new Set();                    // exporta tudo aberto
+    try {
+      const m = modelo(res, c, Infinity), { nL, linhas, span } = tabPlano(m, c), V = m.V, C = m.C, e = x => esc(String(x ?? ''));
+      const bd = 'border:1px solid #999;padding:2px 6px;';
+      const cab = m.cab.map((row, lv) => '<tr>' + row.map(x => x.corner
+        ? m.L.map(f => `<td rowspan="${x.rs}" style="${bd}font-weight:bold;background:#eee">${e(f.id)}</td>`).join('')
+        : `<td ${x.cs > 1 ? `colspan="${x.cs}"` : ''} ${x.rs > 1 ? `rowspan="${x.rs}"` : ''} style="${bd}font-weight:bold;background:#eee;text-align:center">${e(x.t)}</td>`).join('') + '</tr>').join('');
+      const corpo = linhas.map((d, i) => {
+        let h = '';
+        d.cadeia.forEach(a => { const q = span.get(a.id); if (q.i !== i) return; const cs = d.k === 'folha' && a === d.r ? nL - a.nivel + 1 : 1;
+          h += `<td ${q.n > 1 ? `rowspan="${q.n}"` : ''} ${cs > 1 ? `colspan="${cs}"` : ''} style="${bd}text-align:center;vertical-align:middle">${e(a.rot)}</td>`; });
+        if (d.k === 'sub') h += `<td colspan="${nL - d.r.nivel + 1}" style="${bd}font-weight:bold">${e('Total ' + d.r.rot)}</td>`;
+        if (d.k === 'tot') h += `<td colspan="${nL}" style="${bd}font-weight:bold">${e(d.r.rot)}</td>`;
+        return `<tr>${h}${d.r.cels.map(x => `<td style="${bd}text-align:right;${d.k !== 'folha' ? 'font-weight:bold' : ''}">${e(x.t)}</td>`).join('')}</tr>`;
+      }).join('');
+      return `<table style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt"><thead>${cab}</thead><tbody>${corpo}</tbody></table>`;
+    } finally { CUBO.fech = salvo; }
+  }
   function copiar() {
     const p = plano(); if (!p) return;
+    const c = norm(S.atual.cubo), tab = c.opc.layout === 'tab' && c.linhas.length && !c.opc.grafico && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write;
+    if (tab) {
+      const txt = [p.cab, ...p.linhas].map(l => l.map(x => String(x).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\r\n');
+      navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([htmlTabular(calc(), c)], { type: 'text/html' }), 'text/plain': new Blob([txt], { type: 'text/plain' }) })])
+        .then(() => toast('Cubo copiado com células mescladas — cole no Excel.', 'ok'))
+        .catch(() => copiarTexto(txt).then(() => toast('Cubo copiado — cole no Excel.', 'ok')));
+      return;
+    }
     copiarTexto([p.cab, ...p.linhas].map(l => l.map(x => String(x).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\r\n')).then(() => toast('Cubo copiado — cole no Excel.', 'ok'));
   }
   function baixarCsv() {
@@ -631,7 +698,9 @@ window.CuboDinamico = function (ctx) {
         rbC(rbB('cubover', 'eye', 'Ver'), rbB('cvsug', 'wand', 'Sugerir', { dis: sem, tip: 'Monta um cubo inicial a partir do tipo das colunas' })),
         rbC(rbB('cubolimpar', 'trash', 'Limpar', { dis: !n, tip: 'Limpa as dimensões e medidas do cubo' }), rbB('cvlado', 'list', 'Campos', { on: CUBO.side, tip: 'Mostra/oculta a lista de campos e áreas' })))
       + rbG('Montar', rbC(rbB('xlagr', 'list', 'Agrupar por', { a: `data-t="dim" ${SEL}`, dis: 1, tip: 'As colunas selecionadas na Prévia viram Linhas do cubo' }), rbB('xlagr', 'list', 'Contar linhas', { a: 'data-t="contagem"', dis: busy })), rbC(me('soma', 'Σ', 'Somar'), me('media', 'μ', 'Média de')), rbC(me('min', 'Mín', 'Mínimo de'), me('max', 'Máx', 'Máximo de')))
-      + rbG('Layout', rbC(rbB('cvexp', 'expand', 'Expandir tudo', { dis: sem }), rbB('cvrec', 'collapse', 'Recolher tudo', { dis: sem })), rbC(rbB('cvtl', '', 'Total das linhas', { chk: 1, on: o.totLin }), rbB('cvtc', '', 'Total das colunas', { chk: 1, on: o.totCol })))
+      + rbG('Layout', rbC(rbB('cvexp', 'expand', 'Expandir tudo', { dis: sem }), rbB('cvrec', 'collapse', 'Recolher tudo', { dis: sem })), rbC(rbB('cvtl', '', 'Total das linhas', { chk: 1, on: o.totLin }), rbB('cvtc', '', 'Total das colunas', { chk: 1, on: o.totCol })),
+        rbC(rbM(o.layout === 'tab' ? 'table' : 'list', o.layout === 'tab' ? 'Tabular' : 'Compacto', ['comp', 'tab'].map(k => `<button class="xl-mi ${(o.layout || 'comp') === k ? 'cur' : ''}" data-act="cvlayout" data-v="${k}"><span class="ck">${(o.layout || 'comp') === k ? ic('check', 13) : ''}</span>${k === 'tab' ? 'Tabular — um campo por coluna, células mescladas' : 'Compacto — hierarquia recuada'}</button>`).join(''), { dis: sem, tip: 'Forma de desenhar os rótulos de linha' }),
+          rbB('cvsubt', '', 'Subtotais', { chk: 1, on: o.subtot, dis: sem || o.layout !== 'tab', tip: 'No layout tabular, uma linha de total ao fim de cada grupo' })))
       + rbG('Exibição', rbB('cvvis', o.grafico ? 'table' : 'chart', o.grafico ? 'Ver tabela' : 'Ver gráfico', { big: 1, dis: sem, a: `data-v="${o.grafico ? 't' : 'g'}"` }), rbM(GRAF[o.tipoGraf || 'barras'].i, 'Tipo: ' + GRAF[o.tipoGraf || 'barras'].n, Object.entries(GRAF).map(([k, g]) => `<button class="xl-mi ${(o.tipoGraf || 'barras') === k ? 'cur' : ''}" data-act="cvgtipo" data-v="${k}" title="${esc(g.d)}"><span class="ck">${ic(g.i, 15)}</span>${g.n}</button>`).join(''), { big: 1, dis: sem, cls: 'fecha', tip: 'Tipo de gráfico' }), rbB('cvcalor', 'heat', 'Mapa de calor', { big: 1, on: o.calor, dis: sem }), rbM('top', o.topN ? 'Top ' + o.topN : 'Todos', top, { big: 1, dis: sem }))
       + rbG('Dados', lim, rbB('cvcopy', 'copy', 'Copiar', { big: 1, dis: sem || !n, tip: 'Copia a tabela plana (para colar no Excel)' }), rbB('cvcsv', 'download', 'CSV', { big: 1, dis: sem || !n, tip: 'Baixa a tabela plana em CSV (;)' }));
   }
@@ -665,6 +734,8 @@ window.CuboDinamico = function (ctx) {
     cvtl: () => opcao('totLin', !norm(S.atual.cubo).opc.totLin),
     cvtc: () => opcao('totCol', !norm(S.atual.cubo).opc.totCol),
     cvcalor: () => opcao('calor', !norm(S.atual.cubo).opc.calor),
+    cvlayout: b => { xlFecha(); opcao('layout', b.dataset.v === 'tab' ? 'tab' : 'comp'); },
+    cvsubt: () => opcao('subtot', !norm(S.atual.cubo).opc.subtot),
     cvgtipo: b => { const c = norm(S.atual.cubo); c.opc.tipoGraf = b.dataset.v; c.opc.grafico = true; dirty(); refrescar(); },
     cvvis: b => opcao('grafico', b.dataset.v ? b.dataset.v === 'g' : !norm(S.atual.cubo).opc.grafico),
     cvlado: () => { CUBO.side = !CUBO.side; try { localStorage.setItem('da.cubo.side', CUBO.side ? '1' : '0'); } catch (e) { } $('#pv')?.classList.toggle('noside', !CUBO.side); renderRibbon(); },

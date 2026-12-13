@@ -313,11 +313,11 @@ window.Colunas = function (ctx) {
         const fm = (v, l, ex, tip) => rbI('fmtcol', l, { a: `data-v="${v}"`, ex, tip });          // só muda a exibição na grade
         const rg = (op, l, ex, tip) => rbI('xlop', l, { a: `data-op="${op}"`, sel: 1, ex, tip });  // vira regra de correção
         return rbG('Colunas',
-            rbC(b('colren', 'edit', 'Renomear', 'Renomeia a primeira coluna selecionada'), b('colocu', 'eye', 'Ocultar / Mostrar', 'Com seleção: oculta. Sem seleção: escolhe o que mostrar')),
-            rbC(b('colrem', 'trash', 'Remover', 'Tira as colunas selecionadas da grade'), b('colfrz', 'pin', L.congelar ? 'Descongelar' : 'Congelar', 'Fixa as colunas até a selecionada', { on: !!L.congelar })),
-            rbC(m('resize', 'Auto ajuste', rbI('colaj', 'Colunas selecionadas', { a: 'data-t="sel"', ico: 'resize' }) + rbI('colaj', 'Todas as colunas', { a: 'data-t="todas"', ico: 'resize' }) + '<hr>' + rbI('colaj', 'Largura padrão', { a: 'data-t="padrao"', ico: 'refresh' }), 'Largura das colunas'),
-                b('colmov', 'layers', 'Mover para aba…', 'Leva as colunas para outra aba da planilha')),
-            nRem ? rbC(b('coldesf', 'refresh', `Desfazer remoção (${nRem})`, 'Traz de volta as colunas removidas')) : '')
+                rbC(b('colren', 'edit', 'Renomear', 'Renomeia a primeira coluna selecionada'), b('colocu', 'eye', 'Ocultar / Mostrar', 'Com seleção: oculta. Sem seleção: escolhe o que mostrar')),
+                rbC(b('colrem', 'trash', 'Remover', 'Tira as colunas selecionadas da grade'), b('colfrz', 'pin', L.congelar ? 'Descongelar' : 'Congelar', 'Fixa as colunas até a selecionada', { on: !!L.congelar })),
+                rbC(m('resize', 'Auto ajuste', rbI('colaj', 'Colunas selecionadas', { a: 'data-t="sel"', ico: 'resize' }) + rbI('colaj', 'Todas as colunas', { a: 'data-t="todas"', ico: 'resize' }) + '<hr>' + rbI('colaj', 'Largura padrão', { a: 'data-t="padrao"', ico: 'refresh' }), 'Largura das colunas'),
+                    b('colmov', 'layers', 'Mover para aba…', 'Leva as colunas para outra aba da planilha')),
+                nRem ? rbC(b('coldesf', 'refresh', `Desfazer remoção (${nRem})`, 'Traz de volta as colunas removidas')) : '')
             + rbG('Linhas',
                 rbC(b('lincab', 'table', 'Como cabeçalho', 'A linha 1 passa a ser o cabeçalho, no lugar de A, B, C… Cada novo clique promove a linha seguinte'),
                     b('linfrz', 'pin', L.frzLin ? 'Descongelar' : 'Congelar', 'Fixa no topo as linhas até a linha selecionada', { on: !!L.frzLin }),
