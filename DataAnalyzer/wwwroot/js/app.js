@@ -1834,6 +1834,8 @@
             go('gerenciador');
             applyLicenseLock();
             window.Tema?.janela();
+            /* Já abre com os dados na grade: com conexão fixada, os dela; sem fixada, os do processo reaberto. Só se a origem estiver completa e a licença válida. */
+            if ((S.license?.valid || S.license?.bypass) && S.atual.origem.conexaoId && !falhaOrigem()) preview();
         } catch (e) {
             console.error(e);
             $('#view').innerHTML = `<div class="body"><div class="panel"><h3>Não foi possível carregar a tela</h3><pre style="white-space:pre-wrap;user-select:text">${esc(e.stack || e.message)}</pre></div></div>`;
