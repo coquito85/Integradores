@@ -192,8 +192,8 @@
             const p = S.atual, oc = conn(p.origem.conexaoId), pv = S.preview, busy = !!S.busy;
             const abrir = S.processos.length ? S.processos.map(x => `<button class="xl-mi ${x.id === p.id ? 'cur' : ''}" data-act="abrirmenu" data-id="${x.id}">${ic('flow', 14)}${esc(x.nome)}</button>`).join('') : '<div class="xl-mi" style="opacity:.6">Nenhum processo salvo</div>';
             return rbG('Processo', rbB('novo', 'plus', 'Novo', { big: 1 }), rbB('salvar', 'save', 'Salvar', { big: 1, tip: 'Ctrl+S' }), rbM('folder', 'Abrir', abrir, { big: 1 }))
-                + rbG('Origem', rbB('pickcon', 'plug', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="origem"', sub: oc?.nome || 'Selecionar…' }),
-                    oc?.tipo === 'db' ? rbC(CQ.definida(p) ? `<span class="rb-note">Consulta visual: ${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}</span>` : rbIn('Tabela, view ou SELECT', 'origem.objeto', p.origem.objeto, { ph: 'Ex.: CLIENTES' }), rbB('qeditor', 'db', 'Editor de consulta', { tip: 'Escolha tabelas, campos, joins, filtros e agrupamentos' })) : oc ? rbC(`<span class="rb-note">${esc(oc.arquivo || '')}</span>`) : '')
+                + rbG('Origem', rbB('pickcon', 'plug', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="origem"', sub: oc?.nome || 'Selecionar…', tip: oc?.arquivo || '' }),
+                    oc?.tipo === 'db' ? rbC(CQ.definida(p) ? `<span class="rb-note" title="${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}">Consulta visual: ${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}</span>` : rbIn('Tabela, view ou SELECT', 'origem.objeto', p.origem.objeto, { ph: 'Ex.: CLIENTES' }), rbB('qeditor', 'db', 'Editor de consulta', { tip: 'Escolha tabelas, campos, joins, filtros e agrupamentos' })) : oc ? rbC(`<span class="rb-note arq">${esc(oc.arquivo || '')}</span>`) : '')
                 + rbG('Dados', rbB('preview', 'refresh', 'Atualizar dados', { big: 1, dis: busy, tip: 'F5' }),
                     rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv || !!S.filtro }), rbB('oprest', 'history', 'Restaurar dados', { dis: busy || !oc, tip: 'Volta aos dados originais da origem (descarta correções, edições e filtros)' })))
                 + rbG('Editar', rbC(rbB('xlcopy', 'copy', 'Copiar', { a: 'data-needcopy', dis: 1, tip: 'Ctrl+C' }), rbB('xlfind', 'search', 'Pesquisar', { a: 'data-needgrid', dis: 1, tip: 'Ctrl+F' }), rbB('xldesf', 'refresh', 'Descartar edições', { dis: !(p.edicoes || []).length, tip: 'Volta as células editadas à mão para o valor lido/corrigido' })))
@@ -211,7 +211,7 @@
             const d = S.atual.destino, dc = conn(d.conexaoId);
             const it = (k, v, l, cur) => `<button class="xl-mi ${cur === v ? 'cur' : ''}" data-act="setd" data-k="${k}" data-v="${v}"><span class="ck">${cur === v ? ic('check', 13) : ''}</span>${l}</button>`;
             const od = objDestino(dc);
-            return rbG('Destino', rbB('pickcon', 'db', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="destino"', sub: dc?.nome || 'Selecionar…' }), od ? rbC(rbIn(od.lbl, 'destino.objeto', d.objeto, { ph: od.ph })) : dc ? rbC(`<span class="rb-note">${esc(dc.arquivo || '(arquivo não definido)')}</span>`) : '')
+            return rbG('Destino', rbB('pickcon', 'db', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="destino"', sub: dc?.nome || 'Selecionar…', tip: dc?.arquivo || '' }), od ? rbC(rbIn(od.lbl, 'destino.objeto', d.objeto, { ph: od.ph })) : dc ? rbC(`<span class="rb-note arq">${esc(dc.arquivo || '(arquivo não definido)')}</span>`) : '')
                 + rbG('Gravar', rbM('wand', CONT_NOME[d.conteudo] || 'Dados', Object.entries(CONT_NOME).map(([k, v]) => it('conteudo', k, v, d.conteudo)).join(''), { big: 1 }))
                 + rbG('Modo de gravação', rbM('refresh', MODO_CURTO[d.modo] || d.modo, Object.entries(MODOS).map(([k, v]) => it('modo', k, v, d.modo)).join(''), { big: 1 }), rbC(rbIn('Lote', 'destino.lote', d.lote, { num: 1 }), d.modo === 'upsert' ? rbIn('Chave (separe por vírgula)', 'destino.chave', d.chave || '', { list: 1, ph: 'Ex.: CODIGO' }) : ''))
                 + rbG('Campos', rbB('mapear', 'flow', 'Mapear campos', { big: 1, tip: 'Liga cada campo da origem ao campo da tabela de destino' }))
@@ -231,7 +231,35 @@
         el.innerHTML = `<div class="rb-tabs">${RBT.map(([k, n]) => `<button class="rb-tab ${S.rb === k ? 'on' : ''}" data-act="rbtab" data-t="${k}">${n}</button>`).join('')}<span class="sp"></span>
     <button class="ibtn" data-act="rbmin" title="${S.rbMin ? 'Expandir' : 'Recolher'} a faixa de opções">${ic('caret', 14)}</button></div>
     ${S.rbMin ? '' : `<div class="rb-body">${RIB[S.rb]()}</div>`}`;
-        renderPipe(); xlSyncRibbon();
+        rbFit(); renderPipe(); xlSyncRibbon(); rbObs(el);
+    }
+    function rbFit() {
+        const body = document.querySelector('#rb .rb-body'); if (!body) return;
+        const sobra = () => body.scrollWidth > body.clientWidth + 1;
+        if (!sobra()) return;
+        const gs = [...body.children].filter(g => g.classList.contains('rb-g') && !g.querySelector('.rb-b.pri'));
+        for (let i = gs.length - 1; i >= 0 && sobra(); i--) {
+            const g = gs[i], gi = g.querySelector('.rb-gi'); if (!gi) continue;
+            const t = (g.querySelector('.rb-gt')?.textContent || 'Mais').trim();
+            const ico = g.querySelector('.rb-b > svg.ic')?.outerHTML || ic('list', 16);
+            const pop = document.createElement('div'); pop.className = 'xl-menu rb-gpop'; pop.appendChild(gi);
+            const dd = document.createElement('div'); dd.className = 'xl-dd rb-dd rb-gdd';
+            dd.innerHTML = `<button class="rb-b big" data-act="xlmenu" title="${esc(t)}">${ico}<span class="lb">${esc(t)} ${ic('caret', 10)}</span></button>`;
+            dd.appendChild(pop);
+            g.textContent = ''; g.classList.add('rb-gc'); g.appendChild(dd);
+        }
+    }
+    let rbRO = null, rbEl = null, rbW = 0, rbTm = 0;
+    function rbObs(el) {
+        if (typeof ResizeObserver === 'undefined' || rbEl === el) return;
+        if (rbRO) rbRO.disconnect();
+        rbEl = el; rbW = el.clientWidth;
+        rbRO = new ResizeObserver(() => {
+            if (Math.abs(el.clientWidth - rbW) < 2) return;
+            rbW = el.clientWidth; clearTimeout(rbTm);
+            rbTm = setTimeout(() => { if (!document.querySelector('#rb .xl-dd.open')) renderRibbon(); }, 120);
+        });
+        rbRO.observe(el);
     }
 
     /* ---- painel do processo (lado direito) */
@@ -1502,9 +1530,24 @@
         copiarTexto(linhas.join('\r\n')).then(() => toast(`${(s.r2 - s.r1 + 1) * (s.c2 - s.c1 + 1)} célula(s) copiada(s).`, 'ok'));
     }
     const xlFechaMenus = () => document.querySelectorAll('.xl-dd.open').forEach(e => e.classList.remove('open'));
+    const xlPosMenu = (b, mn) => {
+        const r = b.getBoundingClientRect();
+        mn.style.position = 'fixed';
+        mn.style.top = (r.bottom + 4) + 'px';
+        mn.style.maxHeight = Math.max(160, innerHeight - r.bottom - 16) + 'px';
+        mn.style.overflowY = 'auto';
+        mn.style.left = Math.max(8, Math.min(r.left, innerWidth - mn.offsetWidth - 8)) + 'px';
+    };
+    document.addEventListener('wheel', e => {
+        const rb = e.target.closest && e.target.closest('.rb-body');
+        if (!rb || rb.scrollWidth <= rb.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        if (e.target.closest('.xl-menu')) return;
+        rb.scrollLeft += e.deltaY; e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('rb-body')) xlFechaMenus(); }, true);
 
     Object.assign(A, {
-        xlmenu: b => { const dd = b.closest('.xl-dd'), abre = !dd.classList.contains('open'); xlFechaMenus(); if (abre && dd.querySelector('.xl-menu')) dd.classList.add('open'); },
+        xlmenu: b => { const dd = b.closest('.xl-dd'), abre = !dd.classList.contains('open'), pai = dd.parentElement && dd.parentElement.closest('.xl-dd'); document.querySelectorAll('.xl-dd.open').forEach(e => { if (e !== pai) e.classList.remove('open'); }); const mn = dd.querySelector('.xl-menu'); if (abre && mn) { dd.classList.add('open'); if (dd.closest('.rb-body')) xlPosMenu(b, mn); } },
         xlop: b => { xlFechaMenus(); xlCorrecao(b.dataset.op, b.dataset.op === 'date' ? { formato: 'dd/MM/yyyy' } : {}); },
         xlmais: () => { xlFechaMenus(); modalRegra(xlColsSel().join(', ')); },
         xlagr: b => { xlFechaMenus(); xlAgrupar(b.dataset.t); },
