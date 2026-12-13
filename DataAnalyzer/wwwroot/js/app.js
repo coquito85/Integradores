@@ -281,6 +281,7 @@
     };
     function renderRight(keep = true) {
         const el = $('#right'); if (!el) return; const p = S.atual, pv = S.preview, oc = conn(p.origem.conexaoId);
+        $('.fbar')?.classList.toggle('oculta', S.tab !== 'previa');   // barra de fórmulas/seleção só faz sentido na grade da Prévia
         const sv = $('.xl-scroll'); if (keep && sv) XL.scroll = { t: sv.scrollTop, l: sv.scrollLeft }; if (!keep) XL.scroll = null;
         let body = '';
         if (S.tab === 'previa') {
@@ -1754,7 +1755,9 @@
         try {
             S.info = await iniciar('app.info');
             [S.processos, S.conexoes, S.license, S.perfil] = await Promise.all(['processos.list', 'conexoes.list', 'license.get', 'profile.get'].map(iniciar));
-            S.atual = S.processos[0] ? structuredClone(S.processos[0]) : novoProc();
+            /* Ao abrir o programa: com uma conexão fixada (estrela), começa um processo novo já ligado a ela, em vez de reabrir o
+               primeiro processo salvo (que guarda a conexão antiga, ex.: um Excel). Os salvos continuam em Processos / Abrir. */
+            S.atual = fixada() || !S.processos[0] ? novoProc() : structuredClone(S.processos[0]);
             S.lay = COL.carregar(S.atual.id);
             if (Bridge.mock) document.title += ' — DEMONSTRAÇÃO';
             go('gerenciador');

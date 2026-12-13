@@ -40,7 +40,24 @@ window.CuboDinamico = function (ctx) {
     collapse: '<path d="M7 5l5 5 5-5M7 19l5-5 5 5"/>',
     heat: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
     top: '<path d="M4 6h16M4 12h10M4 18h5"/>',
+    gbarh: '<path d="M3 4v16M3 6h12M3 12h17M3 18h8"/>',
+    gstack: '<path d="M4 20h16"/><rect x="6" y="9" width="4" height="11"/><rect x="14" y="4" width="4" height="16"/><path d="M6 15h4M14 11h4"/>',
+    gline: '<path d="M3 3v18h18"/><path d="M6 16l4-5 4 3 6-8"/>',
+    garea: '<path d="M3 20V12l5-5 4 3 8-6v16z"/>',
+    gpie: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/>',
+    gdonut: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>',
   });
+  /* tipos de gráfico do cubo */
+  const GRAF = {
+    barras: { n: 'Barras', i: 'gbarh', d: 'Barras horizontais, boas para nomes longos' },
+    colunas: { n: 'Colunas', i: 'chart', d: 'Colunas verticais lado a lado' },
+    empilhadas: { n: 'Colunas empilhadas', i: 'gstack', d: 'Soma das séries por categoria (só valores positivos)' },
+    linhas: { n: 'Linhas', i: 'gline', d: 'Evolução entre categorias (ex.: meses)' },
+    area: { n: 'Área', i: 'garea', d: 'Linhas com a área preenchida' },
+    pizza: { n: 'Pizza', i: 'gpie', d: 'Participação de cada item no total (usa a 1ª série, só positivos)' },
+    rosca: { n: 'Rosca', i: 'gdonut', d: 'Pizza com o total no centro' },
+  };
+  const CORES12 = [...CORES, '#0ea5e9', '#84cc16', '#f97316', '#a855f7'];
 
   /* Fonte dos dados: a prévia vem limitada (200 linhas); quando o C# suporta, 'cubo.dados' traz TODAS e fica em preview.completo */
   const fonte = () => { const pv = S.preview; return pv ? (pv.completo || pv) : null; };
@@ -61,7 +78,7 @@ window.CuboDinamico = function (ctx) {
     if (!c.valores) c.valores = (c.medidas || []).map(m => ({ campo: m.coluna || '', agg: m.agg, mostrar: 'valor' }));
     if (!c.filtros) c.filtros = [];
     if (!c.opc) c.opc = {};
-    const d = { totLin: true, totCol: true, calor: false, grafico: false, topN: 0, ordem: null, medGraf: 0 };
+    const d = { totLin: true, totCol: true, calor: false, grafico: false, topN: 0, ordem: null, medGraf: 0, tipoGraf: 'barras' };
     for (const k in d) if (c.opc[k] === undefined) c.opc[k] = d[k];
     return c;
   }
@@ -259,6 +276,83 @@ window.CuboDinamico = function (ctx) {
   }
 
   function grafico(m, c) {
+    const t = GRAF[c.opc.tipoGraf] ? c.opc.tipoGraf : 'barras';
+    return t === 'barras' ? graficoBarras(m, c) : graficoGeral(m, c, t);
+  }
+
+  /* colunas, empilhadas, linhas, área, pizza e rosca */
+  function graficoGeral(m, c, tipo) {
+    const o = c.opc, V = m.V, j = Math.min(o.medGraf || 0, V.length - 1), v = V[j], circ = tipo === 'pizza' || tipo === 'rosca';
+    if (!m.L.length) return `<div class="pv-vazio">${ic('chart', 28)}<h4>Gráfico</h4><p>Defina ao menos um campo em <b>Linhas</b> para desenhar o gráfico.</p></div>`;
+    const cats = m.linhas.filter(r => r.tipo === 'no' && r.nivel === 1).slice(0, circ ? 12 : 30);
+    if (!cats.length) return `<div class="pv-vazio">${ic('chart', 28)}<h4>Sem dados</h4><p>Nenhuma linha atende aos filtros atuais.</p></div>`;
+    const ks = m.vc.map((x, k) => k).filter(k => !m.vc[k].tot && m.vc[k].j === j).slice(0, circ ? 1 : 8);
+    const nome = k => m.vc[k].path.length ? m.vc[k].path.join(' / ') : rotValor(v), pct = cats.some(r => ks.some(k => r.cels[k].p));
+    const cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t, cor = i => CORES12[i % CORES12.length];
+    const titulo = `<div class="pv-gt"><b>${esc(rotValor(v))}</b> por ${esc(m.L[0].id)}</div>`;
+    let nota = [m.linhas.filter(r => r.tipo === 'no' && r.nivel === 1).length > cats.length ? `Mostrando as ${cats.length} primeiras linhas do 1º nível.` : '', m.vc.filter(x => !x.tot && x.j === j).length > ks.length ? `Mostrando as ${ks.length} primeiras colunas.` : ''];
+
+    if (circ) {                                                         // ---------- pizza / rosca
+      const k = ks[0], todos = cats.map(r => ({ rot: r.rot, v: r.cels[k].v, t: r.cels[k].t })), itens = todos.filter(x => x.v != null && x.v > 0);
+      const tot = itens.reduce((a, x) => a + x.v, 0);
+      if (!itens.length) return `<div class="pv-graf">${titulo}<div class="pv-vazio">${ic('chart', 28)}<h4>Sem valores positivos</h4><p>Pizza e rosca só mostram valores maiores que zero. Escolha outro tipo de gráfico.</p></div></div>`;
+      if (todos.length > itens.length) nota.push(`${todos.length - itens.length} item(ns) sem valor positivo ficaram de fora.`);
+      if (ks.length === 1 && m.vc.filter(x => !x.tot && x.j === j).length > 1) nota.push('Pizza usa só a primeira coluna do cubo.');
+      const cx = 200, cy = 200, R = 180, r0 = tipo === 'rosca' ? 108 : 0, P = (a, r) => `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`;
+      let a = -Math.PI / 2;
+      const fatias = itens.length === 1
+        ? `<circle cx="${cx}" cy="${cy}" r="${R}" style="fill:${cor(0)}"><title>${esc(itens[0].rot)}: ${esc(itens[0].t)} (100%)</title></circle>${r0 ? `<circle cx="${cx}" cy="${cy}" r="${r0}" class="furo"/>` : ''}`
+        : itens.map((x, i) => {
+          const f = x.v / tot, a1 = a + f * 2 * Math.PI, big = f > .5 ? 1 : 0, mid = (a + a1) / 2;
+          const d = r0 ? `M${P(a, R)} A${R} ${R} 0 ${big} 1 ${P(a1, R)} L${P(a1, r0)} A${r0} ${r0} 0 ${big} 0 ${P(a, r0)}Z` : `M${cx} ${cy} L${P(a, R)} A${R} ${R} 0 ${big} 1 ${P(a1, R)}Z`;
+          const rl = (R + r0) / 2, lab = f >= .05 ? `<text x="${cx + rl * Math.cos(mid)}" y="${cy + rl * Math.sin(mid) + 4}" text-anchor="middle" class="pl">${Math.round(f * 100)}%</text>` : '';
+          a = a1; return `<path d="${d}" class="fatia" style="fill:${cor(i)}"><title>${esc(x.rot)}: ${esc(x.t)} (${(f * 100).toFixed(1).replace('.', ',')}%)</title></path>${lab}`;
+        }).join('');
+      const centro = r0 ? `<text x="${cx}" y="${cy - 2}" text-anchor="middle" class="ct">${esc(pct ? fmtPct(tot) : fmtNum(tot))}</text><text x="${cx}" y="${cy + 16}" text-anchor="middle" class="ax">total</text>` : '';
+      const lista = itens.map((x, i) => `<li><i style="background:${cor(i)}"></i><span class="t" title="${esc(x.rot)}">${esc(cut(x.rot, 30))}</span><b>${esc(x.t)}</b><small>${(x.v / tot * 100).toFixed(1).replace('.', ',')}%</small></li>`).join('');
+      return `<div class="pv-graf">${titulo}<div class="pv-pie"><svg class="pv-svg pie" viewBox="0 0 400 400" width="400" height="400" role="img">${fatias}${centro}</svg><ul class="pv-pl">${lista}</ul></div>${nota.filter(Boolean).length ? `<p class="hint">${nota.filter(Boolean).join(' ')}</p>` : ''}</div>`;
+    }
+
+    // ---------- eixos: colunas, empilhadas, linhas, área
+    const n = cats.length, W = 900, H = 400, L0 = 66, R0 = 24, T0 = 22, B0 = n > 8 ? 100 : 58, pw = W - L0 - R0, ph = H - T0 - B0, band = pw / n, stack = tipo === 'empilhadas';
+    const dado = ks.map(k => cats.map(r => r.cels[k].v));
+    let vmin, vmax;
+    if (stack) { vmin = 0; vmax = Math.max(0, ...cats.map((_, ci) => dado.reduce((s, sr) => s + Math.max(0, sr[ci] ?? 0), 0))); if (dado.some(sr => sr.some(x => x != null && x < 0))) nota.push('Valores negativos não entram no empilhado.'); }
+    else { const vs = dado.flat().filter(x => x != null); vmin = Math.min(0, ...vs); vmax = Math.max(0, ...vs); }
+    if (vmax === vmin) vmax = vmin + 1;
+    const y = x => T0 + ph - (x - vmin) / (vmax - vmin) * ph, y0 = y(0), cxs = ci => L0 + band * (ci + .5);
+    const ticks = Array.from({ length: 6 }, (_, i) => vmin + i * (vmax - vmin) / 5);
+    const grade = ticks.map(t => `<line x1="${L0}" x2="${W - R0}" y1="${y(t)}" y2="${y(t)}" class="g"/><text x="${L0 - 8}" y="${y(t) + 4}" text-anchor="end" class="ax">${esc(fmtEixo(t, pct))}</text>`).join('');
+    const rot = n > 8;
+    const eixoX = cats.map((r, ci) => `<text x="${cxs(ci)}" y="${H - B0 + 18}" ${rot ? `text-anchor="end" transform="rotate(-35 ${cxs(ci)} ${H - B0 + 18})"` : 'text-anchor="middle"'}><title>${esc(r.rot)}</title>${esc(cut(r.rot, rot ? 18 : 16))}</text>`).join('');
+    const rotulos = ks.length === 1 && n <= 14;
+    let marcas = '';
+    if (tipo === 'colunas') {
+      const bw = Math.max(4, Math.min(46, band * .8 / ks.length));
+      marcas = cats.map((r, ci) => ks.map((k, si) => { const x = dado[si][ci]; if (x == null) return ''; const bx = cxs(ci) - bw * ks.length / 2 + si * bw, yy = Math.min(y(x), y0);
+        return `<rect x="${bx}" y="${yy}" width="${bw - 2}" height="${Math.max(1, Math.abs(y(x) - y0))}" rx="2" style="fill:${cor(si)}"><title>${esc(r.rot)} — ${esc(nome(k))}: ${esc(r.cels[k].t)}</title></rect>`
+          + (rotulos ? `<text x="${bx + (bw - 2) / 2}" y="${x >= 0 ? yy - 5 : yy + Math.abs(y(x) - y0) + 12}" text-anchor="middle" class="vl">${esc(r.cels[k].t)}</text>` : ''); }).join('')).join('');
+    } else if (stack) {
+      const bw = Math.max(8, Math.min(64, band * .7));
+      marcas = cats.map((r, ci) => { let acc = 0; return ks.map((k, si) => { const x = Math.max(0, dado[si][ci] ?? 0); if (!x) return ''; const yt = y(acc + x), yb = y(acc); acc += x;
+        return `<rect x="${cxs(ci) - bw / 2}" y="${yt}" width="${bw}" height="${Math.max(1, yb - yt)}" style="fill:${cor(si)}"><title>${esc(r.rot)} — ${esc(nome(k))}: ${esc(r.cels[k].t)}</title></rect>`; }).join(''); }).join('');
+    } else {                                                                              // linhas / área
+      marcas = ks.map((k, si) => {
+        const trechos = []; let atual = [];                                  // valores vazios interrompem a linha
+        cats.forEach((r, ci) => { const x = dado[si][ci]; if (x == null) { if (atual.length) trechos.push(atual); atual = []; } else atual.push([cxs(ci), y(x)]); });
+        if (atual.length) trechos.push(atual);
+        const linhas = trechos.map(t => `<path d="M${t.map(p => p.join(' ')).join(' L')}" class="ln" style="stroke:${cor(si)}"/>`).join('');
+        const areas = tipo === 'area' ? trechos.map(t => `<path d="M${t[0][0]} ${y0} L${t.map(p => p.join(' ')).join(' L')} L${t[t.length - 1][0]} ${y0}Z" style="fill:${cor(si)};opacity:.18"/>`).join('') : '';
+        const pts = cats.map((r, ci) => { const x = dado[si][ci]; if (x == null) return ''; return `<circle cx="${cxs(ci)}" cy="${y(x)}" r="3.6" style="fill:${cor(si)}"><title>${esc(r.rot)} — ${esc(nome(k))}: ${esc(r.cels[k].t)}</title></circle>`
+          + (rotulos ? `<text x="${cxs(ci)}" y="${y(x) - 9}" text-anchor="middle" class="vl">${esc(r.cels[k].t)}</text>` : ''); }).join('');
+        return areas + linhas + pts;
+      }).join('');
+    }
+    const leg = ks.length > 1 || (ks.length && m.vc[ks[0]].path.length) ? `<div class="pv-leg">${ks.map((k, si) => `<span><i style="background:${cor(si)}"></i>${esc(nome(k))}</span>`).join('')}</div>` : '';
+    return `<div class="pv-graf">${titulo}${leg}<svg class="pv-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img">${grade}<line x1="${L0}" x2="${W - R0}" y1="${y0}" y2="${y0}" class="z"/>${marcas}${eixoX}</svg>${nota.filter(Boolean).length ? `<p class="hint">${nota.filter(Boolean).join(' ')}</p>` : ''}</div>`;
+  }
+
+  function graficoBarras(m, c) {
     const o = c.opc, V = m.V, j = Math.min(o.medGraf || 0, V.length - 1), v = V[j];
     const cats = m.linhas.filter(r => r.tipo === 'no' && r.nivel === 1).slice(0, 25);
     if (!m.L.length) return `<div class="pv-vazio">${ic('chart', 28)}<h4>Gráfico</h4><p>Defina ao menos um campo em <b>Linhas</b> para desenhar o gráfico.</p></div>`;
@@ -364,9 +458,11 @@ window.CuboDinamico = function (ctx) {
     const seletor = o.grafico && c.valores.length > 1 ? `<select data-cv="medgraf" title="Valor exibido no gráfico">${c.valores.map((v, i) => `<option value="${i}" ${i === (o.medGraf || 0) ? 'selected' : ''}>${esc(rotValor(v))}</option>`).join('')}</select>` : '';
     return `<div class="pv ${CUBO.side ? '' : 'noside'}" id="pv"><section class="pv-main">`
       + `<div class="pv-bar"><button class="btn sm ghost ${CUBO.side ? 'on' : ''}" data-act="cvlado" title="Mostrar/ocultar a lista de campos">${ic('list', 15)} Lista de campos</button>`
-      + `<div class="pv-seg"><button class="${o.grafico ? '' : 'on'}" data-act="cvvis" data-v="t">${ic('table', 14)} Tabela</button><button class="${o.grafico ? 'on' : ''}" data-act="cvvis" data-v="g">${ic('chart', 14)} Gráfico</button></div>${seletor}${fchips}<span class="sp"></span>${info}</div>`
+      + `<div class="pv-seg"><button class="${o.grafico ? '' : 'on'}" data-act="cvvis" data-v="t">${ic('table', 14)} Tabela</button><button class="${o.grafico ? 'on' : ''}" data-act="cvvis" data-v="g">${ic('chart', 14)} Gráfico</button></div>${o.grafico ? tiposBarra(o) : ''}${seletor}${fchips}<span class="sp"></span>${info}</div>`
       + `${notas}<div class="pv-scroll">${corpo}</div></section>${lateral(c, lista)}</div>`;
   }
+
+  const tiposBarra = o => `<div class="pv-seg gt">${Object.entries(GRAF).map(([k, g]) => `<button class="${(o.tipoGraf || 'barras') === k ? 'on' : ''}" data-act="cvgtipo" data-v="${k}" title="${g.n} — ${g.d}">${ic(g.i, 15)}</button>`).join('')}</div>`;
 
   /* repinta só o cubo (sem refazer a planilha inteira) preservando rolagens */
   function refrescar() {
@@ -535,7 +631,7 @@ window.CuboDinamico = function (ctx) {
         rbC(rbB('cvsug', 'wand', 'Sugerir cubo', { dis: sem, tip: 'Monta um cubo inicial a partir do tipo das colunas' }), rbB('cvlado', 'list', 'Painel de campos', { on: CUBO.side, tip: 'Mostra/oculta a lista de campos e áreas' }), rbB('cubolimpar', 'trash', 'Limpar cubo', { dis: !n })))
       + rbG('Montar a partir da Prévia', rbB('xlagr', 'list', 'Agrupar por', { big: 1, a: `data-t="dim" ${SEL}`, dis: 1, tip: 'As colunas selecionadas na Prévia viram Linhas do cubo' }), rbC(me('soma', 'Σ', 'Somar'), me('media', 'μ', 'Média de')), rbC(me('min', 'Mín', 'Mínimo de'), me('max', 'Máx', 'Máximo de')), rbB('xlagr', 'list', 'Contar linhas', { big: 1, a: 'data-t="contagem"', dis: busy }))
       + rbG('Layout', rbC(rbB('cvexp', 'expand', 'Expandir tudo', { dis: sem }), rbB('cvrec', 'collapse', 'Recolher tudo', { dis: sem })), rbC(rbB('cvtl', '', 'Total das linhas', { chk: 1, on: o.totLin }), rbB('cvtc', '', 'Total das colunas', { chk: 1, on: o.totCol })))
-      + rbG('Exibição', rbB('cvvis', o.grafico ? 'table' : 'chart', o.grafico ? 'Ver tabela' : 'Ver gráfico', { big: 1, dis: sem, a: `data-v="${o.grafico ? 't' : 'g'}"` }), rbB('cvcalor', 'heat', 'Mapa de calor', { big: 1, on: o.calor, dis: sem }), rbM('top', o.topN ? 'Top ' + o.topN : 'Todos', top, { big: 1, dis: sem }))
+      + rbG('Exibição', rbB('cvvis', o.grafico ? 'table' : 'chart', o.grafico ? 'Ver tabela' : 'Ver gráfico', { big: 1, dis: sem, a: `data-v="${o.grafico ? 't' : 'g'}"` }), rbM(GRAF[o.tipoGraf || 'barras'].i, 'Tipo: ' + GRAF[o.tipoGraf || 'barras'].n, Object.entries(GRAF).map(([k, g]) => `<button class="xl-mi ${(o.tipoGraf || 'barras') === k ? 'cur' : ''}" data-act="cvgtipo" data-v="${k}" title="${esc(g.d)}"><span class="ck">${ic(g.i, 15)}</span>${g.n}</button>`).join(''), { big: 1, dis: sem, cls: 'fecha', tip: 'Tipo de gráfico' }), rbB('cvcalor', 'heat', 'Mapa de calor', { big: 1, on: o.calor, dis: sem }), rbM('top', o.topN ? 'Top ' + o.topN : 'Todos', top, { big: 1, dis: sem }))
       + rbG('Dados e exportação', lim, rbB('cvcopy', 'copy', 'Copiar', { big: 1, dis: sem || !n, tip: 'Copia a tabela plana (para colar no Excel)' }), rbB('cvcsv', 'download', 'CSV', { big: 1, dis: sem || !n, tip: 'Baixa a tabela plana em CSV (;)' }));
   }
   function painel() {
@@ -568,6 +664,7 @@ window.CuboDinamico = function (ctx) {
     cvtl: () => opcao('totLin', !norm(S.atual.cubo).opc.totLin),
     cvtc: () => opcao('totCol', !norm(S.atual.cubo).opc.totCol),
     cvcalor: () => opcao('calor', !norm(S.atual.cubo).opc.calor),
+    cvgtipo: b => { const c = norm(S.atual.cubo); c.opc.tipoGraf = b.dataset.v; c.opc.grafico = true; dirty(); refrescar(); },
     cvvis: b => opcao('grafico', b.dataset.v ? b.dataset.v === 'g' : !norm(S.atual.cubo).opc.grafico),
     cvlado: () => { CUBO.side = !CUBO.side; try { localStorage.setItem('da.cubo.side', CUBO.side ? '1' : '0'); } catch (e) { } $('#pv')?.classList.toggle('noside', !CUBO.side); renderRibbon(); },
     cvgiro: () => { CUBO.giro = !CUBO.giro; try { localStorage.setItem('da.cubo.giro', CUBO.giro ? '1' : '0'); } catch (e) { } const b = $('.pvb-giro'); if (b) { b.classList.toggle('on', CUBO.giro); b.title = CUBO.giro ? 'Parar o giro automático' : 'Girar automaticamente'; } },

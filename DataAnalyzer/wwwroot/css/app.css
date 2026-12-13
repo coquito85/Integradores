@@ -4058,3 +4058,24 @@ table.xl {
 .pv-areas .pv-z { min-height: 62px; padding: 4px 8px 5px; }
 .pv-areas .pv-zb { gap: 4px; }
 .pv-areas .pv-ph { padding: 2px 4px; font-size: 11px; }
+
+/* ----- tipos de gráfico do cubo ----- */
+.pv-seg.gt button { padding: 0 9px; }
+.pv-seg.gt button + button { border-left: 1px solid var(--field-line); }
+.pv-svg .ln { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.pv-svg .fatia { stroke: var(--card); stroke-width: 2; }
+.pv-svg .fatia:hover { filter: brightness(1.08); }
+.pv-svg .pl { fill: #fff; font-size: 12px; font-weight: 700; pointer-events: none; }
+.pv-svg .ct { font-size: 22px; font-weight: 700; fill: var(--txt); }
+.pv-svg .furo { fill: var(--card); }
+.pv-pie { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; padding: 6px 4px; }
+.pv-pie svg.pie { flex: none; max-width: 100%; height: auto; }
+.pv-pl { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 240px; max-width: 460px; display: flex; flex-direction: column; gap: 5px; }
+.pv-pl li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 6px; border-radius: 6px; }
+.pv-pl li:hover { background: var(--bg); }
+.pv-pl li i { flex: none; width: 11px; height: 11px; border-radius: 3px; }
+.pv-pl li .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-pl li small { width: 46px; text-align: right; color: var(--mut); }
+.pv-svg .vl { paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
+
+.fbar.oculta { display: none; }
