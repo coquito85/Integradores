@@ -20,6 +20,16 @@ window.EditorConsulta = function (ctx) {
     const banco = () => oc()?.tipo === 'db';
     const definida = p => !!p.consulta?.tabelas?.length && p.consulta.conexaoId === p.origem.conexaoId;
     const chaveMapa = () => `${P().destino.conexaoId}|${P().destino.objeto}`;
+    const folhas = () => oc()?.tipo === 'online';
+    /** As abas que estão no quadro são as que a origem lê. */
+    const sincronizarAbas = () => {
+        if (!folhas()) return;
+        const q = P().consulta;
+        const abas = q.tabelas.map(t => t.nome), aba = id => tab(id).nome;
+        const joins = q.joins.map(j => ({ tipo: j.tipo, a: aba(j.a.t), ac: j.a.c, b: aba(j.b.t), bc: j.b.c }));
+        P().origem.objeto = !abas.length ? '' : joins.length ? 'juncao:' + JSON.stringify({ abas, joins }) : 'abas:' + abas.join('/');
+        dirty();
+    };
     const tab = id => P().consulta.tabelas.find(t => t.id === id);
     const nomeSaida = c => c.alias || c.c;
 
@@ -44,7 +54,11 @@ window.EditorConsulta = function (ctx) {
         const p = P();
         try {
             await lista(V.tabO, p.origem.conexaoId);
-            if (oc() && !banco() && !p.consulta.tabelas.length) await addTabela(0, false);
+            if (folhas() && p.consulta.tabelas.some(t => !t.nome)) p.consulta.tabelas = [];   // cartão antigo, com tudo junto
+            if (oc() && !banco() && !p.consulta.tabelas.length) {
+                const qtd = folhas() ? (V.tabO[p.origem.conexaoId] || []).length : 1;
+                for (let i = 0; i < qtd; i++) await addTabela(i, false);
+            }
         } catch { }
         // O destino só é consultado no passo 2 (Mapeamento): no passo 1 só a origem importa,
         // e um destino indisponível (ex.: Access em app 64 bits) não pode gerar erro aqui.
@@ -68,12 +82,13 @@ window.EditorConsulta = function (ctx) {
 
     async function addTabela(i, marcar = true) {
         const p = P(), q = p.consulta, t = V.tabO[p.origem.conexaoId][i];
-        if (!t) return;
+        if (!t || (folhas() && q.tabelas.some(x => x.nome === t.nome))) return;
         const cols = await call('conexoes.colunas', { conexaoId: p.origem.conexaoId, esquema: t.esquema || '', nome: t.nome });
         let n = 1;
         while (q.tabelas.some(x => x.alias === 't' + n)) n++;
         const nova = { id: uid(), nome: t.nome, esquema: t.esquema, alias: 't' + n, cols, x: 16 + q.tabelas.length * 310, y: 16 };
         q.tabelas.push(nova);
+        sincronizarAbas();
         if (banco() && marcar) cols.forEach(c => marcarCampo(nova, c.nome, true));
         if (marcar) mudou();
     }
@@ -98,7 +113,7 @@ window.EditorConsulta = function (ctx) {
         return (S.preview?.colunas || []).map(nome => ({ nome, tipo: 'texto' }));
     }
 
-    function mudou() {
+    function mudou() { sincronizarAbas();
         V.sql = ''; V.res = null; S.preview = null; S.colunas = [];
         const nomes = new Set(saidas().map(s => s.nome));
         P().destino.mapa = P().destino.mapa.filter(m => nomes.has(m.de));
@@ -318,6 +333,7 @@ window.EditorConsulta = function (ctx) {
             q.campos = q.campos.filter(c => c.t !== id);
             q.filtros = q.filtros.filter(f => f.t !== id);
             q.joins = q.joins.filter(j => j.a.t !== id && j.b.t !== id);
+            sincronizarAbas();
             mudou();
         },
         deljoin: b => { P().consulta.joins.splice(+b.dataset.i, 1); mudou(); },

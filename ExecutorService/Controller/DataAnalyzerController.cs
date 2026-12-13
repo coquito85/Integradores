@@ -322,6 +322,7 @@ namespace ExecutorService.Controller
         private static string TestarConexao(JsonObject c)
         {
             var tipo = SourceReader.S(c, "tipo");
+            if (tipo == "online") return SourceReader.TestarOnline(c);
             if (tipo == "db")
             {
                 using var db = SourceReader.Abrir(c);
@@ -368,19 +369,22 @@ namespace ExecutorService.Controller
         private JsonObject Conexao(string? id) =>
             _conexoes.Obter(id) ?? throw new GeneratorException("Selecione a conexão.");
 
+     
         private Task<JsonArray> ListarTabelasAsync(string conexaoId)
         {
             var con = Conexao(conexaoId);
+            if (SourceReader.S(con, "tipo") == "online") return Task.Run(() => SourceReader.ListarAbas(con));
             GarantirProvider(con);
             return Rodar(UsaAccess(con), () => EsquemaBanco.Tabelas(con));
         }
-
         private Task<JsonArray> ListarColunasAsync(string conexaoId, string esquema, string nome)
         {
             var con = Conexao(conexaoId);
+            if (SourceReader.S(con, "tipo") == "online") return Task.Run(() => SourceReader.ColunasDaAba(con, nome));
             GarantirProvider(con);
             return Rodar(UsaAccess(con), () => EsquemaBanco.Colunas(con, esquema, nome));
         }
+    
 
         private string MontarSql(JsonObject processo)
         {

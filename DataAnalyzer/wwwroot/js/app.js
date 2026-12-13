@@ -64,11 +64,11 @@
     /* o destino está completo? (arquivo não precisa de objeto; banco precisa de tabela; upsert precisa de chave) */
     const destOk = p => {
         const dc = conn(p.destino.conexaoId), o = objDestino(dc);
-        return !!dc && (!o?.req || !!p.destino.objeto.trim()) && (p.destino.modo !== 'upsert' || (dc.tipo === 'db' && !!(p.destino.chave || '').trim()));
+        return !!dc && dc.tipo !== 'online' && (!o?.req || !!p.destino.objeto.trim()) && (p.destino.modo !== 'upsert' || (dc.tipo === 'db' && !!(p.destino.chave || '').trim()));
     };
     const destTxt = p => { const dc = conn(p.destino.conexaoId); return dc ? `${dc.nome}${p.destino.objeto && objDestino(dc) ? ' → ' + p.destino.objeto : ''}` : 'Nenhuma conexão'; };
     const sig = c => c.tipo === 'db' ? (PROV[c.provider]?.sig || 'DB') : c.tipo.toUpperCase();
-    const descCon = c => c.tipo === 'db' ? `${PROV[c.provider]?.nome || 'Banco'} · ${c.stringConexao ? 'string de conexão personalizada' : c.servidor || c.arquivo || ''}` : `${c.tipo.toUpperCase()} · ${c.arquivo || ''}`;
+    const descCon = c => c.tipo === 'db' ? `${PROV[c.provider]?.nome || 'Banco'} · ${c.stringConexao ? 'string de conexão personalizada' : c.servidor || c.arquivo || ''}` : `${c.tipo.toUpperCase()} · ${c.arquivo || c.url || ''}`;
     const getP = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
     const setP = (o, p, v) => { const k = p.split('.'); const l = k.pop(); k.reduce((a, x) => a[x], o)[l] = v; };
     const fmtN = v => { const n = Number(v); return v !== '' && v != null && isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 4 }) : v; };
@@ -150,7 +150,7 @@
         const dc = conn(p.destino.conexaoId);
         l.push({
             ok: destOk(p), req: false, t: !dc ? 'Destino não definido — a execução só lerá e corrigirá.'
-                : !destOk(p) ? (p.destino.modo === 'upsert' ? (conn(p.destino.conexaoId).tipo !== 'db' ? 'Atualizar/Inserir só funciona com banco de dados.' : 'Modo Atualizar/Inserir: informe a(s) coluna(s)-chave.') : 'Destino: informe a tabela.')
+                : !destOk(p) ? (conn(p.destino.conexaoId).tipo === 'online' ? 'Planilha online é somente leitura. Escolha outro destino.' : p.destino.modo === 'upsert' ? (conn(p.destino.conexaoId).tipo !== 'db' ? 'Atualizar/Inserir só funciona com banco de dados.' : 'Modo Atualizar/Inserir: informe a(s) coluna(s)-chave.') : 'Destino: informe a tabela.')
                     : `Destino: ${destTxt(p)}`
         });
         return l;
@@ -313,6 +313,8 @@
         $('.fbar')?.classList.toggle('oculta', S.tab !== 'previa');   // barra de fórmulas/seleção só faz sentido na grade da Prévia
         const sv = $('.xl-scroll'); if (keep && sv) XL.scroll = { t: sv.scrollTop, l: sv.scrollLeft }; if (!keep) XL.scroll = null;
         let body = '';
+        const folhas = pv && pv.colunas[0] === COL_FOLHA ? [...new Set(pv.corrigido.map(r => r[0]))] : [];
+        if (folhas.length && !folhas.includes(S.folha)) S.folha = folhas[0];   // nunca mostra as abas juntas
         if (S.tab === 'previa') {
             if (!pv) body = blankSheet('eye', 'Nenhum dado carregado', oc ? 'Leia a origem para ver os dados. As células alteradas pelas correções ficam destacadas.' : 'Escolha a conexão de origem para começar.',
                 oc ? ['preview', 'refresh', 'Atualizar dados'] : ['pickcon', 'plug', 'Escolher origem', 'data-alvo="origem"']);
@@ -325,7 +327,7 @@
             body = CB.html();
         } else if (S.tab === 'fluxo') {
             const dc = conn(p.destino.conexaoId);
-            const nodes = [['db', 'Origem', oc ? `${oc.nome}${p.origem.objeto ? ' · ' + p.origem.objeto : ''}` : 'Nenhuma conexão'],
+            const nodes = [['db', 'Origem', oc ? `${oc.nome}${p.origem.objeto && oc.tipo !== 'online' ? ' · ' + p.origem.objeto : ''}` : 'Nenhuma conexão'],
             ['wand', 'Correções', `${p.correcoes.filter(r => r.ativa !== false).length} regra(s) ativa(s)`],
             ['cube', 'Cubo', p.cubo.ativo ? `${p.cubo.dimensoes.length} dim. · ${p.cubo.medidas.length} medida(s)` : 'Não será gerado'],
             ['db', 'Destino', destTxt(p)]];
@@ -339,7 +341,7 @@
         }
         const n = { previa: pv && pv.corrigido.length - COL.fora().size, cubo: CB.contagem(), log: S.log.length };
         const T = (k, i, t) => `<button class="stab ${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${ic(i, 14)}${t}${n[k] ? `<span class="n">${n[k].toLocaleString('pt-BR')}</span>` : ''}</button>`;
-        el.innerHTML = `<div class="sheet">${body}</div><div class="stabs"><button class="stab ${S.tab === 'previa' && !S.aba ? 'on' : ''}" data-act="colaba" data-v="">${ic('eye', 14)}Prévia${n.previa ? `<span class="n">${n.previa.toLocaleString('pt-BR')}</span>` : ''}</button>${COL.botoesAbas()}${T('cubo', 'cube', 'Cubo')}${T('fluxo', 'flow', 'Fluxo')}${T('log', 'list', 'Log')}</div>`;
+        el.innerHTML = `<div class="sheet">${body}</div><div class="stabs">${folhas.length ? '' : `<button class="stab ${S.tab === 'previa' && !S.aba ? 'on' : ''}" data-act="colaba" data-v="">${ic('eye', 14)}Prévia${n.previa ? `<span class="n">${n.previa.toLocaleString('pt-BR')}</span>` : ''}</button>`}${folhas.map(f => `<button class="stab ${S.tab === 'previa' && !S.aba && S.folha === f ? 'on' : ''}" data-act="folha" data-v="${esc(f)}">${esc(f)}<span class="n">${pv.corrigido.filter(r => r[0] === f).length}</span></button>`).join('')}${COL.botoesAbas()}${T('cubo', 'cube', 'Cubo')}${T('fluxo', 'flow', 'Fluxo')}${T('log', 'list', 'Log')}</div>`;
         const av = S.tab === 'previa' && pv?.avisos?.length ? pv.avisos : [];
         $('#msgbar').innerHTML = (S.tab === 'previa' && S.filtro && pv ? OPS.barraFiltro() : '') + av.map(a => `<div class="msg">${ic('alert', 15)}${esc(a)}</div>`).join('');
         xlMontar();
@@ -448,7 +450,7 @@
         M = {
             ed, status: '', statusCls: '', title: c ? 'Editar conexão' : 'Nova conexão',
             body: () => {
-                const tipos = [['db', 'Banco de dados'], ['xl', 'Excel'], ['csv', 'CSV'], ['txt', 'TXT'], ['json', 'JSON'], ['xml', 'XML']];
+                const tipos = [['db', 'Banco de dados'], ['xl', 'Excel'], ['online', 'Planilha online'], ['csv', 'CSV'], ['txt', 'TXT'], ['json', 'JSON'], ['xml', 'XML']];
                 let h = f('nome', 'Nome', 'Ex.: Cliente — produção') + `<label class="lbl">Tipo</label><div class="seg">${tipos.map(([k, v, soon]) => `<button data-act="mtipo" data-v="${k}" class="${ed.tipo === k ? 'on' : ''}" ${soon ? 'disabled' : ''}>${v}${soon ? '<small>EM BREVE</small>' : ''}</button>`).join('')}</div>`;
                 if (ed.tipo === 'db') {
                     h += `<label class="lbl">Provider</label><div class="prov">${Object.entries(PROV).map(([k, v]) => `<button data-act="mprov" data-v="${k}" class="${ed.provider === k ? 'on' : ''}" ${S.info.providersDesativados?.includes(k) ? 'disabled title="Disponível somente na versão de 32 bits (x86)"' : ''}><b>${v.sig}</b><small>${v.nome}</small></button>`).join('')}</div>`;
@@ -460,6 +462,11 @@
                         if (ed.provider === 'sqlserver') h += `<label class="chk"><input type="checkbox" data-m="winauth" ${ed.winauth ? 'checked' : ''}> Autenticação do Windows</label>`;
                         if (!ed.winauth) h += f('usuario', 'Usuário') + `<label class="lbl">Senha</label><input type="password" data-m="senhaNova" placeholder="${ed.temSenha ? '•••••• (mantida se vazio)' : ''}">`;
                     }
+                } else if (ed.tipo === 'online') {
+                    h += f('url', 'Link do Google Sheets ou Excel Online', 'https://docs.google.com/spreadsheets/d/…') +
+                        f('planilha', 'Planilha (aba) — vazio = a primeira', 'Ex.: Backlog') +
+                        `<p class="hint">Somente leitura. O link precisa permitir “Qualquer pessoa com o link”. Use “Testar conexão” para ver as abas.</p>` +
+                        `<label class="chk"><input type="checkbox" data-m="cabecalho" ${ed.cabecalho !== false ? 'checked' : ''}> A primeira linha contém os nomes das colunas</label>`;
                 } else {
                     h += arq('Arquivo', { xl: 'Excel|*.xlsx;*.xlsm|Todos|*.*', csv: 'CSV|*.csv;*.txt|Todos|*.*', txt: 'TXT|*.txt;*.dat|Todos|*.*', json: 'JSON|*.json|Todos|*.*', xml: 'XML|*.xml|Todos|*.*' }[ed.tipo], true) +
                         (ed.tipo === 'xl' ? f('planilha', 'Planilha (aba) — vazio = a primeira', 'Ex.: Clientes') : '');
@@ -492,7 +499,7 @@
         const lista = so ? [fx] : ordenadas();
         openModal({
             title: 'Escolher conexão', body: () => `<div class="pick">${lista.map(c => `<div class="conn" data-act="pick" data-alvo="${alvo}" data-id="${c.id}"><div class="badge">${sig(c)}</div><div class="t"><b>${esc(c.nome)}</b><small>${esc(descCon(c))}</small></div>${c.fixada ? `<span class="fx" title="Conexão fixada">${icEstrela(true, 16)}</span>` : ''}</div>`).join('') || '<p class="hint">Nenhuma conexão cadastrada.</p>'}</div>`,
-            footer: () => `<button class="btn" data-act="newcon">${ic('plus')} Nova conexão</button>${so && S.conexoes.length > 1 ? `<button class="btn" data-act="pickall" data-alvo="${alvo}">Mostrar todas (${S.conexoes.length})</button>` : ''}<span class="sp"></span><button class="btn" data-act="mclose">Fechar</button>`
+            footer: () => `<button class="btn" data-act="newcon">${ic('plus')} Nova conexão</button>${so && S.conexoes.length > 1 ? `<button class="btn" data-act="pickall" data-alvo="${alvo}">Mostrar todas (${S.conexoes.length})</button>` : ''}<span class="sp"></span>${alvo === 'destino' && S.atual.destino.conexaoId ? `<button class="btn" data-act="semdest">Sem destino</button>` : ''}<button class="btn" data-act="mclose">Fechar</button>`
         });
     }
 
@@ -534,6 +541,8 @@
             toast(ligar ? `"${c.nome}" fixada: ela vem primeiro e já entra nos processos novos.` : 'Conexão desafixada.');
         },
         pick: b => { if (b.dataset.alvo === 'origem' && S.atual.origem.conexaoId !== b.dataset.id) { S.lay = COL.vazio(); S.aba = ''; COL.salvar(); } S.atual[b.dataset.alvo].conexaoId = b.dataset.id; closeModal(); dirty(); renderLeft(); renderRight(); if (S.page === 'consulta') CQ.abrir(); },
+        folha: b => { S.folha = b.dataset.v; S.aba = ''; S.tab = 'previa'; XL.a = XL.f = null; renderRight(false); renderRibbon(); },
+        semdest: () => { S.atual.destino.conexaoId = ''; closeModal(); dirty(); renderLeft(); renderRight(); },
         newcon: () => modalCon(),
         editcon: b => modalCon(conn(b.dataset.id)),
         delcon: async b => { if (!await confirmar('Excluir esta conexão?', 'Excluir')) return; await call('conexoes.delete', { id: b.dataset.id }); await recarregar(); viewCon(); },
@@ -1378,26 +1387,37 @@
         XL.ord = ord;
     }
 
+    const COL_FOLHA = 'Aba da planilha';   // mesmo nome gerado pelo SourceReader
+    /** Há cabeçalho no lugar de A, B, C…? Automático quando a conexão diz que a 1ª linha tem os nomes. */
+    S.temCab = () => {
+        if (S.lay.cab1 || S.lay.cabLinhas.length > 0) return true;
+        const c = conn(S.atual.origem.conexaoId);
+        return !S.lay.semCab && ['online', 'xl', 'csv', 'txt'].includes(c?.tipo) && c.cabecalho !== false;
+    };
     const xlOcultas = k => k === 'previa' ? S.lay.ocultas : XL.hidden[k];
 
     function xlHtml(kind, cols, rows, opt = {}) {
         if (kind === 'previa') opt = { ...opt, fmt: (v, ci) => COL.formatar(v, cols[ci]) };
         XL.kind = kind; XL.cols = cols; XL.rows = rows; XL.opt = opt; XL.ro = !!opt.somenteLeitura; XL.editavel = !!opt.editavel;
         XL.edSet = new Set(kind === 'previa' ? (S.atual.edicoes || []).map(e => e.linha + '|' + e.coluna) : []);
-        XL.vis = cols.map((_, i) => i).filter(i => !xlOcultas(kind).includes(cols[i]) && (kind !== 'previa' || COL.visivel(cols[i])));
+        const folha = kind === 'previa' && !S.aba && cols[0] === COL_FOLHA && rows.some(r => r[0] === S.folha) ? S.folha : '';
+        const daFolha = folha ? rows.filter(r => r[0] === folha) : null;
+        XL.vis = cols.map((_, i) => i).filter(i => !xlOcultas(kind).includes(cols[i]) && (kind !== 'previa' || COL.visivel(cols[i]))
+            && (!folha || (i > 0 && daFolha.some(r => r[i] != null))));   // só as colunas que a guia usa
         if (XL.sort[kind] && !XL.vis.includes(XL.sort[kind].ci)) XL.sort[kind] = null;
         xlOrdenar();
         /* linha 1 = nomes lidos da origem: linha comum, selecionável e copiável como as demais (índice -1; só leitura).
            Some quando ela vira o cabeçalho. */
-        XL.r1 = kind === 'previa' && !(S.lay.cab1 || S.lay.cabLinhas.length > 0);
+        XL.r1 = kind === 'previa' && !S.temCab();
         if (XL.r1) { rows[-1] = cols; XL.ord.unshift(-1); } else delete rows[-1];
         if (kind === 'previa' && !S.filtro) { const fora = COL.fora(); if (fora.size) XL.ord = XL.ord.filter(ri => !fora.has(S.preview?.indices?.[ri] ?? ri)); }
+        if (folha) XL.ord = XL.ord.filter(ri => ri < 0 || rows[ri][0] === folha);
         const w = ci => XL.larg[kind][cols[ci]] || 140;
         const total = RW + XL.vis.reduce((s, ci) => s + w(ci), 0);
         const busca = `<div class="xl-find" ${XL.busca.aberta ? '' : 'hidden'}>${ic('search', 14)}<input type="text" id="xlq" placeholder="Pesquisar nos dados…" value="${esc(XL.busca.q)}" autocomplete="off">
     <span class="xl-hits" id="xlhits"></span><button class="ibtn" data-act="xlprev" title="Anterior (Shift+Enter)">▲</button><button class="ibtn" data-act="xlnext" title="Próximo (Enter)">▼</button><button class="ibtn" data-act="xlclose">${ic('x', 15)}</button></div>`;
         /* A linha 1 é uma linha comum (os nomes lidos da origem). Só vira cabeçalho, no lugar de A, B, C…, quando o usuário pede. */
-        const cabUsada = kind === 'previa' && (S.lay.cab1 || S.lay.cabLinhas.length > 0);
+        const cabUsada = kind === 'previa' && S.temCab();
         XL.topo = cabUsada; XL.base = cabUsada ? 2 + S.lay.cabLinhas.length : 1;
         const sortBtn = ci => { const s = XL.sort[kind]; return `<button class="xl-so ${s && s.ci === ci ? 'on' : ''}" data-act="xlsort" data-ci="${ci}" title="Classificar">${s && s.ci === ci ? (s.dir === 'asc' ? '▲' : '▼') : ic('sort', 12)}</button>`; };
         const letras = XL.vis.map(ci => `<th class="xl-ch" data-ci="${ci}" data-let="${colLetra(ci)}"><span class="xl-ct">${colLetra(ci)}</span>${sortBtn(ci)}<i class="xl-rs" data-ci="${ci}"></i></th>`).join('');

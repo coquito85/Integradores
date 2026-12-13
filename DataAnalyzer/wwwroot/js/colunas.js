@@ -185,7 +185,7 @@ window.Colunas = function (ctx) {
        (arquivos com título antes do cabeçalho precisam de dois cliques). */
     async function cabecalho() {
         if (!gradePronta()) return;
-        if (!S.lay.cab1 && !S.lay.cabLinhas.length) { S.lay.cab1 = true; return atualizar(); }   // 1º clique: a linha 1 (nomes lidos) vira o cabeçalho no lugar de A, B, C…
+        if (!S.temCab()) { S.lay.cab1 = true; S.lay.semCab = false; return atualizar(); }   // 1º clique: a linha 1 (nomes lidos) vira o cabeçalho no lugar de A, B, C…
         const pv = S.preview, ja = fora(), dados = S.modo === 'original' ? pv.original : pv.corrigido;
         const ri = dados.findIndex((_, i) => !ja.has(indice(i))); if (ri < 0) return toast('Não há linhas para usar como cabeçalho.', 'err');
         const usados = new Set(), nomes = {};
@@ -198,7 +198,7 @@ window.Colunas = function (ctx) {
     }
     async function desfazerCabecalho() {
         if (!gradePronta()) return;
-        S.lay.cab1 = false; S.lay.cabLinhas = []; S.lay.nomes = {}; await atualizar();
+        S.lay.cab1 = false; S.lay.semCab = true; S.lay.cabLinhas = []; S.lay.nomes = {}; await atualizar();
     }
     async function removerLinhas() {
         if (!gradePronta()) return;
@@ -322,7 +322,7 @@ window.Colunas = function (ctx) {
                 rbC(b('lincab', 'table', 'Como cabeçalho', 'A linha 1 passa a ser o cabeçalho, no lugar de A, B, C… Cada novo clique promove a linha seguinte'),
                     b('linfrz', 'pin', L.frzLin ? 'Descongelar' : 'Congelar', 'Fixa no topo as linhas até a linha selecionada', { on: !!L.frzLin }),
                     m('eye', 'Ocultar / Mostrar', rbI('linrem', 'Ocultar linhas selecionadas', { ico: 'x' }) + rbI('lindesf', `Mostrar todas${nLin ? ` (${nLin} oculta${nLin > 1 ? 's' : ''})` : ''}`, { ico: 'eye', a: nLin ? '' : 'disabled' }), 'Oculta as linhas selecionadas ou volta a mostrar as ocultas')),
-                L.cab1 || L.cabLinhas.length ? rbC(b('lincabdesf', 'refresh', 'Desfazer cabeçalho', 'Volta aos nomes originais')) : '')
+                S.temCab() ? rbC(b('lincabdesf', 'refresh', 'Desfazer cabeçalho', 'Volta aos nomes originais')) : '')
             + rbG('Aparência',
                 rbC(m('wand', 'Cor', rbI('colcor', 'Cor da coluna…', { ico: 'wand' }) + rbI('celcor', 'Cor das células…', { ico: 'wand' }), 'Cor de fundo'),
                     m('alesq', 'Alinhar', rbI('celesq', 'Esquerda', { ico: 'alesq' }) + rbI('celcen', 'Centro', { ico: 'alcen' }) + rbI('celdir', 'Direita', { ico: 'aldir' }), 'Alinhamento do conteúdo das células'),
