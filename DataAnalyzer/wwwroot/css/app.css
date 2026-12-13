@@ -4295,3 +4295,19 @@ table.xl {
     .pv.noside .pv-hdl svg {
         transform: rotate(90deg)
     }
+
+/* combinar: mesclar consultas e exportar abas */
+.cb-lista { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px; background: var(--card) }
+.cb-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.cb-it { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px }
+.cb-it:hover { background: var(--pri-soft) }
+.cb-it.off { opacity: .5; cursor: default }
+.cb-it .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.cb-it small { color: var(--mut); font-size: 11.5px }
+.cb-it input { margin: 0 }
+.cb-duas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.cb-fixo { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 13px }
+.cb-fixo small { display: block; color: var(--mut); font-size: 11.5px }
+.cb-par { display: flex; align-items: center; gap: 8px; margin-bottom: 6px }
+.cb-par select { flex: 1; min-width: 0 }
+.cb-par .eq { color: var(--mut); font-weight: 700 }

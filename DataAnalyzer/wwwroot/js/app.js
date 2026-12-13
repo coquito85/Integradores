@@ -191,7 +191,7 @@
         inicio() {
             const p = S.atual, oc = conn(p.origem.conexaoId), pv = S.preview, busy = !!S.busy;
             const abrir = S.processos.length ? S.processos.map(x => `<button class="xl-mi ${x.id === p.id ? 'cur' : ''}" data-act="abrirmenu" data-id="${x.id}">${ic('flow', 14)}${esc(x.nome)}</button>`).join('') : '<div class="xl-mi" style="opacity:.6">Nenhum processo salvo</div>';
-            return rbG('Arquivo', rbB('novo', 'plus', 'Novo', { big: 1 }), rbB('salvar', 'save', 'Salvar', { big: 1, tip: 'Ctrl+S' }), rbM('folder', 'Abrir', abrir, { big: 1 }))
+            return rbG('Arquivo', rbB('novo', 'plus', 'Novo', { big: 1 }), rbB('salvar', 'save', 'Salvar', { big: 1, tip: 'Ctrl+S' }), rbM('folder', 'Abrir', abrir, { big: 1 }), rbB('cbexportar', 'xlsx', 'Exportar Excel', { big: 1, dis: busy, tip: 'Grava todas as abas abertas num único arquivo Excel, uma planilha por aba' }))
                 + rbG('Origem', rbB('pickcon', 'plug', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="origem"', sub: oc?.nome || 'Selecionar…', tip: oc?.arquivo || '' }),
                     oc?.tipo === 'db' ? rbC(CQ.definida(p) ? `<span class="rb-note" title="${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}">Consulta visual: ${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}</span>` : rbIn('Tabela, view ou SELECT', 'origem.objeto', p.origem.objeto, { ph: 'Ex.: CLIENTES' }), rbB('qeditor', 'db', 'Editor de consulta', { tip: 'Escolha tabelas, campos, joins, filtros e agrupamentos' })) : oc ? rbC(`<span class="rb-note arq">${esc(oc.arquivo || '')}</span>`) : '')
                 + rbG('Dados', rbC(rbB('preview', 'refresh', 'Atualizar', { dis: busy, tip: 'Atualizar dados (F5)' }), rbB('oprest', 'history', 'Restaurar', { dis: busy || !oc, tip: 'Restaurar dados: volta aos dados originais da origem (descarta correções, edições e filtros)' })), rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv || !!S.filtro })))
@@ -203,7 +203,7 @@
             const p = S.atual, tot = p.correcoes.length, ativ = p.correcoes.filter(r => r.ativa !== false).length;
             return rbG('Processo', rbC(rbRegras(p, true), rbB('addr', 'plus', 'Adicionar correção'), rbB('limparr', 'trash', 'Limpar todas', { dis: !tot, tip: `${ativ} ativa(s) de ${tot}` })));
         },
-        operacoes() { return OPS.ribbon(); },
+        operacoes() { return OPS.ribbon() + CMB.ribbon(); },
         planilha() { return COL.ribbon() + RIB.correcoes(); },
         cubo() { return CB.ribbon(); },
         destino() {
@@ -361,7 +361,7 @@
 
     function renderFoot() {
         const el = $('#foot'); if (!el) return; const run = S.busy === 'exec', pv = S.preview;
-        const st = run ? (S.log.at(-1)?.msg || 'Executando…') : S.busy === 'prev' ? 'Lendo dados…' : S.dirty ? 'Alterações não salvas.' : !S.atual.id ? 'Processo novo — ainda não salvo.' : 'Pronto';
+        const st = run ? (S.log.at(-1)?.msg || 'Executando…') : S.busy === 'prev' ? 'Lendo dados…' : S.dirty || !S.atual.id ? '' : 'Pronto';     // “não salvo” já aparece ao lado do nome do processo
         el.innerHTML = `<span class="st ${S.dirty && !S.busy ? 'dirty' : ''}">${esc(st)}</span>${run ? `<div class="bar"><i style="width:${S.pct}%"></i></div>` : ''}<span class="sp"></span><span id="xlstatus"></span>
     ${pv ? `<span class="chip">${pv.lidas.toLocaleString('pt-BR')} lidas</span><span class="chip warn">${pv.alteracoes} células corrigidas</span><span class="chip">${pv.removidas} duplicadas removidas</span>` : ''}`;
         xlStatus(); updTitle();
@@ -374,18 +374,22 @@
     const dirty = () => { S.dirty = true; renderFoot(); renderRibbon(); };
 
     /* ---------------------------------------------------------------- ações do processo */
+    const derivada = () => { if (!S.atual.derivado) return false; toast('Esta aba é o resultado de uma mesclagem e não é salva como processo. Use Exportar Excel para guardar.', 'err'); return true; };
     async function salvarProc() {
+        if (derivada()) return;
         S.atual = await call('processos.save', S.atual); COL.salvar(); S.processos = await call('processos.list'); S.dirty = false;
         renderSide(); renderLeft(); renderFoot(); renderRibbon(); toast('Processo salvo.');
     }
     function falhaOrigem() { const v = validar().find(x => x.req && !x.ok); return v?.t; }
     async function preview() {
+        if (S.atual.derivado) return toast('Resultado de mesclagem: para atualizar, refaça em Análise › Mesclar consultas.', 'err');
         const f = falhaOrigem(); if (f) { S.tab = 'fluxo'; renderRight(); return toast(f, 'err'); }
         S.busy = 'prev'; renderFoot(); renderRibbon();
         try { S.preview = await call('run.preview', { processo: S.atual }); S.colunas = S.preview.colunas; if (S.tab !== 'cubo') S.tab = 'previa'; S.busy = ''; await OPS.reaplicar(); }
         catch { /* toast já exibido */ } finally { S.busy = ''; renderLeft(); renderRight(); renderFoot(); renderRibbon(); }
     }
     async function executar() {
+        if (derivada()) return;
         const f = falhaOrigem(); if (f) { S.tab = 'fluxo'; renderRight(); return toast(f, 'err'); }
         if (S.dirty || !S.atual.id) await salvarProc();
         S.busy = 'exec'; S.filtro = null; S.pct = 0; S.log = []; S.ran = false; S.tab = 'log'; XL.a = XL.f = null; renderRight(false); renderFoot(); renderRibbon();
@@ -1787,6 +1791,9 @@
 
     const COL = Colunas({ S, A, XL, $, esc, ic, IC, toast, confirmar, openModal, closeModal, renderRight, renderRibbon, rbB, rbG, rbC, rbM, rbI, rbH, xlNum, call, conn, dirty, preview, reaplicar: () => OPS.reaplicar(), renderLeft, xlSelRange, xlColsSel, xlAutoLargura, xlLargura, RW });
     S.lay = COL.vazio();
+
+    /* mesclar consultas entre abas + exportar todas as abas para um único .xlsx (js/combinar.js) */
+    const CMB = Combinar({ S, A, esc, ic, IC, toast, openModal, closeModal, rbB, rbG, rbC, abaNova, vazioAba, novoProc });
 
     const CQ = EditorConsulta({ S, A, $, esc, ic, call, toast, dirty, conn, descCon, sig, go, executar });
 
