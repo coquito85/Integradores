@@ -313,28 +313,29 @@ window.Colunas = function (ctx) {
         const fm = (v, l, ex, tip) => rbI('fmtcol', l, { a: `data-v="${v}"`, ex, tip });          // só muda a exibição na grade
         const rg = (op, l, ex, tip) => rbI('xlop', l, { a: `data-op="${op}"`, sel: 1, ex, tip });  // vira regra de correção
         return rbG('Colunas',
-                rbC(b('colren', 'edit', 'Renomear', 'Renomeia a primeira coluna selecionada'), b('colocu', 'eye', 'Ocultar / Mostrar', 'Com seleção: oculta. Sem seleção: escolhe o que mostrar')),
-                rbC(b('colrem', 'trash', 'Remover', 'Tira as colunas selecionadas da grade'), b('colfrz', 'pin', L.congelar ? 'Descongelar' : 'Congelar', 'Fixa as colunas até a selecionada', { on: !!L.congelar })),
-                rbC(m('resize', 'Auto ajuste', rbI('colaj', 'Colunas selecionadas', { a: 'data-t="sel"', ico: 'resize' }) + rbI('colaj', 'Todas as colunas', { a: 'data-t="todas"', ico: 'resize' }) + '<hr>' + rbI('colaj', 'Largura padrão', { a: 'data-t="padrao"', ico: 'refresh' }), 'Largura das colunas'),
-                    b('colmov', 'layers', 'Mover para aba…', 'Leva as colunas para outra aba da planilha')),
-                nRem ? rbC(b('coldesf', 'refresh', `Desfazer remoção (${nRem})`, 'Traz de volta as colunas removidas')) : '')
+            rbC(b('colren', 'edit', 'Renomear', 'Renomeia a primeira coluna selecionada'), b('colocu', 'eye', 'Ocultar / Mostrar', 'Com seleção: oculta. Sem seleção: escolhe o que mostrar')),
+            rbC(b('colrem', 'trash', 'Remover', 'Tira as colunas selecionadas da grade'), b('colfrz', 'pin', L.congelar ? 'Descongelar' : 'Congelar', 'Fixa as colunas até a selecionada', { on: !!L.congelar })),
+            rbC(m('resize', 'Auto ajuste', rbI('colaj', 'Colunas selecionadas', { a: 'data-t="sel"', ico: 'resize' }) + rbI('colaj', 'Todas as colunas', { a: 'data-t="todas"', ico: 'resize' }) + '<hr>' + rbI('colaj', 'Largura padrão', { a: 'data-t="padrao"', ico: 'refresh' }), 'Largura das colunas'),
+                b('colmov', 'layers', 'Mover para aba…', 'Leva as colunas para outra aba da planilha')),
+            nRem ? rbC(b('coldesf', 'refresh', `Desfazer remoção (${nRem})`, 'Traz de volta as colunas removidas')) : '')
             + rbG('Linhas',
                 rbC(b('lincab', 'table', 'Como cabeçalho', 'A linha 1 passa a ser o cabeçalho, no lugar de A, B, C… Cada novo clique promove a linha seguinte'),
-                    b('linfrz', 'pin', L.frzLin ? 'Descongelar linha' : 'Congelar linha', 'Fixa no topo as linhas até a linha selecionada', { on: !!L.frzLin }),
+                    b('linfrz', 'pin', L.frzLin ? 'Descongelar' : 'Congelar', 'Fixa no topo as linhas até a linha selecionada', { on: !!L.frzLin }),
                     m('eye', 'Ocultar / Mostrar', rbI('linrem', 'Ocultar linhas selecionadas', { ico: 'x' }) + rbI('lindesf', `Mostrar todas${nLin ? ` (${nLin} oculta${nLin > 1 ? 's' : ''})` : ''}`, { ico: 'eye', a: nLin ? '' : 'disabled' }), 'Oculta as linhas selecionadas ou volta a mostrar as ocultas')),
                 L.cab1 || L.cabLinhas.length ? rbC(b('lincabdesf', 'refresh', 'Desfazer cabeçalho', 'Volta aos nomes originais')) : '')
             + rbG('Aparência',
                 rbC(m('wand', 'Cor', rbI('colcor', 'Cor da coluna…', { ico: 'wand' }) + rbI('celcor', 'Cor das células…', { ico: 'wand' }), 'Cor de fundo'),
                     m('alesq', 'Alinhar', rbI('celesq', 'Esquerda', { ico: 'alesq' }) + rbI('celcen', 'Centro', { ico: 'alcen' }) + rbI('celdir', 'Direita', { ico: 'aldir' }), 'Alinhamento do conteúdo das células'),
-                    m('mesclar', 'Mesclar', rbI('celmes', 'Mesclar células', { ico: 'mesclar' }) + rbI('celdes', 'Desmesclar', { ico: 'table' }), 'Juntar ou separar células')))
-            + rbG('Formatar',
-                rbC(m('', 'Texto', rbH('Corrigir (vira regra)') + rg('trim', 'Remover espaços', '‹A›', 'Remove espaços das pontas') + rg('upper', 'MAIÚSCULAS', 'ABC') + rg('lower', 'minúsculas', 'abc') + rg('title', 'Nome Próprio', 'Ab Cd'), 'Padronização de texto', { g: 'Ab' }),
-                    m('', 'Número', rbH('Exibir na grade') + fm('numero', 'Inteiro', '1.235', 'Inteiro com separador de milhar') + fm('decimal', 'Decimal', '1.234,50', 'Duas casas decimais') + fm('moeda', 'Moeda', 'R$ 1.234,50', 'Real (R$)') + fm('', 'Geral (como está)', '', 'Volta a mostrar o valor como está')
-                        + '<hr>' + rbH('Corrigir (vira regra)') + rg('numberbr', 'Número pt-BR → decimal', '1.234,50 → 1234.50') + rg('digits', 'Manter somente dígitos', '12a3 → 123'), 'Formato e correção de números', { g: '123' }),
-                    m('', 'Data', rbH('Exibir na grade') + fm('data', 'dd/MM/aaaa', '31/12/2026', 'Mostra a data no padrão brasileiro') + fm('', 'Geral (como está)', '', 'Volta a mostrar o valor como está')
-                        + '<hr>' + rbH('Corrigir (vira regra)') + rg('date', 'dd/MM/aaaa → yyyy-MM-dd', '2026-12-31', 'Converte a data para o padrão ISO'), 'Formato e correção de datas', { g: '31/12' })),
-                rbC(rbB('xlrm', 'trash', 'Remover duplicados', { dis: 1, a: 'data-t="dup" data-needsel', tip: 'Cria a regra com as colunas selecionadas como chave' }),
-                    rbB('xlmais', 'wand', 'Mais correções…', { dis: 1, a: 'data-needsel', tip: 'Substituir texto, regex, valor padrão…' })));
+                    m('mesclar', 'Mesclar', rbI('celmes', 'Mesclar células', { ico: 'mesclar' }) + rbI('celdes', 'Desmesclar', { ico: 'table' }), 'Juntar ou separar células'),
+                    m('edit', 'Formatar',
+                        rbH('Texto — corrigir (vira regra)') + rg('trim', 'Remover espaços', '‹A›', 'Remove espaços das pontas') + rg('upper', 'MAIÚSCULAS', 'ABC') + rg('lower', 'minúsculas', 'abc') + rg('title', 'Nome Próprio', 'Ab Cd')
+                        + '<hr>' + rbH('Número — exibir na grade') + fm('numero', 'Inteiro', '1.235', 'Inteiro com separador de milhar') + fm('decimal', 'Decimal', '1.234,50', 'Duas casas decimais') + fm('moeda', 'Moeda', 'R$ 1.234,50', 'Real (R$)') + fm('', 'Geral (como está)', '', 'Volta a mostrar o valor como está')
+                        + rbH('Número — corrigir (vira regra)') + rg('numberbr', 'Número pt-BR → decimal', '1.234,50 → 1234.50') + rg('digits', 'Manter somente dígitos', '12a3 → 123')
+                        + '<hr>' + rbH('Data — exibir na grade') + fm('data', 'dd/MM/aaaa', '31/12/2026', 'Mostra a data no padrão brasileiro')
+                        + rbH('Data — corrigir (vira regra)') + rg('date', 'dd/MM/aaaa → yyyy-MM-dd', '2026-12-31', 'Converte a data para o padrão ISO')
+                        + '<hr>' + rbI('xlrm', 'Remover duplicados', { ico: 'trash', sel: 1, a: 'data-t="dup"', tip: 'Cria a regra com as colunas selecionadas como chave' })
+                        + rbI('xlmais', 'Mais correções…', { ico: 'wand', sel: 1, tip: 'Substituir texto, regex, valor padrão…' }),
+                        'Formatação e correção de texto, números e datas')));
     };
     const botoesAbas = () => abas().map(a => `<button class="stab ${S.tab === 'previa' && S.aba === a ? 'on' : ''}" data-act="colaba" data-v="${esc(a)}">${ic('layers', 14)}${esc(a)}</button>`).join('');
 

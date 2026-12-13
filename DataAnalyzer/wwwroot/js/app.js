@@ -194,8 +194,7 @@
             return rbG('Arquivo', rbB('novo', 'plus', 'Novo', { big: 1 }), rbB('salvar', 'save', 'Salvar', { big: 1, tip: 'Ctrl+S' }), rbM('folder', 'Abrir', abrir, { big: 1 }))
                 + rbG('Origem', rbB('pickcon', 'plug', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="origem"', sub: oc?.nome || 'Selecionar…', tip: oc?.arquivo || '' }),
                     oc?.tipo === 'db' ? rbC(CQ.definida(p) ? `<span class="rb-note" title="${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}">Consulta visual: ${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}</span>` : rbIn('Tabela, view ou SELECT', 'origem.objeto', p.origem.objeto, { ph: 'Ex.: CLIENTES' }), rbB('qeditor', 'db', 'Editor de consulta', { tip: 'Escolha tabelas, campos, joins, filtros e agrupamentos' })) : oc ? rbC(`<span class="rb-note arq">${esc(oc.arquivo || '')}</span>`) : '')
-                + rbG('Dados', rbB('preview', 'refresh', 'Atualizar dados', { big: 1, dis: busy, tip: 'F5' }),
-                    rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv || !!S.filtro }), rbB('oprest', 'history', 'Restaurar dados', { dis: busy || !oc, tip: 'Volta aos dados originais da origem (descarta correções, edições e filtros)' })))
+                + rbG('Dados', rbC(rbB('preview', 'refresh', 'Atualizar', { dis: busy, tip: 'Atualizar dados (F5)' }), rbB('oprest', 'history', 'Restaurar', { dis: busy || !oc, tip: 'Restaurar dados: volta aos dados originais da origem (descarta correções, edições e filtros)' })), rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv || !!S.filtro })))
                 + rbG('Editar', rbC(rbB('xlcopy', 'copy', 'Copiar', { a: 'data-needcopy', dis: 1, tip: 'Ctrl+C' }), rbB('xlfind', 'search', 'Pesquisar', { a: 'data-needgrid', dis: 1, tip: 'Ctrl+F' }), rbB('xldesf', 'refresh', 'Descartar edições', { dis: !(p.edicoes || []).length, tip: 'Volta as células editadas à mão para o valor lido/corrigido' })))
                 + rbG('Processo', rbExec());
         },
@@ -241,14 +240,14 @@
         for (let i = gs.length - 1; i >= 0 && sobra(); i--) {
             const g = gs[i], gi = g.querySelector('.rb-gi'); if (!gi) continue;
             const t = (g.querySelector('.rb-gt')?.textContent || 'Mais').trim();
-            const ico = g.querySelector('.rb-b > svg.ic')?.outerHTML || ic('list', 16);
+            const ICG = { Formatar: 'edit' }, ico = ICG[t] ? ic(ICG[t], 16) : (g.querySelector('.rb-b > svg.ic')?.outerHTML || ic('list', 16));
             const gt = g.querySelector('.rb-gt');
             const pop = document.createElement('div'); pop.className = 'xl-menu rb-gpop'; pop.appendChild(gi);
             const dd = document.createElement('div'); dd.className = 'xl-dd rb-dd rb-gdd';
-            dd.innerHTML = `<button class="rb-b big" data-act="xlmenu" title="${esc(t)}">${ico}<span class="lb">${ic('caret', 10)}</span></button>`;
+            dd.innerHTML = `<button class="rb-b big" data-act="xlmenu" title="${esc(t)}">${ico}<span class="lb">${esc(t)} ${ic('caret', 10)}</span></button>`;
             dd.appendChild(pop);
             const wrap = document.createElement('div'); wrap.className = 'rb-gi'; wrap.appendChild(dd);
-            g.textContent = ''; g.classList.add('rb-gc'); g.appendChild(wrap); if (gt) g.appendChild(gt);
+            g.textContent = ''; g.classList.add('rb-gc'); g.appendChild(wrap);
         }
     }
     let rbRO = null, rbEl = null, rbW = 0, rbTm = 0;
