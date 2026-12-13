@@ -176,7 +176,7 @@
     const rbH = t => `<div class="xl-mh">${t}</div>`;
     const rbG = (t, ...c) => `<div class="rb-g"><div class="rb-gi">${c.join('')}</div><div class="rb-gt">${t}</div></div>`;
     const rbC = (...c) => `<div class="rb-col">${c.join('')}</div>`;
-    const rbExec = () => S.busy === 'exec' ? rbB('cancelar', 'stop', 'Cancelar', { big: 1 }) : rbB('executar', 'play', 'Executar processo', { big: 1, pri: 1, dis: !!S.busy, tip: 'Salva e roda o processo completo' });
+    const rbExec = () => S.busy === 'exec' ? rbB('cancelar', 'stop', 'Cancelar', { big: 1 }) : rbB('executar', 'play', 'Executar', { big: 1, pri: 1, dis: !!S.busy, tip: 'Salva e roda o processo completo' });
     const SEL = 'data-needsel';
 
     const rbIn = (lbl, caminho, valor, o = {}) => `<label class="rb-in"><span>${lbl}</span><input ${bind(caminho)} ${o.num ? 'type="number" min="1" data-num="1"' : ''} ${o.list ? 'list="cols"' : ''} value="${esc(valor ?? '')}" placeholder="${esc(o.ph || '')}" spellcheck="false" autocomplete="off"></label>`;
@@ -191,18 +191,18 @@
         inicio() {
             const p = S.atual, oc = conn(p.origem.conexaoId), pv = S.preview, busy = !!S.busy;
             const abrir = S.processos.length ? S.processos.map(x => `<button class="xl-mi ${x.id === p.id ? 'cur' : ''}" data-act="abrirmenu" data-id="${x.id}">${ic('flow', 14)}${esc(x.nome)}</button>`).join('') : '<div class="xl-mi" style="opacity:.6">Nenhum processo salvo</div>';
-            return rbG('Processo', rbB('novo', 'plus', 'Novo', { big: 1 }), rbB('salvar', 'save', 'Salvar', { big: 1, tip: 'Ctrl+S' }), rbM('folder', 'Abrir', abrir, { big: 1 }))
+            return rbG('Arquivo', rbB('novo', 'plus', 'Novo', { big: 1 }), rbB('salvar', 'save', 'Salvar', { big: 1, tip: 'Ctrl+S' }), rbM('folder', 'Abrir', abrir, { big: 1 }))
                 + rbG('Origem', rbB('pickcon', 'plug', 'Conexão', { big: 1, wide: 1, a: 'data-alvo="origem"', sub: oc?.nome || 'Selecionar…', tip: oc?.arquivo || '' }),
                     oc?.tipo === 'db' ? rbC(CQ.definida(p) ? `<span class="rb-note" title="${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}">Consulta visual: ${esc(p.consulta.tabelas.map(t => t.nome).join(', '))}</span>` : rbIn('Tabela, view ou SELECT', 'origem.objeto', p.origem.objeto, { ph: 'Ex.: CLIENTES' }), rbB('qeditor', 'db', 'Editor de consulta', { tip: 'Escolha tabelas, campos, joins, filtros e agrupamentos' })) : oc ? rbC(`<span class="rb-note arq">${esc(oc.arquivo || '')}</span>`) : '')
                 + rbG('Dados', rbB('preview', 'refresh', 'Atualizar dados', { big: 1, dis: busy, tip: 'F5' }),
                     rbC(rbB('modo', 'check', 'Corrigido', { a: 'data-m="corrigido"', chk: 1, on: S.modo === 'corrigido', dis: !pv }), rbB('modo', 'check', 'Original', { a: 'data-m="original"', chk: 1, on: S.modo === 'original', dis: !pv || !!S.filtro }), rbB('oprest', 'history', 'Restaurar dados', { dis: busy || !oc, tip: 'Volta aos dados originais da origem (descarta correções, edições e filtros)' })))
                 + rbG('Editar', rbC(rbB('xlcopy', 'copy', 'Copiar', { a: 'data-needcopy', dis: 1, tip: 'Ctrl+C' }), rbB('xlfind', 'search', 'Pesquisar', { a: 'data-needgrid', dis: 1, tip: 'Ctrl+F' }), rbB('xldesf', 'refresh', 'Descartar edições', { dis: !(p.edicoes || []).length, tip: 'Volta as células editadas à mão para o valor lido/corrigido' })))
-                + rbG('Executar', rbExec());
+                + rbG('Processo', rbExec());
         },
         /* as correções (texto, número, data, duplicados) agora ficam nos menus da aba Planilha (ver Colunas.ribbon) */
         correcoes() {
             const p = S.atual, tot = p.correcoes.length, ativ = p.correcoes.filter(r => r.ativa !== false).length;
-            return rbG('Regras do processo', rbC(rbRegras(p, true), rbB('addr', 'plus', 'Adicionar correção'), rbB('limparr', 'trash', 'Limpar todas', { dis: !tot, tip: `${ativ} ativa(s) de ${tot}` })));
+            return rbG('Processo', rbC(rbRegras(p, true), rbB('addr', 'plus', 'Adicionar correção'), rbB('limparr', 'trash', 'Limpar todas', { dis: !tot, tip: `${ativ} ativa(s) de ${tot}` })));
         },
         operacoes() { return OPS.ribbon(); },
         planilha() { return COL.ribbon() + RIB.correcoes(); },
@@ -215,7 +215,7 @@
                 + rbG('Gravar', rbM('wand', CONT_NOME[d.conteudo] || 'Dados', Object.entries(CONT_NOME).map(([k, v]) => it('conteudo', k, v, d.conteudo)).join(''), { big: 1 }))
                 + rbG('Modo de gravação', rbM('refresh', MODO_CURTO[d.modo] || d.modo, Object.entries(MODOS).map(([k, v]) => it('modo', k, v, d.modo)).join(''), { big: 1 }), rbC(rbIn('Lote', 'destino.lote', d.lote, { num: 1 }), d.modo === 'upsert' ? rbIn('Chave (separe por vírgula)', 'destino.chave', d.chave || '', { list: 1, ph: 'Ex.: CODIGO' }) : ''))
                 + rbG('Campos', rbB('mapear', 'flow', 'Mapear campos', { big: 1, tip: 'Liga cada campo da origem ao campo da tabela de destino' }))
-                + rbG('Executar', rbExec());
+                + rbG('Processo', rbExec());
         },
         exibir() {
             const f = XL.fmt, tg = (k, l) => rbB('xlfmt', '', l, { a: `data-k="${k}"`, chk: 1, on: f[k] });
@@ -242,11 +242,13 @@
             const g = gs[i], gi = g.querySelector('.rb-gi'); if (!gi) continue;
             const t = (g.querySelector('.rb-gt')?.textContent || 'Mais').trim();
             const ico = g.querySelector('.rb-b > svg.ic')?.outerHTML || ic('list', 16);
+            const gt = g.querySelector('.rb-gt');
             const pop = document.createElement('div'); pop.className = 'xl-menu rb-gpop'; pop.appendChild(gi);
             const dd = document.createElement('div'); dd.className = 'xl-dd rb-dd rb-gdd';
-            dd.innerHTML = `<button class="rb-b big" data-act="xlmenu" title="${esc(t)}">${ico}<span class="lb">${esc(t)} ${ic('caret', 10)}</span></button>`;
+            dd.innerHTML = `<button class="rb-b big" data-act="xlmenu" title="${esc(t)}">${ico}<span class="lb">${ic('caret', 10)}</span></button>`;
             dd.appendChild(pop);
-            g.textContent = ''; g.classList.add('rb-gc'); g.appendChild(dd);
+            const wrap = document.createElement('div'); wrap.className = 'rb-gi'; wrap.appendChild(dd);
+            g.textContent = ''; g.classList.add('rb-gc'); g.appendChild(wrap); if (gt) g.appendChild(gt);
         }
     }
     let rbRO = null, rbEl = null, rbW = 0, rbTm = 0;

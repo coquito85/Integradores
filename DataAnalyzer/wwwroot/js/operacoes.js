@@ -249,8 +249,8 @@ window.Operacoes = function (ctx) {
     /* ------------------------------------------------------------------ faixa de opções e ações */
     const ribbon = () => {
         const dis = !!S.busy || !S.atual.origem.conexaoId, b = (act, ico, lbl, tip, o = {}) => rbB(act, ico, lbl, { big: 1, dis, tip, ...o });
-        return rbG('Explorar', b('opfiltro', 'filter', 'Filtro avançado', 'Várias condições com E / OU', { on: !!S.filtro }), b('opdup', 'copy', 'Contar duplicados', 'Valores repetidos e quantas vezes aparecem'), b('opdin', 'table', 'Tabela dinâmica…', 'Abre o cubo dinâmico'))
-            + rbG('Inteligência', b('openc', 'wand', 'Corrigir Encoding (UTF-8)', 'Corrige acentos quebrados, como Ã£ → ã'), b('opanalise', 'search', 'Análise Inteligente', 'Perfil das colunas e sugestões de correção'));
+        return rbG('Explorar', rbC(b('opfiltro', 'filter', 'Filtro avançado', 'Várias condições com E / OU', { big: 0, on: !!S.filtro }), b('opdup', 'copy', 'Contar duplicados', 'Valores repetidos e quantas vezes aparecem', { big: 0 })), b('opdin', 'table', 'Tabela dinâmica…', 'Abre o cubo dinâmico'))
+            + rbG('Inteligência', rbC(b('openc', 'wand', 'Encoding', 'Corrige acentos quebrados (UTF-8), como Ã£ → ã', { big: 0 }), b('opanalise', 'search', 'Análise Inteligente', 'Perfil das colunas e sugestões de correção', { big: 0 })));
     };
 
     Object.assign(A, {
