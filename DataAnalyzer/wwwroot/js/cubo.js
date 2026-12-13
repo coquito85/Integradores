@@ -46,8 +46,8 @@ window.CuboDinamico = function (ctx) {
   const fonte = () => { const pv = S.preview; return pv ? (pv.completo || pv) : null; };
   const LIMITES = [10000, 100000, 1000000, 0];                       // 0 = todas as linhas
   const rotLim = v => v ? v.toLocaleString('pt-BR') : 'Todas';
-  const CUBO = { limite: 1000000, side: true, faixa: true, q: '', pq: '', fech: new Set(), view: null, pop: null, drag: null, cache: null, campos: null, unicos: new Map() };
-  try { CUBO.side = localStorage.getItem('da.cubo.side') !== '0'; CUBO.faixa = localStorage.getItem('da.cubo.faixa') !== '0'; const l = localStorage.getItem('da.cubo.limite'); if (l !== null && LIMITES.includes(+l)) CUBO.limite = +l; } catch (e) { }
+  const CUBO = { limite: 1000000, side: true, faixa: true, giro: true, pausaAte: 0, q: '', pq: '', fech: new Set(), view: null, pop: null, drag: null, cache: null, campos: null, unicos: new Map() };
+  try { CUBO.side = localStorage.getItem('da.cubo.side') !== '0'; CUBO.faixa = localStorage.getItem('da.cubo.faixa') !== '0'; CUBO.giro = localStorage.getItem('da.cubo.giro') !== '0'; const l = localStorage.getItem('da.cubo.limite'); if (l !== null && LIMITES.includes(+l)) CUBO.limite = +l; } catch (e) { }
 
   /* ------------------------------------------------------------------ formatação */
   const fmtNum = v => v.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 });
@@ -289,41 +289,45 @@ window.CuboDinamico = function (ctx) {
   const PAPEL = { l: 'Linhas', c: 'Colunas', v: 'Medidas', f: 'Filtros' };
   const emZona = (c, id) => ({ l: c.linhas.includes(id), c: c.colunas.includes(id), f: c.filtros.some(x => x.campo === id), v: c.valores.some(v => v.campo === id) });
 
-  /* Biblioteca (esquerda): campos separados em Dimensões (texto/data) e Medidas (números). Arraste para uma área do construtor. */
+  /* Lista de campos do cubo (à direita, como a tabela dinâmica do Excel): caixas de seleção + 4 áreas.
+     Marcar um campo o coloca na área padrão (número → Valores; texto/data → Rótulos de linha); desmarcar remove de todas as áreas. */
   function lateral(c, lista) {
     const q = CUBO.q.trim().toLowerCase();
-    const linha = f => { const z = emZona(c, f.id);
-      const b = (k, t) => `<button class="pv-b ${z[k] ? 'on ' + k : ''}" data-act="cvz" data-z="${k}" data-campo="${esc(f.id)}" title="${z[k] ? 'Remover de ' : 'Usar em '}${PAPEL[k]}">${t}</button>`;
-      const usos = ['l', 'c', 'f', 'v'].filter(k => z[k]).map(k => `<i class="u ${k}" title="Em uso: ${PAPEL[k]}"></i>`).join('');
-      return `<div class="pv-f ${f.der ? 'der' : ''} ${f.tipo}" draggable="true" data-campo="${esc(f.id)}" ${q && !f.id.toLowerCase().includes(q) ? 'hidden' : ''}>`
-        + `<span class="ty ${f.tipo}" title="${{ num: 'Número', data: 'Data', texto: 'Texto' }[f.tipo]}">${f.der ? '↳' : TIPO_ROT[f.tipo]}</span><span class="nm" title="${esc(f.id)} — arraste para uma área, ou dê dois cliques">${esc(f.id)}</span>${usos}`
-        + `<span class="pv-qb">${b('l', 'L')}${b('c', 'C')}${b('f', 'F')}${b('v', 'Σ')}</span></div>`; };
-    const dims = lista.filter(f => f.tipo !== 'num'), meds = lista.filter(f => f.tipo === 'num');
-    const grupo = (t, ico, arr, dica) => `<div class="pv-g" data-g="${t}"><div class="pv-gh">${ic(ico, 13)}<b>${t}</b><small>${arr.length}</small><span class="dica">${dica}</span></div>${arr.map(linha).join('') || '<p class="pv-nada">Nenhum campo.</p>'}</div>`;
-    return `<aside class="pv-side"><div class="pv-sh"><b>Campos</b><input type="text" id="pvq" placeholder="Buscar campo…" value="${esc(CUBO.q)}" autocomplete="off"></div>`
-      + `<div class="pv-fields">${lista.length ? grupo('Dimensões', 'layers', dims, 'por onde cortar') + grupo('Medidas', 'chart', meds, 'o que calcular') : '<p class="hint" style="padding:10px">Sem campos.</p>'}</div>`
-      + `<div class="pv-dica-rod">Arraste um campo para uma área ao lado, ou dê dois cliques. Arraste de volta para cá para remover.</div></aside>`;
+    const linha = f => { const z = emZona(c, f.id), usado = Object.values(z).some(Boolean);
+      const usos = ['f', 'c', 'l', 'v'].filter(k => z[k]).map(k => `<i class="u ${k}" title="Em uso: ${PAPEL[k]}"></i>`).join('');
+      return `<label class="pv-f ${f.der ? 'der' : ''} ${usado ? 'usado' : ''}" draggable="true" data-campo="${esc(f.id)}" ${q && !f.id.toLowerCase().includes(q) ? 'hidden' : ''}>`
+        + `<input type="checkbox" data-cv="fchk" data-campo="${esc(f.id)}" ${usado ? 'checked' : ''}>`
+        + `<span class="ty ${f.tipo}" title="${{ num: 'Número', data: 'Data', texto: 'Texto' }[f.tipo]}">${f.der ? '↳' : TIPO_ROT[f.tipo]}</span><span class="nm" title="${esc(f.id)}">${esc(f.id)}</span>${usos}</label>`; };
+    const nd = c.linhas.length + c.colunas.length, nm = c.valores.length, nf = c.filtros.length;
+    const pl = (n, u, p) => `${n} ${n === 1 ? u : p}`, resumo = !nd && !nm && !nf ? 'Cubo vazio' : [pl(nd, 'dimensão', 'dimensões'), pl(nm, 'medida', 'medidas'), nf ? pl(nf, 'filtro', 'filtros') : ''].filter(Boolean).join(' · ');
+    return `<aside class="pv-side"><div class="pv-sh"><div class="pv-st"><b>Lista de campos do cubo</b><small>${resumo}</small></div>`
+      + `<div class="pv-cubo">${cubo3d(c)}<button class="pvb-giro ${CUBO.giro ? 'on' : ''}" data-act="cvgiro" title="${CUBO.giro ? 'Parar o giro automático' : 'Girar automaticamente'}">${ic('refresh', 12)}</button></div></div>`
+      + `<div class="pv-ajuda">Escolha os campos para adicionar ao cubo:</div><div class="pv-busca"><input type="text" id="pvq" placeholder="Buscar campo…" value="${esc(CUBO.q)}" autocomplete="off"></div>`
+      + `<div class="pv-corpo"><div class="pv-fields">${lista.map(linha).join('') || '<p class="hint" style="padding:10px">Sem campos.</p>'}</div>${areas(c, lista)}</div>`
+      + `<div class="pv-dica-rod">Arraste os campos entre as áreas. Arraste de volta para a lista para remover.</div></aside>`;
   }
 
-  /* Cubo ilustrado: cada face é um papel (Linhas, Colunas, Medidas) e a fatia âmbar são os Filtros. Acende quando a área tem campos. */
-  function cuboSvg(c) {
+  /* Cubo 3D (CSS 3D): frente = Linhas, topo = Colunas, lado direito = Medidas; a fatia âmbar no meio são os Filtros.
+     Cada face acende quando a área tem campos. Arraste o cubo para girar; dois cliques voltam à posição inicial. */
+  const ROT0 = { x: -24, y: -36 };
+  const cuboRot = () => CUBO.rot || ROT0;
+  function cubo3d(c) {
     const n = { l: c.linhas.length, c: c.colunas.length, v: c.valores.length, f: c.filtros.length };
-    const fc = k => `class="face ${k} ${n[k] ? 'on' : ''}"`;
-    return `<svg class="pvb-svg" viewBox="0 0 80 80" width="76" height="76" aria-hidden="true">`
-      + `<polygon ${fc('c')} points="40,6 70,23 40,40 10,23"/><polygon ${fc('l')} points="10,23 40,40 40,74 10,57"/><polygon ${fc('v')} points="40,40 70,23 70,57 40,74"/>`
-      + `<polygon class="fatia ${n.f ? 'on' : ''}" points="10,40 40,57 70,40 40,23"/></svg>`;
+    const nomes = { l: c.linhas, c: c.colunas, v: c.valores.map(v => v.campo), f: c.filtros.map(x => x.campo) };
+    const face = (k, cls, t) => `<div class="cf ${cls} ${k} ${n[k] ? 'on' : ''}"><b>${t}</b>${n[k] ? `<span>${esc(nomes[k][0])}${n[k] > 1 ? ` +${n[k] - 1}` : ''}</span>` : '<span class="v">vazio</span>'}</div>`;
+    const r = cuboRot();
+    return `<div class="cube3d-wrap" title="Arraste para girar · dois cliques para centralizar"><div class="cube3d" style="transform:rotateX(${r.x}deg) rotateY(${r.y}deg)">`
+      + face('l', 'fr', 'Linhas') + face('v', 'rt', 'Medidas') + face('c', 'tp', 'Colunas')
+      + '<div class="cf bk"></div><div class="cf lf"></div><div class="cf bt"></div>'
+      + `<div class="cf slice ${n.f ? 'on' : ''}"></div></div><div class="cube3d-sombra"></div></div>`;
   }
-  function construtor(c) {
-    const lista = CUBO.campos?.lista || campos(), existe = id => lista.some(f => f.id === id);
+  function areas(c, lista) {
+    const existe = id => lista.some(f => f.id === id);
     const dim = (z, arr) => arr.map((id, i) => `<span class="pv-c ${z} ${existe(id) ? '' : 'miss'}" draggable="true" data-z="${z}" data-i="${i}" data-campo="${esc(id)}" ${existe(id) ? '' : 'title="Este campo não existe nos dados atuais"'}><span class="nm" title="${esc(id)}">${esc(id)}</span><button class="pv-x" data-act="cvx" data-z="${z}" data-i="${i}" title="Remover">${ic('x', 11)}</button></span>`).join('');
     const fil = c.filtros.map((x, i) => `<span class="pv-c f ${existe(x.campo) ? '' : 'miss'}" draggable="true" data-z="f" data-i="${i}" data-campo="${esc(x.campo)}"><span class="nm" data-act="cvchip" data-z="f" data-i="${i}" title="Escolher valores">${esc(x.campo)}${x.sel ? ` <small>${x.sel.length}</small>` : ''}</span><button class="pv-x" data-act="cvx" data-z="f" data-i="${i}" title="Remover">${ic('x', 11)}</button></span>`).join('');
     const val = c.valores.map((v, i) => `<span class="pv-c v ${!v.campo || existe(v.campo) ? '' : 'miss'}" draggable="true" data-z="v" data-i="${i}" data-campo="${esc(v.campo)}"><span class="nm" data-act="cvchip" data-z="v" data-i="${i}" title="Resumir por / mostrar como">${esc(rotValor(v))}</span><button class="pv-x" data-act="cvx" data-z="v" data-i="${i}" title="Remover">${ic('x', 11)}</button></span>`).join('');
-    const zona = (z, t, sub, ico, corpo, vazio, n) => `<div class="pv-z z-${z} ${n ? 'cheia' : ''}" data-z="${z}"><div class="pv-zt"><span class="zi">${ic(ico, 14)}</span><b>${t}</b><small>${sub}</small><span class="zn">${n || ''}</span></div><div class="pv-zb">${corpo || `<span class="pv-ph">${vazio}</span>`}</div></div>`;
-    const nd = c.linhas.length + c.colunas.length, nm = c.valores.length, nf = c.filtros.length;
-    const pl = (n, u, p) => `${n} ${n === 1 ? u : p}`, resumo = !nd && !nm && !nf ? 'Cubo vazio' : [pl(nd, 'dimensão', 'dimensões'), pl(nm, 'medida', 'medidas'), nf ? pl(nf, 'filtro', 'filtros') : ''].filter(Boolean).join('<br>');
-    return `<div class="pvb ${CUBO.faixa ? '' : 'min'}"><div class="pvb-cubo">${cuboSvg(c)}<div class="pvb-t"><b>Cubo</b><small>${resumo}</small></div></div>`
-      + `<div class="pvb-zonas">${zona('l', 'Linhas', 'eixo vertical', 'list', dim('l', c.linhas), 'Solte uma dimensão aqui', c.linhas.length)}${zona('c', 'Colunas', 'eixo horizontal', 'table', dim('c', c.colunas), 'Solte uma dimensão aqui', c.colunas.length)}`
-      + `${zona('v', 'Medidas', 'o que calcular', 'chart', val, 'Solte um número aqui (ou use Σ)', c.valores.length)}${zona('f', 'Filtros', 'recorta o cubo', 'filter', fil, 'Solte qualquer campo aqui', c.filtros.length)}</div></div>`;
+    const zona = (z, t, ico, corpo, n) => `<div class="pv-z z-${z} ${n ? 'cheia' : ''}" data-z="${z}"><div class="pv-zt"><span class="zi">${ic(ico, 13)}</span><b>${t}</b><span class="zn">${n || ''}</span></div><div class="pv-zb">${corpo || '<span class="pv-ph">Arraste campos para cá</span>'}</div></div>`;
+    return `<div class="pv-areas">${zona('f', 'Filtros', 'filter', fil, c.filtros.length)}${zona('c', 'Rótulos de coluna', 'table', dim('c', c.colunas), c.colunas.length)}${zona('l', 'Rótulos de linha', 'list', dim('l', c.linhas), c.linhas.length)}${zona('v', 'Valores', 'chart', val, c.valores.length)}</div>`;
   }
 
   function carregarCompleto(pv) {
@@ -340,7 +344,7 @@ window.CuboDinamico = function (ctx) {
     const c = norm(S.atual.cubo), o = c.opc, lista = campos();
     const vazio = !c.linhas.length && !c.colunas.length && !c.valores.length, res = vazio ? null : calc();
     let corpo = '', notas = '';
-    if (vazio) corpo = `<div class="pv-vazio">${ic('cube', 30)}<h4>Monte o seu cubo</h4><p>Arraste <b>dimensões</b> da esquerda para <b>Linhas</b> e <b>Colunas</b>, e um <b>número</b> para <b>Medidas</b>. O resultado muda na hora.</p><button class="btn pri" data-act="cvsug">${ic('wand', 15)} Sugerir um cubo</button></div>`;
+    if (vazio) corpo = `<div class="pv-vazio">${ic('cube', 30)}<h4>Monte o seu cubo</h4><p>Marque os campos na <b>lista à direita</b> ou arraste-os para <b>Rótulos de linha</b>, <b>Rótulos de coluna</b> e <b>Valores</b>. O resultado muda na hora.</p><button class="btn pri" data-act="cvsug">${ic('wand', 15)} Sugerir um cubo</button></div>`;
     else {
       const m = modelo(res, c); CUBO.view = { nodes: m.nodes, vc: m.vc, res };
       const nt = [];
@@ -358,17 +362,17 @@ window.CuboDinamico = function (ctx) {
     const fchips = c.filtros.map((x, i) => `<button class="pv-fc ${x.sel ? 'ativo' : ''}" data-act="cvchip" data-z="f" data-i="${i}" title="Escolher valores">${ic('search', 12)}${esc(x.campo)}: ${x.sel ? `${x.sel.length} de ${unicos(x.campo).length}` : 'todos'}</button>`).join('');
     const info = res && res.usadas != null ? `<span class="chip" title="Linhas que entram no cubo">${res.usadas.toLocaleString('pt-BR')} de ${res.total.toLocaleString('pt-BR')} linhas</span>${res.nFolhas ? `<span class="chip">${res.nFolhas.toLocaleString('pt-BR')} grupo(s)</span>` : ''}` : '';
     const seletor = o.grafico && c.valores.length > 1 ? `<select data-cv="medgraf" title="Valor exibido no gráfico">${c.valores.map((v, i) => `<option value="${i}" ${i === (o.medGraf || 0) ? 'selected' : ''}>${esc(rotValor(v))}</option>`).join('')}</select>` : '';
-    return `<div class="pv ${CUBO.side ? '' : 'noside'}" id="pv">${lateral(c, lista)}<section class="pv-main">${construtor(c)}`
-      + `<div class="pv-bar"><button class="btn sm ghost" data-act="cvlado" title="Mostrar/ocultar a lista de campos">${ic('list', 15)} Campos</button><button class="btn sm ghost" data-act="cvfaixa" title="Mostrar/ocultar o construtor do cubo">${ic('cube', 15)} Construtor</button>`
+    return `<div class="pv ${CUBO.side ? '' : 'noside'}" id="pv"><section class="pv-main">`
+      + `<div class="pv-bar"><button class="btn sm ghost ${CUBO.side ? 'on' : ''}" data-act="cvlado" title="Mostrar/ocultar a lista de campos">${ic('list', 15)} Lista de campos</button>`
       + `<div class="pv-seg"><button class="${o.grafico ? '' : 'on'}" data-act="cvvis" data-v="t">${ic('table', 14)} Tabela</button><button class="${o.grafico ? 'on' : ''}" data-act="cvvis" data-v="g">${ic('chart', 14)} Gráfico</button></div>${seletor}${fchips}<span class="sp"></span>${info}</div>`
-      + `${notas}<div class="pv-scroll">${corpo}</div></section></div>`;
+      + `${notas}<div class="pv-scroll">${corpo}</div></section>${lateral(c, lista)}</div>`;
   }
 
   /* repinta só o cubo (sem refazer a planilha inteira) preservando rolagens */
   function refrescar() {
     const el = $('#pv'); if (!el || S.tab !== 'cubo') return renderRight();
     const sc = $('.pv-scroll'), fl = $('.pv-fields'), k = { t: sc?.scrollTop || 0, l: sc?.scrollLeft || 0, f: fl?.scrollTop || 0 };
-    el.outerHTML = html();
+    el.outerHTML = html(); CUBO.pausaAte = Math.max(CUBO.pausaAte, performance.now() + 3000);
     const sc2 = $('.pv-scroll'), fl2 = $('.pv-fields'); if (sc2) { sc2.scrollTop = k.t; sc2.scrollLeft = k.l; } if (fl2) fl2.scrollTop = k.f;
     const tab = document.querySelector('.stab[data-t="cubo"]'), n = contagem();
     if (tab) { tab.querySelector('.n')?.remove(); if (n) tab.insertAdjacentHTML('beforeend', `<span class="n">${n.toLocaleString('pt-BR')}</span>`); }
@@ -566,6 +570,7 @@ window.CuboDinamico = function (ctx) {
     cvcalor: () => opcao('calor', !norm(S.atual.cubo).opc.calor),
     cvvis: b => opcao('grafico', b.dataset.v ? b.dataset.v === 'g' : !norm(S.atual.cubo).opc.grafico),
     cvlado: () => { CUBO.side = !CUBO.side; try { localStorage.setItem('da.cubo.side', CUBO.side ? '1' : '0'); } catch (e) { } $('#pv')?.classList.toggle('noside', !CUBO.side); renderRibbon(); },
+    cvgiro: () => { CUBO.giro = !CUBO.giro; try { localStorage.setItem('da.cubo.giro', CUBO.giro ? '1' : '0'); } catch (e) { } const b = $('.pvb-giro'); if (b) { b.classList.toggle('on', CUBO.giro); b.title = CUBO.giro ? 'Parar o giro automático' : 'Girar automaticamente'; } },
     cvfaixa: () => { CUBO.faixa = !CUBO.faixa; try { localStorage.setItem('da.cubo.faixa', CUBO.faixa ? '1' : '0'); } catch (e) { } $('.pvb')?.classList.toggle('min', !CUBO.faixa); },
     cvlim: b => { xlFecha(); CUBO.limite = +b.dataset.v; try { localStorage.setItem('da.cubo.limite', String(CUBO.limite)); } catch (e) { }
       const pv = S.preview; if (pv) { delete pv.completo; delete pv.carga; } refrescar(); },
@@ -581,6 +586,12 @@ window.CuboDinamico = function (ctx) {
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.dataset.cv === 'fchk') {
+      const c = norm(S.atual.cubo), id = el.dataset.campo, info = campos().find(x => x.id === id), usado = Object.values(emZona(c, id)).some(Boolean);
+      if (el.checked) { if (!usado) alternar(id, info && info.tipo === 'num' ? 'v' : 'l'); }
+      else if (usado) { c.linhas = c.linhas.filter(x => x !== id); c.colunas = c.colunas.filter(x => x !== id); c.filtros = c.filtros.filter(x => x.campo !== id); c.valores = c.valores.filter(v => v.campo !== id); fecharPop(); mudou(c); }
+      return;
+    }
     if (el.dataset.cv === 'fsel') {
       const c = norm(S.atual.cubo), f = c.filtros[CUBO.pop?.i]; if (!f) return;
       const todos = unicos(f.campo).map(x => x.v), set = new Set(f.sel ?? todos); el.checked ? set.add(el.dataset.v) : set.delete(el.dataset.v);
@@ -589,22 +600,38 @@ window.CuboDinamico = function (ctx) {
     } else if (el.dataset.cv === 'medgraf') opcao('medGraf', +el.value);
   });
   document.addEventListener('dblclick', e => {
-    const f = e.target.closest('#pv .pv-f'); if (f && !e.target.closest('.pv-b')) {
-      const campo = f.dataset.campo, c = norm(S.atual.cubo), info = campos().find(x => x.id === campo), z = info && info.tipo === 'num' ? 'v' : 'l';
-      if (!Object.values(emZona(c, campo)).some(Boolean)) alternar(campo, z); return;
-    }
     const td = e.target.closest('.pv-t td[data-n]'); if (td) detalhar(+td.dataset.n, +td.dataset.k); });
   document.addEventListener('mousedown', e => { if (CUBO.pop && !e.target.closest('#pv-pop') && !e.target.closest('[data-act="cvchip"]')) fecharPop(); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && CUBO.pop) { fecharPop(); e.stopPropagation(); } }, true);
+
+  /* girar o cubo 3D arrastando */
+  let giro = null;
+  document.addEventListener('pointerdown', e => { const w = e.target.closest('.cube3d-wrap'); if (!w) return; const r = cuboRot(); giro = { x0: e.clientX, y0: e.clientY, rx: r.x, ry: r.y, el: w.querySelector('.cube3d') }; w.setPointerCapture?.(e.pointerId); CUBO.pausaAte = Infinity; e.preventDefault(); });
+  document.addEventListener('pointermove', e => { if (!giro) return; CUBO.rot = { x: Math.max(-80, Math.min(80, giro.rx - (e.clientY - giro.y0) * .6)), y: giro.ry + (e.clientX - giro.x0) * .6 }; giro.el.style.transform = `rotateX(${CUBO.rot.x}deg) rotateY(${CUBO.rot.y}deg)`; });
+  document.addEventListener('pointerup', () => { if (giro) CUBO.pausaAte = performance.now() + 4000; giro = null; });
+  document.addEventListener('dblclick', e => { if (!e.target.closest('.cube3d-wrap')) return; CUBO.rot = null; const el = $('.cube3d'); if (el) { el.classList.add('anim'); el.style.transform = `rotateX(${ROT0.x}deg) rotateY(${ROT0.y}deg)`; setTimeout(() => el.classList.remove('anim'), 500); } });
+
+  /* giro automático lento: roda por JS (e não por CSS) porque o cubo é redesenhado a cada mudança e a animação CSS reiniciaria.
+     Pausa com o mouse sobre o cubo, ao girar à mão, ao arrastar campos e por 3 s depois de qualquer alteração. */
+  const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let tPrev = 0;
+  (function quadro(t) {
+    requestAnimationFrame(quadro);
+    const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
+    if (!CUBO.giro || reduzido || document.hidden || giro || CUBO.drag || t < CUBO.pausaAte) return;
+    const w = document.querySelector('.cube3d-wrap'); if (!w || w.matches(':hover') || S.tab !== 'cubo') return;
+    const r = cuboRot(); CUBO.rot = { x: r.x, y: (r.y + dt * 14) % 360 };
+    const el = w.querySelector('.cube3d'); if (el && !el.classList.contains('anim')) el.style.transform = `rotateX(${CUBO.rot.x}deg) rotateY(${CUBO.rot.y}deg)`;
+  })(0);
 
   /* arrastar e soltar */
   document.addEventListener('dragstart', e => {
     const f = e.target.closest?.('#pv .pv-f, #pv .pv-c'); if (!f) return;
     CUBO.drag = f.classList.contains('pv-f') ? { campo: f.dataset.campo, de: '', i: -1 } : { campo: f.dataset.campo, de: f.dataset.z, i: +f.dataset.i };
-    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', CUBO.drag.campo); f.classList.add('drag');
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', CUBO.drag.campo); f.classList.add('drag'); CUBO.pausaAte = performance.now() + 3000;
   });
-  const limpaDrag = () => document.querySelectorAll('#pv .over,#pv .drag').forEach(x => x.classList.remove('over', 'drag'));
-  document.addEventListener('dragover', e => { if (!CUBO.drag) return; const z = e.target.closest?.('#pv .pv-z, #pv .pv-fields'); if (!z) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; z.classList.add('over'); });
+  const limpaDrag = () => { document.querySelectorAll('#pv .over,#pv .drag').forEach(x => x.classList.remove('over', 'drag')); const cb = $('.cube3d'); if (cb) delete cb.dataset.hot; };
+  document.addEventListener('dragover', e => { if (!CUBO.drag) return; const z = e.target.closest?.('#pv .pv-z, #pv .pv-fields'); if (!z) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; z.classList.add('over'); const cb = $('.cube3d'); if (cb && z.dataset.z) cb.dataset.hot = z.dataset.z; });
   document.addEventListener('dragleave', e => { const z = e.target.closest?.('#pv .pv-z, #pv .pv-fields'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
   document.addEventListener('drop', e => {
     if (!CUBO.drag) return; const z = e.target.closest?.('#pv .pv-z, #pv .pv-fields'); if (!z) return;
